@@ -59,7 +59,7 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
         />
         <Link
           href="/cotizar"
-          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-blue-700 hover:underline"
+          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-marca-azul hover:text-marca-azul-oscuro hover:underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Volver a cotizar</span>
@@ -92,18 +92,18 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-marca-marino">
               Cotización en borrador
             </h1>
             <Insignia tono="neutro" texto="Borrador" />
           </div>
-          <p className="break-all text-xs font-medium text-slate-600">Folio: {cotizacion.id}</p>
+          <p className="break-all text-xs font-medium text-texto-secundario">Folio: {cotizacion.id}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Boton variante="secundario" onClick={manejarCopiarEnlace}>
             {copiado ? (
-              <Check className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+              <Check className="h-4 w-4 text-exito" aria-hidden="true" />
             ) : (
               <Copy className="h-4 w-4" aria-hidden="true" />
             )}
@@ -111,7 +111,7 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
           </Boton>
           <Link
             href="/cotizar"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition-colors duration-200 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-borde bg-superficie px-4 py-2 text-sm font-semibold text-texto transition-colors duration-200 hover:bg-fondo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul focus-visible:ring-offset-2 focus-visible:ring-offset-fondo"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Nueva cotización</span>
@@ -121,12 +121,12 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
 
       <Tarjeta className="space-y-2">
         {cotizacion.cliente ? (
-          <p className="text-sm text-slate-700">
-            <span className="font-semibold text-slate-900">Cliente:</span> {cotizacion.cliente}
+          <p className="text-sm text-texto-secundario">
+            <span className="font-semibold text-texto">Cliente:</span> {cotizacion.cliente}
           </p>
         ) : null}
-        <p className="text-sm text-slate-700">
-          <span className="font-semibold text-slate-900">Solicitud original:</span>{" "}
+        <p className="text-sm text-texto-secundario">
+          <span className="font-semibold text-texto">Solicitud original:</span>{" "}
           {cotizacion.descripcion}
         </p>
       </Tarjeta>

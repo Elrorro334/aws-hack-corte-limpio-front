@@ -33,7 +33,9 @@ describe("shared/ui/Encabezado", () => {
     expect(logo).toHaveAttribute("width", "40");
     expect(logo).toHaveAttribute("height", "40");
 
-    expect(screen.getByText("Corte Limpio")).toBeInTheDocument();
+    const tituloMarca = screen.getByText("Corte Limpio");
+    expect(tituloMarca).toBeInTheDocument();
+    expect(tituloMarca.className).toContain("text-marca-marino");
     expect(screen.getByText("Copiloto de vidriería y aluminio")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nueva cotización" })).toHaveAttribute("href", "/cotizar");
 
