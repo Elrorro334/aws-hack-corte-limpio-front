@@ -9,9 +9,9 @@ export function IndicadorCarga({ mensaje = "Cargando..." }: Readonly<IndicadorCa
     <div
       role="status"
       aria-live="polite"
-      className="inline-flex items-center gap-2.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-medium text-blue-900"
+      className="inline-flex items-center gap-2.5 rounded-lg border border-marca-azul/20 bg-marca-azul-suave px-3.5 py-2 text-sm font-medium text-marca-marino"
     >
-      <Loader2 className="h-4 w-4 animate-spin text-blue-700" aria-hidden="true" />
+      <Loader2 className="h-4 w-4 animate-spin text-marca-azul" aria-hidden="true" />
       <span>{mensaje}</span>
     </div>
   );

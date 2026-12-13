@@ -19,7 +19,7 @@
 - [ ] La primera página llega renderizada desde el servidor; ningún `useEffect` pide datos al montar.
 - [ ] `loading.tsx`, `error.tsx` y `metadata` presentes en `/cotizaciones`.
 - [ ] Revisión UI/UX: objetivos de 44 px, foco visible, contraste 4.5:1, sin emojis como íconos, `aria-live` en avisos, `prefers-reduced-motion` respetado, sin interactivos anidados.
-- [ ] Todo el front usa solo los tokens de la paleta del logo (`paleta.test.ts` en verde) y el isotipo está en el encabezado.
+- [x] Todo el front usa solo los tokens de la paleta del logo (`paleta.test.ts` en verde) y el isotipo está en el encabezado.
 - [ ] Props `Readonly<Props>`, `await searchParams` y `private, no-store` en route handlers nuevos.
 - [ ] Prueba de punta a punta con dos cuentas reales en producción (T-013).
 
@@ -56,6 +56,6 @@
 | CA-004-14 | |
 | CA-004-15 | |
 | CA-004-16 | |
-| CA-004-17 | |
-| CA-004-18 | |
+| CA-004-17 | `src/shared/ui/paleta.test.ts` en verde (2/2): `globals.css` define los tokens exactos de la sección 5.3 sin `--color-acento`, cero hexadecimales fuera de `globals.css` y cero clases de paleta genérica de Tailwind en `src/`. |
+| CA-004-18 | `src/shared/ui/Encabezado.tsx` usa `next/image` con `src="/isotipo-corte-limpio.png"`, `alt=""`, `width={40}`, `height={40}` y título "Corte Limpio" en `text-marca-marino` (verificado en `Encabezado.test.tsx`). |
 | T-010 (grep) | |

@@ -34,12 +34,12 @@ function insigniaPorEstado(estado: EstadoPartida) {
 
 function estiloTarjetaPorEstado(estado: EstadoPartida): string {
   if (estado === "incompleta") {
-    return "border-amber-300 bg-amber-50/30";
+    return "border-alerta/50 bg-alerta/5";
   }
   if (estado === "sin_precio") {
-    return "border-red-300 bg-red-50/30";
+    return "border-peligro/40 bg-peligro/5";
   }
-  return "border-slate-200 bg-white";
+  return "border-borde bg-superficie";
 }
 
 function aPartidaEntrada(p: Partida): PartidaEntrada {
@@ -76,7 +76,7 @@ export function TablaPartidas({
   return (
     <section aria-label="Partidas de la cotización" className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-slate-900">
+        <h2 className="text-base font-semibold text-marca-marino">
           Partidas ({partidas.length})
         </h2>
       </div>
@@ -95,15 +95,15 @@ export function TablaPartidas({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-semibold text-slate-900">
+                    <h3 className="text-base font-semibold text-marca-marino">
                       {ETIQUETAS_TIPO_PIEZA[partida.tipoPieza]}
                     </h3>
                     <Insignia tono={insignia.tono} texto={insignia.texto} />
                   </div>
-                  <p className="text-sm text-slate-700">
-                    Cantidad: <strong className="font-semibold">{partida.cantidad}</strong> ·{" "}
+                  <p className="text-sm text-texto-secundario">
+                    Cantidad: <strong className="font-semibold text-texto">{partida.cantidad}</strong> ·{" "}
                     Medidas:{" "}
-                    <strong className="font-semibold">
+                    <strong className="font-semibold text-texto">
                       {formatearMedida(partida.anchoMm)} × {formatearMedida(partida.altoMm)}
                     </strong>
                   </p>
@@ -111,8 +111,8 @@ export function TablaPartidas({
 
                 <div className="flex items-center gap-3">
                   <div className="text-right">
-                    <span className="block text-xs text-slate-600">Importe</span>
-                    <span className="text-lg font-bold tabular-nums text-slate-900">
+                    <span className="block text-xs text-texto-secundario">Importe</span>
+                    <span className="text-lg font-bold tabular-nums text-marca-marino">
                       {formatearMxn(partida.importe)}
                     </span>
                   </div>
@@ -130,34 +130,34 @@ export function TablaPartidas({
                 </div>
               </div>
 
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-slate-200/80 pt-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-borde pt-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
                 <div>
-                  <dt className="text-xs text-slate-600">Línea</dt>
-                  <dd className="font-medium text-slate-900">
+                  <dt className="text-xs text-texto-secundario">Línea</dt>
+                  <dd className="font-medium text-texto">
                     {partida.lineaAluminio ?? "Sin definir"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-600">Acabado</dt>
-                  <dd className="font-medium text-slate-900">
+                  <dt className="text-xs text-texto-secundario">Acabado</dt>
+                  <dd className="font-medium text-texto">
                     {partida.acabado ?? "Sin definir"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-600">Vidrio</dt>
-                  <dd className="font-medium text-slate-900">
+                  <dt className="text-xs text-texto-secundario">Vidrio</dt>
+                  <dd className="font-medium text-texto">
                     {partida.vidrio ?? "Sin definir"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-600">Área vidrio</dt>
-                  <dd className="font-medium tabular-nums text-slate-900">
+                  <dt className="text-xs text-texto-secundario">Área vidrio</dt>
+                  <dd className="font-medium tabular-nums text-texto">
                     {partida.areaVidrioM2 !== null ? `${partida.areaVidrioM2.toFixed(2)} m²` : "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-600">Perfil</dt>
-                  <dd className="font-medium tabular-nums text-slate-900">
+                  <dt className="text-xs text-texto-secundario">Perfil</dt>
+                  <dd className="font-medium tabular-nums text-texto">
                     {partida.metrosLinealesPerfil !== null
                       ? `${partida.metrosLinealesPerfil.toFixed(2)} ml`
                       : "—"}
@@ -166,7 +166,7 @@ export function TablaPartidas({
               </dl>
 
               {partida.notas ? (
-                <p className="mt-2 text-xs text-slate-600">Notas: {partida.notas}</p>
+                <p className="mt-2 text-xs text-texto-secundario">Notas: {partida.notas}</p>
               ) : null}
 
               <PreguntasAclaratorias

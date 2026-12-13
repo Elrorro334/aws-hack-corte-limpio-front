@@ -75,8 +75,8 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-004-11 | Integrar solo después del back 0.3.0 | 004 | Propuesto | T-012 |
 | NFR-004-12 | Primera página en Server Component, sin `useEffect` | 004 | Propuesto | T-006 |
 | NFR-004-13 | `loading.tsx`, `error.tsx`, `metadata` y `scroll={false}` | 004 | Propuesto | T-006 |
-| NFR-004-14 | Paleta del logo en todo el front, solo tokens | 004 | Propuesto | T-000 |
-| NFR-004-15 | Isotipo en el encabezado con `next/image` | 004 | Propuesto | T-000 |
+| NFR-004-14 | Paleta del logo en todo el front, solo tokens | 004 | Implementado | T-000 |
+| NFR-004-15 | Isotipo en el encabezado con `next/image` | 004 | Implementado | T-000 |
 | NFR-004-16 | `Readonly<Props>`, `await searchParams`, `private, no-store` | 004 | Propuesto | T-004, T-005, T-006 |
 
 ## Spec 005 (borrador)
