@@ -18,7 +18,7 @@ Desarrollo guiado por especificaciones (SDD). Cada funcionalidad vive en `specs/
 
 ## Candidatas futuras (sin spec todavía)
 
-- Inicio de sesión del taller con Amazon Cognito.
+- Multi-taller con roles (el inicio de sesión base ya está en la spec 001).
 - Historial de cotizaciones.
 - Exportación a PDF y envío al cliente.
 - Administración del catálogo de precios.
