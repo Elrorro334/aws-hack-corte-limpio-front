@@ -159,14 +159,12 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
             />
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
             {cargando ? (
-              <IndicadorCarga mensaje="Interpretando trabajo y calculando importes..." />
-            ) : (
-              <span className="text-xs text-texto-secundario">
-                Los importes y el IVA se calculan siempre en el servidor.
-              </span>
-            )}
+              <div className="mr-auto">
+                <IndicadorCarga mensaje="Interpretando trabajo y calculando importes..." />
+              </div>
+            ) : null}
 
             <Boton
               type="submit"

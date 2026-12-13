@@ -56,6 +56,7 @@ describe("FormularioDescripcion (/cotizar)", () => {
 
     render(<FormularioDescripcion casosUso={casos} />);
 
+    expect(screen.queryByText(/en el servidor/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ventanas completas" }));
     await user.type(screen.getByLabelText("Cliente"), "Sra. López");
 
