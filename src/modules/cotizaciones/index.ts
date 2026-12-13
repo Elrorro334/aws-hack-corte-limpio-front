@@ -5,9 +5,25 @@ import { crearCasosUsoCotizaciones } from "./application/casosUso";
 import { HttpCotizacionesGateway } from "./infrastructure/HttpCotizacionesGateway";
 import { CotizacionNoEncontrada } from "./ui/CotizacionNoEncontrada";
 import { FormularioDescripcion } from "./ui/FormularioDescripcion";
+import { ListaCotizaciones } from "./ui/ListaCotizaciones";
 import { VistaCotizacion } from "./ui/VistaCotizacion";
+import type { PaginaCotizaciones } from "./domain/modelos";
 
 export const casosUsoCotizaciones = crearCasosUsoCotizaciones(new HttpCotizacionesGateway());
+
+export function PantallaListaCotizaciones({
+  paginaInicial,
+  archivadas,
+}: Readonly<{
+  paginaInicial: PaginaCotizaciones;
+  archivadas: boolean;
+}>) {
+  return createElement(ListaCotizaciones, {
+    paginaInicial,
+    archivadas,
+    casosUso: casosUsoCotizaciones,
+  });
+}
 
 export function PantallaCotizar() {
   return createElement(FormularioDescripcion, { casosUso: casosUsoCotizaciones });

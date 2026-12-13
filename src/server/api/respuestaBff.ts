@@ -122,16 +122,18 @@ export async function llamarBackendConRenovacion<T>(
 
   if (peticion.sesion.modo === "cognito" && peticion.sesion.refreshToken) {
     const authConfig = obtenerConfigAuth();
-    const nuevos = await renovarTokensCognito(authConfig, peticion.sesion.refreshToken);
-    if (nuevos) {
-      const sesionRenovada: SesionUsuario = {
-        accessToken: nuevos.accessToken,
-        refreshToken: nuevos.refreshToken,
-        expiresAt: Date.now() + nuevos.expiresIn * 1000,
-        modo: "cognito",
-      };
-      const reintento = await llamarBackend<T>({ ...peticion, sesion: sesionRenovada });
-      return { resultado: reintento, sesionRenovada, limpiarSesion: false };
+    if (authConfig.modo === "cognito") {
+      const nuevos = await renovarTokensCognito(authConfig, peticion.sesion.refreshToken);
+      if (nuevos) {
+        const sesionRenovada: SesionUsuario = {
+          accessToken: nuevos.accessToken,
+          refreshToken: nuevos.refreshToken,
+          expiresAt: Date.now() + nuevos.expiresIn * 1000,
+          modo: "cognito",
+        };
+        const reintento = await llamarBackend<T>({ ...peticion, sesion: sesionRenovada });
+        return { resultado: reintento, sesionRenovada, limpiarSesion: false };
+      }
     }
   }
 
