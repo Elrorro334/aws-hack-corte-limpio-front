@@ -712,6 +712,7 @@ describe("server/auth y rutas /api/auth/*", () => {
     expect(leerSesion(reqConLogout)).toBeNull();
 
     render(SesionCerradaPage());
+    expect(screen.getByAltText("Corte Limpio").getAttribute("src")).toContain("logo-corte-limpio.png");
     expect(screen.getByRole("heading", { name: "Sesión cerrada" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute(
       "href",
