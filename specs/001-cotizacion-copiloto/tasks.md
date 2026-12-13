@@ -14,7 +14,7 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 | T-004 | Fijar modo claro y paleta en Tailwind; componentes base en `shared/ui`. | NFR-001-02, 06 | CA-001-08. | ✅ |
 | T-005 | `.env.example` y `shared/infrastructure/config.ts` con variables validadas, separando servidor (`API_BASE_URL`, Cognito, llave de cookies) y públicas. | NFR-001-01 | Error claro si falta una variable. | ✅ |
 | T-006 | Script `npm run tipos` que genera `shared/infrastructure/api/tipos.ts` desde el contrato. | NFR-001-05 | Tipos compilan. | ✅ |
-| T-007 | `shared/core/result.ts`. | FR-001-11, 12 | Pruebas unitarias. | ☐ |
+| T-007 | `shared/core/result.ts`. | FR-001-11, 12 | Pruebas unitarias. | ✅ |
 
 ## Fase 1: Domain y Application
 
