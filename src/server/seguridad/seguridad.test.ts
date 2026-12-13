@@ -142,7 +142,15 @@ describe("server/seguridad y middleware", () => {
     expect(esRutaPrivada("/cotizaciones/01ABC")).toBe(true);
     expect(esRutaPrivada("/sesion-cerrada")).toBe(false);
     expect(esRutaPrivada("/")).toBe(false);
-    expect(configMiddleware.matcher).toEqual(["/((?!_next/static|_next/image|favicon.ico).*)"]);
+    expect(configMiddleware.matcher).toEqual([
+      {
+        source: "/((?!_next/static|_next/image|favicon.ico).*)",
+        missing: [
+          { type: "header", key: "next-router-prefetch" },
+          { type: "header", key: "purpose", value: "prefetch" },
+        ],
+      },
+    ]);
   });
 
   it("middleware_EnCognitoSinSesion_RedirigeALoginConReturnTo", () => {
@@ -177,6 +185,13 @@ describe("server/seguridad y middleware", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Security-Policy")).toContain("'strict-dynamic'");
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+
+    const nonce = res.headers.get("x-middleware-request-x-nonce");
+    expect(nonce).toBeTruthy();
+    expect(res.headers.get("x-middleware-request-content-security-policy")).toBe(
+      res.headers.get("Content-Security-Policy"),
+    );
+    expect(res.headers.get("Content-Security-Policy")).toBe(construirCsp(nonce!, true));
   });
 
   it("middleware_ModoLocal_PermiteYSoloRedirigeSiCerroSesion", () => {

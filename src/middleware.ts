@@ -6,7 +6,7 @@ import {
   NOMBRE_COOKIE_SESION_SEGURA,
   esRutaPrivada,
 } from "./server/seguridad/cookiesConstantes";
-import { aplicarEncabezadosSeguridad, generarNonce } from "./server/seguridad/encabezados";
+import { aplicarEncabezadosSeguridad, construirCsp, generarNonce } from "./server/seguridad/encabezados";
 
 export function middleware(request: NextRequest) {
   const nonce = generarNonce();
@@ -35,6 +35,7 @@ export function middleware(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", construirCsp(nonce));
 
   const response = NextResponse.next({
     request: { headers: requestHeaders },
@@ -44,5 +45,13 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    {
+      source: "/((?!_next/static|_next/image|favicon.ico).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+  ],
 };
