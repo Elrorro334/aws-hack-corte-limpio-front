@@ -6,11 +6,13 @@ import { useState } from "react";
 import { Boton, IndicadorCarga, Insignia, Tarjeta } from "@/shared/ui";
 import type { CasosUsoCotizaciones } from "../application/casosUso";
 import type { PartidaEntrada } from "../domain/modelos";
+import { AvisoArchivada } from "./AvisoArchivada";
 import { AvisoError } from "./AvisoError";
 import { CotizacionNoEncontrada } from "./CotizacionNoEncontrada";
 import { ResumenTotales } from "./ResumenTotales";
 import { TablaPartidas } from "./TablaPartidas";
 import { useActualizarPartidas } from "./useActualizarPartidas";
+import { useCambiarArchivo } from "./useCambiarArchivo";
 import { useCatalogo } from "./useCatalogo";
 import { useCotizacion } from "./useCotizacion";
 
@@ -28,6 +30,11 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
     esperaSegundos,
     guardar,
   } = useActualizarPartidas(casosUso);
+  const {
+    procesandoId: procesandoArchivoId,
+    error: errorArchivo,
+    cambiarArchivo,
+  } = useCambiarArchivo(casosUso);
   const catalogo = useCatalogo(casosUso);
   const [copiado, setCopiado] = useState(false);
 
@@ -87,8 +94,34 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
     }
   }
 
+  const estaArchivada = Boolean(cotizacion.archivada);
+
+  async function manejarRestaurar() {
+    const actualizada = await cambiarArchivo(cotizacion!.id, false);
+    if (actualizada) {
+      actualizarLocal(actualizada);
+    }
+  }
+
   return (
     <main className="space-y-6">
+      {estaArchivada ? (
+        <AvisoArchivada
+          procesando={procesandoArchivoId === cotizacion.id}
+          onRestaurar={() => {
+            void manejarRestaurar();
+          }}
+        />
+      ) : null}
+
+      {errorArchivo ? (
+        <AvisoError
+          error={errorArchivo}
+          onReintentar={() => {
+            void manejarRestaurar();
+          }}
+        />
+      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -141,6 +174,7 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
             partidas={cotizacion.partidas}
             guardando={guardando}
             deshabilitarGuardar={esperaSegundos > 0}
+            soloLectura={estaArchivada}
             onActualizarPartidas={manejarActualizarPartidas}
             catalogo={catalogo}
           />

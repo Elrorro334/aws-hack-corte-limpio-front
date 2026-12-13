@@ -545,4 +545,62 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
       vi.useRealTimers();
     }
   });
+
+  it("CA_004_06_CotizacionArchivadaMuestraAvisoBloqueaEdicionYRestaurarLaVuelveEditable", async () => {
+    const user = userEvent.setup();
+    const archivada: Cotizacion = {
+      ...crearCotizacionCompleta(),
+      archivada: true,
+      archivadaEn: "2026-12-13T18:00:00Z",
+    };
+    const restaurada: Cotizacion = {
+      ...crearCotizacionCompleta(),
+      archivada: false,
+      archivadaEn: null,
+    };
+    const cambiarArchivo = vi
+      .fn()
+      .mockResolvedValueOnce(
+        fallo({ codigo: "ERROR_INTERNO", mensaje: "Error al restaurar.", solicitudId: "req-rest-1" }),
+      )
+      .mockResolvedValueOnce(exito(restaurada));
+
+    const casos = crearCasos({
+      obtenerCotizacion: vi.fn(async () => exito(archivada)),
+      cambiarArchivo,
+    });
+
+    render(<VistaCotizacion id={archivada.id} casosUso={casos} />);
+
+    expect(await screen.findByText("Cotización archivada")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
+
+    // Si falla restaurar, muestra AvisoError y mantiene modo solo lectura
+    await user.click(screen.getByRole("button", { name: "Restaurar" }));
+    expect(cambiarArchivo).toHaveBeenNthCalledWith(1, archivada.id, false);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Referencia: req-rest-1");
+    expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
+
+    // Al reintentar y recibir éxito, desaparece el aviso y se habilita la edición
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(cambiarArchivo).toHaveBeenNthCalledWith(2, archivada.id, false);
+    await waitFor(() => {
+      expect(screen.queryByText("Cotización archivada")).not.toBeInTheDocument();
+    });
+    expect(screen.getAllByRole("button", { name: "Editar" })).toHaveLength(2);
+  });
+
+  it("CA_004_06_CotizacionSinCampoArchivadaSigueEditable", async () => {
+    const sinCampo = crearCotizacionCompleta();
+    delete sinCampo.archivada;
+    const casos = crearCasos({
+      obtenerCotizacion: vi.fn(async () => exito(sinCampo)),
+    });
+
+    render(<VistaCotizacion id={sinCampo.id} casosUso={casos} />);
+
+    expect(await screen.findByText("Cotización en borrador")).toBeInTheDocument();
+    expect(screen.queryByText("Cotización archivada")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Editar" })).toHaveLength(2);
+  });
 });
