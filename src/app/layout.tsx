@@ -29,7 +29,7 @@ export default async function RootLayout({
   await connection();
   return (
     <html lang="es" className={inter.variable}>
-      <body className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 antialiased">
+      <body className="min-h-screen overflow-x-hidden bg-fondo text-texto antialiased">
         <Encabezado />
         <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
           {children}

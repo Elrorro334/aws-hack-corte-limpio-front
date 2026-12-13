@@ -25,7 +25,7 @@ export interface PartidaEditableProps {
 const CATALOGO_VACIO: OpcionesCatalogo = { lineas: [], acabadosPorLinea: {}, vidrios: [] };
 
 const CLASE_CONTROL =
-  "min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20";
+  "min-h-[44px] w-full rounded-lg border border-borde bg-superficie px-3 py-2 text-base text-texto placeholder:text-texto-secundario focus:border-marca-azul focus:outline-none focus:ring-2 focus:ring-marca-azul/20";
 
 function conValorActual(opciones: OpcionCatalogo[], valor: string): OpcionCatalogo[] {
   if (valor === "" || opciones.some((o) => o.valor === valor)) {
@@ -123,7 +123,7 @@ export function PartidaEditable({
     <form
       onSubmit={manejarSubmit}
       noValidate
-      className="mt-4 space-y-4 border-t border-slate-200 pt-4"
+      className="mt-4 space-y-4 border-t border-borde pt-4"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Campo id={`tipo-${partida.id}`} etiqueta="Tipo de pieza">
@@ -132,7 +132,7 @@ export function PartidaEditable({
             value={tipoPieza}
             disabled={guardando}
             onChange={(e) => setTipoPieza(e.target.value as TipoPieza)}
-            className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className={CLASE_CONTROL}
           >
             {TIPOS_PIEZA.map((tipo) => (
               <option key={tipo} value={tipo}>
@@ -152,7 +152,7 @@ export function PartidaEditable({
             disabled={guardando}
             onChange={(e) => setAnchoMetros(e.target.value)}
             placeholder="Ej. 1.50"
-            className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className={CLASE_CONTROL}
           />
         </Campo>
 
@@ -166,7 +166,7 @@ export function PartidaEditable({
             disabled={guardando}
             onChange={(e) => setAltoMetros(e.target.value)}
             placeholder="Ej. 1.20"
-            className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className={CLASE_CONTROL}
           />
         </Campo>
 
@@ -179,7 +179,7 @@ export function PartidaEditable({
             value={cantidad}
             disabled={guardando}
             onChange={(e) => setCantidad(e.target.value)}
-            className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className={CLASE_CONTROL}
           />
         </Campo>
 
@@ -258,7 +258,7 @@ export function PartidaEditable({
             disabled={guardando}
             onChange={(e) => setNotas(e.target.value)}
             placeholder="Observaciones"
-            className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className={CLASE_CONTROL}
           />
         </Campo>
       </div>

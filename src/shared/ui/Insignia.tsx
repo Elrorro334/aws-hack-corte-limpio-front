@@ -8,10 +8,10 @@ export interface InsigniaProps {
 }
 
 const ESTILOS_TONO: Record<TonoInsignia, string> = {
-  exito: "border-emerald-200 bg-emerald-50 text-emerald-900",
-  alerta: "border-amber-300 bg-amber-50 text-amber-900",
-  peligro: "border-red-200 bg-red-50 text-red-900",
-  neutro: "border-slate-200 bg-slate-100 text-slate-800",
+  exito: "border-exito/40 bg-exito/10 text-texto",
+  alerta: "border-alerta/40 bg-alerta/10 text-texto",
+  peligro: "border-peligro/40 bg-peligro/10 text-texto",
+  neutro: "border-borde bg-fondo text-texto",
 };
 
 export function Insignia({ tono, texto }: Readonly<InsigniaProps>) {

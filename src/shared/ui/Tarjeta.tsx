@@ -8,7 +8,7 @@ export interface TarjetaProps {
 export function Tarjeta({ children, className = "" }: Readonly<TarjetaProps>) {
   return (
     <section
-      className={`rounded-xl border border-slate-200 bg-white p-5 shadow-xs ${className}`.trim()}
+      className={`rounded-xl border border-borde bg-superficie p-5 shadow-xs ${className}`.trim()}
     >
       {children}
     </section>

@@ -16,19 +16,19 @@ export function Campo({ id, etiqueta, opcional = false, ayuda, error, children }
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="block text-sm font-medium text-slate-900">
+        <label htmlFor={id} className="block text-sm font-medium text-texto">
           {etiqueta}
         </label>
-        {opcional ? <span className="text-xs text-slate-600">Opcional</span> : null}
+        {opcional ? <span className="text-xs text-texto-secundario">Opcional</span> : null}
       </div>
       {children}
       {ayuda ? (
-        <p id={ayudaId} className="text-xs text-slate-600">
+        <p id={ayudaId} className="text-xs text-texto-secundario">
           {ayuda}
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="text-sm font-medium text-red-700">
+        <p id={errorId} role="alert" className="text-sm font-medium text-peligro">
           {error}
         </p>
       ) : null}

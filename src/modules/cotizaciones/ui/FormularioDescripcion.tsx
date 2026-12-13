@@ -73,10 +73,10 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="text-2xl font-bold tracking-tight text-marca-marino sm:text-3xl">
           Generar cotización asistida
         </h1>
-        <p className="max-w-2xl text-base text-slate-600">
+        <p className="max-w-2xl text-base text-texto-secundario">
           Describe las ventanas, puertas o canceles en tus propias palabras. El copiloto estructura
           las partidas, señala datos faltantes y calcula precios con el catálogo vigente.
         </p>
@@ -85,7 +85,7 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
       <Tarjeta>
         <form onSubmit={manejarEnvio} noValidate className="space-y-5">
           <div className="space-y-2">
-            <span className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <span className="block text-xs font-semibold uppercase tracking-wide text-texto-secundario">
               Ejemplos rápidos
             </span>
             <div className="flex flex-wrap gap-2">
@@ -100,7 +100,7 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
                     invalidarClave();
                     limpiarError();
                   }}
-                  className="min-h-[36px] cursor-pointer rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-800 transition-colors duration-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="min-h-[44px] cursor-pointer rounded-full border border-borde bg-fondo px-3.5 py-1.5 text-xs font-medium text-texto transition-colors duration-200 hover:border-marca-azul hover:bg-marca-azul-suave hover:text-marca-azul focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {ej.etiqueta}
                 </button>
@@ -129,7 +129,7 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
               placeholder="Ej. 2 ventanas corredizas de 1.50 x 1.20 aluminio natural línea 2 vidrio claro 6mm"
               aria-invalid={Boolean(errorCampo)}
               aria-describedby="descripcion-ayuda"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-100"
+              className="w-full rounded-lg border border-borde bg-superficie px-3.5 py-2.5 text-base text-texto placeholder:text-texto-secundario focus:border-marca-azul focus:outline-none focus:ring-2 focus:ring-marca-azul/20 disabled:bg-fondo"
             />
           </Campo>
 
@@ -147,7 +147,7 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
                 if (error) limpiarError();
               }}
               placeholder="Nombre del cliente o referencia"
-              className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-100"
+              className="min-h-[44px] w-full rounded-lg border border-borde bg-superficie px-3.5 py-2 text-base text-texto placeholder:text-texto-secundario focus:border-marca-azul focus:outline-none focus:ring-2 focus:ring-marca-azul/20 disabled:bg-fondo"
             />
           </Campo>
 
@@ -163,7 +163,7 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
             {cargando ? (
               <IndicadorCarga mensaje="Interpretando trabajo y calculando importes..." />
             ) : (
-              <span className="text-xs text-slate-600">
+              <span className="text-xs text-texto-secundario">
                 Los importes y el IVA se calculan siempre en el servidor.
               </span>
             )}

@@ -94,7 +94,7 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     expect(screen.getByText("IVA (16%)")).toBeInTheDocument();
     expect(screen.getByText(/1,740\.00/)).toBeInTheDocument();
     expect(screen.getByText("Notas: Entrega urgente")).toBeInTheDocument();
-    expect(container.querySelector("li[data-estado='completa']")?.className).toContain("border-slate-200");
+    expect(container.querySelector("li[data-estado='completa']")?.className).toContain("border-borde");
 
     await user.click(screen.getByRole("button", { name: "Copiar enlace" }));
     expect(writeText).toHaveBeenCalledTimes(1);
@@ -229,8 +229,8 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     expect(screen.getAllByText("Sin definir").length).toBeGreaterThanOrEqual(3);
     expect(screen.getAllByText("Por definir").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
-    expect(container.querySelector("li[data-estado='incompleta']")?.className).toContain("border-amber-300");
-    expect(container.querySelector("li[data-estado='sin_precio']")?.className).toContain("border-red-300");
+    expect(container.querySelector("li[data-estado='incompleta']")?.className).toContain("border-alerta/50");
+    expect(container.querySelector("li[data-estado='sin_precio']")?.className).toContain("border-peligro/40");
 
     await user.click(screen.getByRole("button", { name: "Completar" }));
     expect(screen.getByLabelText("Línea de aluminio")).toHaveValue("linea_2");

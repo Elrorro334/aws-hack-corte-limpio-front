@@ -19,7 +19,7 @@ describe("Componentes base de shared/ui (modo claro)", () => {
     expect(boton).not.toBeDisabled();
     expect(boton).toHaveAttribute("aria-busy", "false");
     expect(boton.className).toContain("inline-flex");
-    expect(boton.className).toContain("bg-blue-600");
+    expect(boton.className).toContain("bg-marca-azul");
     expect(boton.className.endsWith(" ")).toBe(false);
     expect(boton.className).not.toContain("dark:");
 
@@ -27,7 +27,7 @@ describe("Componentes base de shared/ui (modo claro)", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
 
     rerender(<Boton>Por defecto</Boton>);
-    expect(screen.getByRole("button", { name: "Por defecto" }).className).toContain("bg-blue-600");
+    expect(screen.getByRole("button", { name: "Por defecto" }).className).toContain("bg-marca-azul");
 
     rerender(
       <Boton variante="secundario" cargando onClick={onClick}>
@@ -37,7 +37,7 @@ describe("Componentes base de shared/ui (modo claro)", () => {
     const botonCargando = screen.getByRole("button", { name: "Guardando" });
     expect(botonCargando).toBeDisabled();
     expect(botonCargando).toHaveAttribute("aria-busy", "true");
-    expect(botonCargando.className).toContain("border-slate-300");
+    expect(botonCargando.className).toContain("border-borde");
     await user.click(botonCargando);
     expect(onClick).toHaveBeenCalledTimes(1);
 
@@ -48,7 +48,7 @@ describe("Componentes base de shared/ui (modo claro)", () => {
     );
     const botonPeligro = screen.getByRole("button", { name: "Eliminar" });
     expect(botonPeligro).toBeDisabled();
-    expect(botonPeligro.className).toContain("bg-red-600");
+    expect(botonPeligro.className).toContain("bg-peligro");
 
     rerender(
       <Boton variante="fantasma" type="submit">
@@ -68,7 +68,7 @@ describe("Componentes base de shared/ui (modo claro)", () => {
     );
     const section = container.querySelector("section");
     expect(section).toHaveTextContent("Contenido");
-    expect(section?.className).toContain("bg-white");
+    expect(section?.className).toContain("bg-superficie");
     expect(section?.className).toContain("extra");
     expect(section?.className).not.toContain("dark:");
   });
@@ -110,22 +110,22 @@ describe("Componentes base de shared/ui (modo claro)", () => {
   it("Insignia_RenderizaTodosLosTonos", () => {
     const { rerender, container } = render(<Insignia tono="exito" texto="Completa" />);
     expect(screen.getByText("Completa")).toBeInTheDocument();
-    expect(container.querySelector("span.border-emerald-200")).toHaveTextContent("Completa");
+    expect(container.querySelector("span.border-exito\\/40")).toHaveTextContent("Completa");
     expect(container.querySelectorAll("svg")).toHaveLength(1);
 
     rerender(<Insignia tono="alerta" texto="Incompleta" />);
     expect(screen.getByText("Incompleta")).toBeInTheDocument();
-    expect(container.querySelector("span.border-amber-300")).toHaveTextContent("Incompleta");
+    expect(container.querySelector("span.border-alerta\\/40")).toHaveTextContent("Incompleta");
     expect(container.querySelectorAll("svg")).toHaveLength(1);
 
     rerender(<Insignia tono="peligro" texto="Sin precio" />);
     expect(screen.getByText("Sin precio")).toBeInTheDocument();
-    expect(container.querySelector("span.border-red-200")).toHaveTextContent("Sin precio");
+    expect(container.querySelector("span.border-peligro\\/40")).toHaveTextContent("Sin precio");
     expect(container.querySelectorAll("svg")).toHaveLength(1);
 
     rerender(<Insignia tono="neutro" texto="Borrador" />);
     expect(screen.getByText("Borrador")).toBeInTheDocument();
-    expect(container.querySelector("span.border-slate-200")).toHaveTextContent("Borrador");
+    expect(container.querySelector("span.border-borde")).toHaveTextContent("Borrador");
     expect(container.querySelector("svg")).toBeNull();
   });
 });
