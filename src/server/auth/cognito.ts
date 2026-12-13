@@ -66,6 +66,7 @@ export function construirUrlAuthorize(
     nonce: pkce.nonce,
     code_challenge_method: "S256",
     code_challenge: pkce.codeChallenge,
+    lang: "es",
   });
 
   return `${config.cognitoDomain}/oauth2/authorize?${params.toString()}`;
