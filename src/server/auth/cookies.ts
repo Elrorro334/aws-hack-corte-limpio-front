@@ -62,11 +62,15 @@ export function nombreCookiePkce(https: boolean): string {
   return https ? NOMBRE_COOKIE_PKCE_SEGURA : NOMBRE_COOKIE_PKCE_LOCAL;
 }
 
-export function opcionesCookie(https: boolean, maxAgeSegundos: number) {
+export function opcionesCookie(
+  https: boolean,
+  maxAgeSegundos: number,
+  sameSite: "strict" | "lax" = "strict",
+) {
   return {
     httpOnly: true,
     secure: https,
-    sameSite: "strict" as const,
+    sameSite,
     path: "/",
     maxAge: maxAgeSegundos,
   };

@@ -19,6 +19,16 @@ interface EstadoPkce {
   returnTo: string;
 }
 
+const HEADERS_SIN_CACHE = { "Cache-Control": "private, no-store" };
+
+function escaparAtributoHtml(valor: string): string {
+  return valor
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
 export async function GET(request: NextRequest) {
   const authConfig = obtenerConfigAuth();
   const baseUrl = obtenerUrlBase(request, authConfig.appBaseUrl);
@@ -36,7 +46,7 @@ export async function GET(request: NextRequest) {
   if (!code || !state || !cookiePkce) {
     return NextResponse.json(
       { codigo: "NO_AUTENTICADO", mensaje: "La solicitud de inicio de sesión es inválida." },
-      { status: 400 },
+      { status: 400, headers: HEADERS_SIN_CACHE },
     );
   }
 
@@ -44,7 +54,7 @@ export async function GET(request: NextRequest) {
   if (!guardado || guardado.state !== state) {
     return NextResponse.json(
       { codigo: "NO_AUTENTICADO", mensaje: "El estado de autenticación no coincide." },
-      { status: 400 },
+      { status: 400, headers: HEADERS_SIN_CACHE },
     );
   }
 
@@ -58,14 +68,27 @@ export async function GET(request: NextRequest) {
   if (!tokens) {
     return NextResponse.json(
       { codigo: "NO_AUTENTICADO", mensaje: "No fue posible validar tu sesión con Cognito." },
-      { status: 401 },
+      { status: 401, headers: HEADERS_SIN_CACHE },
     );
   }
 
   const destino = sanitizarReturnTo(guardado.returnTo);
-  const res = NextResponse.redirect(new URL(destino, baseUrl));
+  const destinoSeguro = escaparAtributoHtml(destino);
+  const html =
+    `<!doctype html><html lang="es"><head><meta charset="utf-8">` +
+    `<meta http-equiv="refresh" content="0;url=${destinoSeguro}">` +
+    `<title>Iniciando sesión</title></head>` +
+    `<body><p>Redirigiendo… <a href="${destinoSeguro}">Continuar</a></p></body></html>`;
+
+  const res = new NextResponse(html, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "private, no-store",
+    },
+  });
   const https = esPeticionHttps(request);
-  res.cookies.set(nombreCookiePkce(https), "", opcionesCookie(https, 0));
+  res.cookies.set(nombreCookiePkce(https), "", opcionesCookie(https, 0, "lax"));
 
   escribirCookieSesion(
     res,

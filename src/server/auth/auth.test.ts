@@ -120,6 +120,13 @@ describe("server/auth y rutas /api/auth/*", () => {
       path: "/",
       maxAge: 600,
     });
+    expect(opcionesCookie(true, 600, "lax")).toEqual({
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 600,
+    });
     expect(opcionesCookie(false, 0)).toEqual({
       httpOnly: true,
       secure: false,
@@ -185,6 +192,7 @@ describe("server/auth y rutas /api/auth/*", () => {
     const loginReq = new NextRequest("https://app.ejemplo.com/api/auth/login?returnTo=/cotizaciones/01A");
     const loginRes = await loginGet(loginReq);
     expect(loginRes.status).toBe(307);
+    expect(loginRes.headers.get("Cache-Control")).toBe("private, no-store");
     const location = loginRes.headers.get("location") ?? "";
     expect(location).toContain("https://auth.ejemplo.com/oauth2/authorize");
     const authUrl = new URL(location);
@@ -200,7 +208,7 @@ describe("server/auth y rutas /api/auth/*", () => {
     expect(pkceCookie.length).toBeGreaterThan(10);
     expect(pkceCookieObj?.httpOnly).toBe(true);
     expect(pkceCookieObj?.secure).toBe(true);
-    expect(pkceCookieObj?.sameSite).toBe("strict");
+    expect(pkceCookieObj?.sameSite).toBe("lax");
     expect(pkceCookieObj?.maxAge).toBe(600);
     expect(pkceCookieObj?.path).toBe("/");
 
@@ -223,8 +231,12 @@ describe("server/auth y rutas /api/auth/*", () => {
       headers: { cookie: `${NOMBRE_COOKIE_PKCE_SEGURA}=${pkceCookie}` },
     });
     const cbRes = await callbackGet(cbReq);
-    expect(cbRes.status).toBe(307);
-    expect(cbRes.headers.get("location")).toBe("https://app.ejemplo.com/cotizaciones/01A");
+    expect(cbRes.status).toBe(200);
+    expect(cbRes.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
+    expect(cbRes.headers.get("Cache-Control")).toBe("private, no-store");
+    const cbHtml = await cbRes.text();
+    expect(cbHtml).toContain('<meta http-equiv="refresh" content="0;url=/cotizaciones/01A">');
+    expect(cbHtml).toContain('href="/cotizaciones/01A"');
     expect(tokenContentType).toContain("application/x-www-form-urlencoded");
     expect(tokenBody).not.toContain("client_secret");
     expect(tokenBody).toContain("grant_type=authorization_code");
@@ -240,10 +252,12 @@ describe("server/auth y rutas /api/auth/*", () => {
     const sesionCookieObj = cbRes.cookies.get(NOMBRE_COOKIE_SESION_SEGURA);
     const sesionCookie = sesionCookieObj?.value ?? "";
     expect(sesionCookie.length).toBeGreaterThan(10);
+    expect(sesionCookieObj?.sameSite).toBe("strict");
     expect(sesionCookieObj?.maxAge).toBe(DURACION_REFRESH_SEGUNDOS);
     const pkceClear = cbRes.cookies.get(NOMBRE_COOKIE_PKCE_SEGURA);
     expect(pkceClear?.maxAge).toBe(0);
     expect(pkceClear?.value).toBe("");
+    expect(pkceClear?.sameSite).toBe("lax");
 
     // También debe poder renovar aunque el access_token de 1h haya expirado si hay refresh_token
     const sesionExpiradaCookie = cifrarValor(
@@ -442,13 +456,24 @@ describe("server/auth y rutas /api/auth/*", () => {
     });
 
     // Callback sin refresh_token y sin expires_in usa maxAge por expiración mínima o calculada
+    const pkceConEscape = cifrarValor(
+      { state: "esperado", codeVerifier: "ver", returnTo: '/cotizar?a=1&b="x"<y>' },
+      "12345678901234567890123456789012",
+    );
     server.use(
       http.post("https://auth.ejemplo.com/oauth2/token", () =>
         HttpResponse.json({ access_token: "acc-corto", expires_in: 10 }, { status: 200 }),
       ),
     );
-    const cbCorto = await callbackGet(cbFalloToken);
-    expect(cbCorto.status).toBe(307);
+    const cbCorto = await callbackGet(
+      new NextRequest("https://app.ejemplo.com/api/auth/callback?code=c&state=esperado", {
+        headers: { cookie: `${NOMBRE_COOKIE_PKCE_SEGURA}=${pkceConEscape}` },
+      }),
+    );
+    expect(cbCorto.status).toBe(200);
+    expect(await cbCorto.text()).toContain(
+      'content="0;url=/cotizar?a=1&amp;b=&quot;x&quot;&lt;y&gt;"',
+    );
     expect(cbCorto.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.maxAge).toBe(60);
 
     server.use(
@@ -457,7 +482,8 @@ describe("server/auth y rutas /api/auth/*", () => {
       ),
     );
     const cbDefault = await callbackGet(cbFalloToken);
-    expect(cbDefault.status).toBe(307);
+    expect(cbDefault.status).toBe(200);
+    expect(cbDefault.headers.get("Cache-Control")).toBe("private, no-store");
     const maxAgeDefault = cbDefault.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.maxAge ?? 0;
     expect(maxAgeDefault).toBeGreaterThanOrEqual(3590);
     expect(maxAgeDefault).toBeLessThanOrEqual(3600);
