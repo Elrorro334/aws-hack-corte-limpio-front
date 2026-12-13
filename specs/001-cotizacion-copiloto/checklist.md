@@ -11,6 +11,8 @@
 
 ## Criterios específicos de esta spec
 
+- [ ] `npm run lint` pasa con las reglas de `eslint-plugin-boundaries`.
+- [ ] Solo `infrastructure` usa `fetch` y los tipos generados del contrato.
 - [ ] No hay variantes `dark:` ni detección de tema.
 - [ ] El cliente no calcula precios ni totales.
 - [ ] Ninguna URL del API está fija en el código.

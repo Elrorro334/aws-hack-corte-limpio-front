@@ -5,18 +5,22 @@
 
 ## 1. Resumen técnico
 
-App Next.js (App Router, TypeScript) con dos rutas: `/cotizar` para capturar la descripción y `/cotizaciones/[id]` para revisar y editar el borrador. Un cliente HTTP tipado a partir del contrato OpenAPI centraliza llamadas, timeout y manejo de errores. Se despliega en Amplify Hosting.
+App Next.js (App Router, TypeScript) en Clean Architecture por módulo (ADR-0002) con dos rutas: `/cotizar` para capturar la descripción y `/cotizaciones/[id]` para revisar y editar el borrador. Las llamadas al API viven en un gateway de infraestructura tipado desde el contrato OpenAPI, detrás de casos de uso. Se despliega en Amplify Hosting.
 
-## 2. Diseño por capas
+## 2. Diseño por capas (Clean Architecture, ADR-0002)
+
+Módulo `cotizaciones` en `src/modules/cotizaciones/`. Regla de dependencia: `app` → `ui` → `application` → `domain`, e `infrastructure` → `application`.
 
 | Capa | Componentes | Requisitos |
 |------|-------------|------------|
-| Rutas | `app/cotizar/page.tsx`, `app/cotizaciones/[id]/page.tsx`, `app/cotizaciones/[id]/not-found.tsx`, `app/layout.tsx` | FR-001-01, 02, 09, 10 |
-| Componentes | `FormularioDescripcion`, `TablaPartidas`, `PartidaEditable`, `PreguntasAclaratorias`, `ResumenTotales`, `AvisoError`, `Indicador` | FR-001-03–08, 11, 12 |
-| Cliente API | `lib/api/cliente.ts` con `generarBorrador`, `obtenerCotizacion`, `actualizarPartidas`; `AbortController` de 20 s; traducción del esquema `Error` | FR-001-02, 07, 09, NFR-001-01, 08 |
-| Tipos | `lib/api/tipos.ts` generado con `openapi-typescript` desde `contracts/openapi.yaml` | NFR-001-05 |
-| Estilos | Tailwind con paleta clara definida en la configuración; sin `dark:` | NFR-001-02, 03, 06 |
-| Configuración | `.env.example` con `NEXT_PUBLIC_API_BASE_URL=`; variable en Amplify | NFR-001-01, 07 |
+| Rutas (`src/app/`) | `layout.tsx`, `cotizar/page.tsx`, `cotizaciones/[id]/page.tsx`, `cotizaciones/[id]/not-found.tsx`. Solo componen la UI del módulo. | FR-001-01, 02, 09, 10 |
+| Domain | `Cotizacion`, `Partida`, `EstadoPartida`, `Totales`; `validarDescripcion` (1 a 2000 caracteres); `formatearMedida` (mm a m con 2 decimales) y `formatearMxn`. | FR-001-04, 08, NFR-001-04 |
+| Application | Puerto `CotizacionesGateway`; casos de uso `generarBorrador`, `obtenerCotizacion`, `actualizarPartidas`, que devuelven `Result<T>`. | FR-001-02, 07, 09, 11, 12 |
+| Infrastructure | `HttpCotizacionesGateway` (fetch con `AbortController` de 20 s, traducción del esquema `Error`), mapeadores DTO ↔ dominio. | FR-001-02, 07, 09, NFR-001-01, 05, 08 |
+| UI | `FormularioDescripcion`, `TablaPartidas`, `PartidaEditable`, `PreguntasAclaratorias`, `ResumenTotales`, `AvisoError`; hooks `useGenerarBorrador`, `useCotizacion`, `useActualizarPartidas`. | FR-001-03–08, 11, 12 |
+| Composición | `src/modules/cotizaciones/index.ts` crea los casos de uso con `HttpCotizacionesGateway` y exporta solo la UI y los tipos públicos. | P11 |
+| Shared | `shared/core/result.ts`; `shared/infrastructure/config.ts` (lectura validada de `NEXT_PUBLIC_API_BASE_URL`), `shared/infrastructure/api/tipos.ts` (generado con `openapi-typescript`), `shared/infrastructure/http.ts`; `shared/ui/` (botón, campo, tarjeta, indicador con Tailwind claro). | NFR-001-01, 02, 03, 05, 06 |
+| Calidad | ESLint con `eslint-plugin-boundaries` para la regla de dependencia; Vitest para domain, application e infrastructure con gateways y `fetch` simulados. | P11 |
 
 ## 3. Modelo de datos
 
@@ -40,6 +44,7 @@ No hay persistencia en el cliente. El estado de la cotización es la respuesta d
 | P8 Commits pequeños | ✅ | Una tarea por commit. |
 | P9 Contrato primero | ✅ | Tipos generados del contrato. |
 | P10 Simplicidad | ✅ | Dos rutas, sin estado global ni autenticación. |
+| P11 Clean Architecture | ✅ | Módulo con capas `domain`, `application`, `infrastructure`, `ui`; regla verificada con `eslint-plugin-boundaries`. |
 
 ## 6. Riesgos y mitigaciones
 
