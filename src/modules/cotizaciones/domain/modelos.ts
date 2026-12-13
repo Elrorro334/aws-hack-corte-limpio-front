@@ -1,0 +1,82 @@
+export type TipoPieza =
+  | "ventana_corrediza"
+  | "ventana_fija"
+  | "puerta_abatible"
+  | "cancel_bano"
+  | "vitrina";
+
+export type EstadoPartida = "completa" | "incompleta" | "sin_precio";
+
+export interface PartidaEntrada {
+  id?: string;
+  tipoPieza: TipoPieza;
+  anchoMm: number | null;
+  altoMm: number | null;
+  cantidad: number;
+  lineaAluminio: string | null;
+  acabado: string | null;
+  vidrio: string | null;
+  notas: string | null;
+}
+
+export interface Partida {
+  id: string;
+  tipoPieza: TipoPieza;
+  anchoMm: number | null;
+  altoMm: number | null;
+  cantidad: number;
+  lineaAluminio: string | null;
+  acabado: string | null;
+  vidrio: string | null;
+  notas: string | null;
+  estado: EstadoPartida;
+  preguntas: string[];
+  materialesFaltantes: string[];
+  areaVidrioM2: number | null;
+  metrosLinealesPerfil: number | null;
+  importe: number | null;
+}
+
+export interface Totales {
+  subtotal: number;
+  ivaTasa: number;
+  iva: number;
+  total: number;
+  moneda: "MXN";
+}
+
+export interface Cotizacion {
+  id: string;
+  estado: "borrador";
+  cliente: string | null;
+  descripcion: string;
+  partidas: Partida[];
+  totales: Totales;
+  creadaEn: string;
+  actualizadaEn: string | null;
+}
+
+export interface MaterialCatalogo {
+  clave: string;
+  nombre: string;
+  categoria: "vidrio" | "perfil" | "mano_obra";
+  unidad: "m2" | "ml" | "pieza";
+  precioUnitario: number;
+  moneda: "MXN";
+}
+
+export const ETIQUETAS_TIPO_PIEZA: Record<TipoPieza, string> = {
+  ventana_corrediza: "Ventana corrediza",
+  ventana_fija: "Ventana fija",
+  puerta_abatible: "Puerta abatible",
+  cancel_bano: "Cancel de baño",
+  vitrina: "Vitrina",
+};
+
+export const TIPOS_PIEZA: readonly TipoPieza[] = [
+  "ventana_corrediza",
+  "ventana_fija",
+  "puerta_abatible",
+  "cancel_bano",
+  "vitrina",
+];

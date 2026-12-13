@@ -20,7 +20,7 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 
 | ID | Tarea | Requisitos | Verificación | Estado |
 |----|-------|------------|--------------|--------|
-| T-008 | Tipos de dominio, `validarDescripcion`, `formatearMedida`, `formatearMxn`. | FR-001-04, 08, NFR-001-04 | Pruebas unitarias. | ☐ |
+| T-008 | Tipos de dominio, `validarDescripcion`, `formatearMedida`, `formatearMxn`. | FR-001-04, 08, NFR-001-04 | Pruebas unitarias. | ✅ |
 | T-009 | Puerto `CotizacionesGateway` y casos de uso `generarBorrador`, `obtenerCotizacion`, `actualizarPartidas`. | FR-001-02, 07, 09 | Pruebas con gateway falso. | ☐ |
 
 ## Fase 2: Infrastructure
