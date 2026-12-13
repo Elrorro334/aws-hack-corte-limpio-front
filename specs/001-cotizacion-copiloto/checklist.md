@@ -5,7 +5,7 @@
 - [x] La spec tiene contexto, alcance y requisitos EARS con IDs únicos.
 - [x] Cada requisito tiene al menos un criterio de aceptación.
 - [x] El plan tiene Constitution Check; la excepción de P5 está registrada en ADR-0001.
-- [x] La copia del contrato `contracts/openapi.yaml` está sincronizada con el backend (v0.2.0).
+- [x] La copia del contrato `contracts/openapi.yaml` está sincronizada con el backend (v0.2.1).
 - [x] Las tareas son atómicas y trazables.
 - [ ] URL del API desplegado disponible (o respuestas de ejemplo preparadas).
 
@@ -26,10 +26,10 @@
 - [ ] Todas las tareas de `tasks.md` están completas (faltan T-020, T-029 y ejecución en vivo de T-019, T-030, T-031).
 - [ ] CA-001-01 a CA-001-21 verificados en entorno desplegado (unitarias e integración MSW en verde).
 - [x] `npm run build` y `npm run lint` sin errores.
-- [x] Cobertura ≥ 90 % de líneas, ramas, funciones y sentencias (`98.03 %` líneas/sentencias, `91.90 %` ramas, `96.09 %` funciones).
+- [x] Cobertura ≥ 90 % de líneas, ramas, funciones y sentencias (`97.31 %` líneas/sentencias, `92.34 %` ramas, `96.21 %` funciones).
 - [ ] Puntaje de mutación ≥ 90 % (StrykerJS pendiente de corrida completa en CI Linux).
 - [ ] Pruebas de integración (MSW) en verde y de smoke (Playwright) pendientes tras despliegue.
-- [x] Matriz OWASP verificada en código y `npm audit --omit=dev` sin vulnerabilidades altas o críticas (`0` encontradas); gitleaks y CodeQL configurados en `.github/workflows/calidad.yml`.
+- [x] Matriz OWASP verificada en código y `npm audit --omit=dev` sin vulnerabilidades altas o críticas (`0` encontradas); gitleaks, CodeQL y SBOM configurados en `.github/workflows/{ci,codeql}.yml`.
 - [x] No hay secretos en el diff.
 - [x] `specs/requirements.md` y `memory.md` actualizados.
 - [x] Commits pequeños con Conventional Commits.
@@ -58,6 +58,6 @@
 | CA-001-18 | `seguridad.test.ts` (`Content-Security-Policy` con nonce, HSTS, `X-Content-Type-Options`, etc.) |
 | CA-001-19 | `bff.test.ts` (`POST`/`PUT` con `Origin` ajeno responde 403) |
 | CA-001-20 | `bff.test.ts` y `catalogo.test.ts` (5 min de caché para catálogo; `private, no-store` en cotizaciones) |
-| CA-001-21 | `npm run test:cobertura` (63/63 pruebas); StrykerJS pendiente en CI Linux |
-| Cobertura | Líneas `98.03 %`, Sentencias `98.03 %`, Funciones `96.09 %`, Ramas `91.90 %` (`vitest run --coverage`) |
+| CA-001-21 | `npm run test:cobertura` (66/66 pruebas); StrykerJS pendiente en CI Linux |
+| Cobertura | Líneas `97.31 %`, Sentencias `97.31 %`, Funciones `96.21 %`, Ramas `92.34 %` (`vitest run --coverage`) |
 | Puntaje de mutación | Pendiente corrida completa de StrykerJS en CI Linux (`stryker.config.json` configurado en 90 %) |

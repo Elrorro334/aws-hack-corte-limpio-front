@@ -4,9 +4,10 @@
 
 ## Estado actual
 
-- Fase: implementación de la spec `001-cotizacion-copiloto` en `chore/estructura-base`.
-- Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE con cookies cifradas, `api/clienteBackend.ts`, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, rutas `/cotizar`, `/cotizaciones/[id]`, `/sesion-cerrada` y `/api/*`, más workflow `.github/workflows/calidad.yml`.
-- Calidad verificada: `npm run lint` (0 errores/advertencias), `npm run build` (11 rutas), `npm audit --omit=dev` (0 vulnerabilidades altas/críticas) y `npm run test:cobertura` (63/63 pruebas en verde; 98.03 % líneas, 91.90 % ramas, 96.09 % funciones).
+- Fase: implementación y alineación de la spec `001-cotizacion-copiloto` al contrato 0.2.1 del backend en `chore/estructura-base` (cambios de alineación sin commit en el árbol de trabajo).
+- Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE `openid email profile` con cookies `__Host-` cifradas de 7 días para refresh y lectura tras expirar el access token de 1 h, `api/clienteBackend.ts`, `api/respuestaBff.ts` con límite de 16 KB, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, rutas `/cotizar`, `/cotizaciones/[id]`, `/sesion-cerrada` y `/api/*`, `amplify.yml` para Next.js 16 SSR, IaC con AWS CDK en C# (`infra/CorteLimpio.Front.Infra` con `CorteLimpioFrontStack`: `AWS::Amplify::App` `WEB_COMPUTE` + `Branch` `main` sin auto-build/previews + `Webhook` + rol SSR de mínimo privilegio), y CI/CD en `.github/workflows/{ci,codeql,despliegue}.yml`.
+- Alineación 0.2.1: contrato OpenAPI 0.2.1 sincronizado (`409 IDEMPOTENCIA_EN_CONFLICTO` en `POST /v1/cotizaciones/borradores`), tipos regenerados, validación obligatoria de `Idempotency-Key` UUID con reuso solo ante errores reintentables sin cambio de descripción/cliente e invalidación tras edición o `409`, BFF rechazando `POST /api/cotizaciones/borradores` sin `Idempotency-Key` y cuerpos > 16 KB con `400`, y fallback de `5` segundos ante `429` sin `Retry-After`.
+- Calidad verificada: `npm run lint` (0 errores/advertencias), `npx tsc --noEmit`, `npm run build` (11 rutas) y `npm run test:cobertura` (66/66 pruebas en verde; 97.31 % líneas/sentencias, 92.34 % ramas, 96.21 % funciones).
 - Pendiente: corrida completa de StrykerJS en CI Linux, `npx playwright install chromium` para correr `tests/smoke/cotizador.spec.ts` en local, y despliegue en AWS Amplify Hosting (`T-020`, `T-029`) cuando el backend publique su URL y Cognito.
 
 ## Entorno
@@ -22,6 +23,7 @@
 | Rama de trabajo actual | `chore/estructura-base` |
 | Región AWS | `us-east-2` (US East, Ohio) |
 | Fecha de entrega | 2026-12-14 |
+| URL del frontend (Amplify `main`) | `https://main.d1de0zouhttl5x.amplifyapp.com` (app `d1de0zouhttl5x`, stack `CorteLimpioFrontStack`) |
 | URL del API | Pendiente hasta el primer `cdk deploy` del backend (`API_BASE_URL` en servidor) |
 
 ## Stack
@@ -53,12 +55,16 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 
 ## Bloqueos y riesgos abiertos
 
-- Falta la URL del API desplegado (`API_BASE_URL`) y las variables de Cognito (`COGNITO_DOMAIN`, `COGNITO_CLIENT_ID`, `COGNITO_ISSUER`, `AUTH_SESSION_SECRET`) para conectar la app en Amplify.
-- El dominio de Amplify debe registrarse en `CORS_ORIGINS` del backend y como URL de retorno (`/api/auth/callback` y `/sesion-cerrada`) del cliente de Cognito.
+- Ya quedó desplegado `CorteLimpioFrontStack` en `us-east-2` (`AmplifyAppId = d1de0zouhttl5x`, `AmplifyUrl = https://main.d1de0zouhttl5x.amplifyapp.com`, webhook `f3083a22-d78d-4a38-bfd4-d7da4237bad5`, `EnableAutoBuild = false`). Falta configurar el entorno `produccion` en GitHub (`AMPLIFY_DEPLOY_WEBHOOK`, `SMOKE_BASE_URL`) y, cuando el backend despliegue su stack, actualizar los parámetros `ApiBaseUrl`, `CognitoDomain`, `CognitoClientId` y `CognitoIssuer` de `CorteLimpioFrontStack` vía `cdk deploy`.
+- El backend todavía requiere despliegue desde `main` y semilla del catálogo para pruebas punta a punta con WAF, cuota (30/h) y guardrail reales.
+- El dominio de Amplify (`https://main.d1de0zouhttl5x.amplifyapp.com`) debe registrarse en `CORS_ORIGINS` del backend y como URL de retorno (`/api/auth/callback` y `/sesion-cerrada`) del cliente de Cognito.
 - Para correr `tests/smoke/cotizador.spec.ts` en local falta instalar Chromium (`npx playwright install chromium`).
 - Falta completar la corrida de StrykerJS en CI Linux (se canceló localmente tras validar `22/243` mutantes por tiempo en Windows).
 
 ## Bitácora
+
+- 2026-12-13: creada IaC en AWS CDK C# (`infra/CorteLimpio.Front.Infra`, `3/3` pruebas xUnit + `cdk synth`), bootstrap de CDK en `us-east-2` (`158868409863`) y primer despliegue de `CorteLimpioFrontStack` con `AmplifyAppId = d1de0zouhttl5x` (`https://main.d1de0zouhttl5x.amplifyapp.com`), `EnableAutoBuild = false` y webhook para `main`.
+- 2026-12-13: alineación del frontend al backend v0.2.1 (pendiente de commit): OpenAPI 0.2.1 y `tipos.ts`, `Idempotency-Key` UUID regenerado al editar descripción o cliente y ante `409 IDEMPOTENCIA_EN_CONFLICTO`, rechazo en BFF si falta `Idempotency-Key` o cuerpo > 16 KB, `429` sin `Retry-After` usando `5` s, scopes `openid email profile` y cookie de sesión de 7 días para renovar `access_token` expirados. Verificado con `lint`, `tsc --noEmit`, `build` y `test:cobertura` (66/66 pruebas).
 
 - 2026-12-13: implementada la spec 001 en `chore/estructura-base` (`T-001` a `T-018`, `T-021` a `T-028`, más `.github/workflows/calidad.yml` para `T-030`). `npm run lint`, `npm run build`, `npm audit --omit=dev` y `npm run test:cobertura` (63 pruebas; 98.03 % líneas, 91.90 % ramas) en verde.
 - 2026-12-12: estructura documental SDD, ADR-0001 y spec 001 creadas. Remote `origin` alineado.
