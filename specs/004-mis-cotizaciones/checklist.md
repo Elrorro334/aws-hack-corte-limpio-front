@@ -58,4 +58,4 @@
 | CA-004-16 | |
 | CA-004-17 | `src/shared/ui/paleta.test.ts` en verde (2/2): `globals.css` define los tokens exactos de la sección 5.3 sin `--color-acento`, cero hexadecimales fuera de `globals.css` y cero clases de paleta genérica de Tailwind en `src/`. |
 | CA-004-18 | `src/shared/ui/Encabezado.tsx` usa `next/image` con `src="/isotipo-corte-limpio.png"`, `alt=""`, `width={40}`, `height={40}` y título "Corte Limpio" en `text-marca-marino` (verificado en `Encabezado.test.tsx`). |
-| T-010 (grep) | |
+| T-010 (grep) | Revisados los 50 archivos modificados/nuevos en `src/` (`git diff --name-only main..HEAD -- src/` con `Select-String -LiteralPath` sobre `dangerouslySetInnerHTML\|force-static\|generateStaticParams\|revalidate\|unstable_cache\|force-cache\|<Link[^>]*href=.*/api/auth`): `0` coincidencias; `src/middleware.ts` y `src/app/layout.tsx` sin cambios; enlaces `/api/auth/*` solo como `<a>`. |
