@@ -78,18 +78,26 @@ describe("FormularioDescripcion (/cotizar)", () => {
 
     render(<FormularioDescripcion casosUso={casos} />);
 
+    expect(screen.getByLabelText("Cliente")).toHaveValue("");
     expect(screen.getByText(/\(0\/2000 caracteres\)/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Generar cotización" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Describe el trabajo");
     expect(casos.generarBorrador).not.toHaveBeenCalled();
 
     const textarea = screen.getByLabelText("Descripción del trabajo");
+    await user.type(textarea, "   ");
+    await user.click(screen.getByRole("button", { name: "Generar cotización" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Describe el trabajo");
+    expect(casos.generarBorrador).not.toHaveBeenCalled();
+
+    await user.clear(textarea);
     await user.type(textarea, "v");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     await user.clear(textarea);
     await user.click(textarea);
     await user.paste("a".repeat(LONGITUD_MAXIMA_DESCRIPCION));
+    expect(screen.getByText(/\(2000\/2000 caracteres\)/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generar cotización" })).not.toBeDisabled();
 
     await user.type(textarea, "b");
@@ -139,34 +147,76 @@ describe("FormularioDescripcion (/cotizar)", () => {
   it("useGenerarBorrador_TemporizadorCuentaRegresivaYRespaldoUuidSinRandomUUID", async () => {
     vi.useFakeTimers();
     try {
-      const getRandomValues = vi.fn((arr: Uint8Array) => {
-        arr.fill(0xff);
-        return arr;
-      });
-      vi.stubGlobal("crypto", { getRandomValues });
+      const randomUUIDMock = vi.fn(() => "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+      vi.stubGlobal("crypto", { randomUUID: randomUUIDMock });
 
       const claves: string[] = [];
       const generarBorrador = vi
         .fn()
         .mockImplementationOnce(async (e: { idempotencyKey: string }) => {
           claves.push(e.idempotencyKey);
-          return fallo({ codigo: "LIMITE_EXCEDIDO", mensaje: "Límite alcanzado." });
+          return fallo({ codigo: "TIEMPO_AGOTADO", mensaje: "Tiempo agotado." });
         })
         .mockImplementationOnce(async (e: { idempotencyKey: string }) => {
           claves.push(e.idempotencyKey);
-          return exito(crearCotizacion());
+          return fallo({ codigo: "RED_NO_DISPONIBLE", mensaje: "Sin red." });
+        })
+        .mockImplementationOnce(async (e: { idempotencyKey: string }) => {
+          claves.push(e.idempotencyKey);
+          return fallo({ codigo: "CONTENIDO_NO_PERMITIDO", mensaje: "Bloqueado." });
+        })
+        .mockImplementation(async (e: { idempotencyKey: string }) => {
+          claves.push(e.idempotencyKey);
+          return fallo({ codigo: "LIMITE_EXCEDIDO", mensaje: "Límite alcanzado." });
         });
 
       const casos = crearCasosFalsos({ generarBorrador });
       const { result, unmount } = renderHook(() => useGenerarBorrador(casos));
+      expect(vi.getTimerCount()).toBe(0);
 
+      // TIEMPO_AGOTADO y RED_NO_DISPONIBLE reusan la misma clave incluso sin esReintento y con espacios extra
+      await act(async () => {
+        await result.current.enviar("1 ventana", "Ana");
+      });
+      expect(claves[0]).toBe("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+      expect(randomUUIDMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await result.current.enviar("  1 ventana  ", "  Ana  ");
+      });
+      expect(claves[1]).toBe(claves[0]);
+
+      // Cambiar solo el cliente (con espacios vs sin cliente) invalida firma y usa clave nueva
       await act(async () => {
         await result.current.enviar("1 ventana");
       });
+      expect(claves).toHaveLength(3);
+      expect(claves[2]).toBe("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
 
-      expect(claves[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      // Ahora con fallback manual (sin crypto.randomUUID): verifica octetos 0x00 y 0xff
+      const getRandomValues = vi
+        .fn((arr: Uint8Array) => {
+          arr.fill(0xff);
+          return arr;
+        })
+        .mockImplementationOnce((arr: Uint8Array) => {
+          arr.fill(0xff);
+          return arr;
+        })
+        .mockImplementationOnce((arr: Uint8Array) => {
+          arr.fill(0x00);
+          return arr;
+        });
+      vi.stubGlobal("crypto", { getRandomValues });
+
+      // Tras CONTENIDO_NO_PERMITIDO (no reintentable), incluso esReintento=true genera clave nueva porque se invalidó
+      await act(async () => {
+        await result.current.enviar("1 ventana", undefined, true);
+      });
+      expect(claves[3]).toBe("ffffffff-ffff-4fff-bfff-ffffffffffff");
       expect(result.current.esperaSegundos).toBe(5);
       expect(result.current.error?.mensaje).toBe("Límite alcanzado.");
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
 
       act(() => {
         vi.advanceTimersByTime(4000);
@@ -177,6 +227,7 @@ describe("FormularioDescripcion (/cotizar)", () => {
         vi.advanceTimersByTime(1000);
       });
       expect(result.current.esperaSegundos).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
 
       act(() => {
         result.current.limpiarError();
@@ -187,8 +238,12 @@ describe("FormularioDescripcion (/cotizar)", () => {
       await act(async () => {
         await result.current.enviar("1 ventana");
       });
-      expect(claves).toHaveLength(2);
+      expect(claves[4]).toBe("00000000-0000-4000-8000-000000000000");
+      expect(result.current.esperaSegundos).toBe(5);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+
       unmount();
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();
@@ -229,9 +284,12 @@ describe("FormularioDescripcion (/cotizar)", () => {
     await user.click(screen.getByRole("button", { name: "Generar cotización" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Error de validación del API.");
 
+    await user.type(textarea, " x");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Generar cotización" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Contenido bloqueado.");
-    expect(textarea).toHaveValue("ventana");
+    expect(textarea).toHaveValue("ventana x");
     await user.type(screen.getByLabelText("Cliente"), "X");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 

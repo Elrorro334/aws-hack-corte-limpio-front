@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ejecutarFetchJson } from "./http";
 
 const server = setupServer();
@@ -90,5 +90,42 @@ describe("shared/infrastructure/http", () => {
     if (!resNeg.ok) {
       expect(resNeg.error.reintentarEnSegundos).toBe(5);
     }
+
+    const codigos = [
+      "DESCRIPCION_INVALIDA",
+      "PARTIDAS_INVALIDAS",
+      "COTIZACION_NO_ENCONTRADA",
+      "COTIZACION_NO_EDITABLE",
+      "COPILOTO_NO_DISPONIBLE",
+      "CONTENIDO_NO_PERMITIDO",
+      "NO_AUTENTICADO",
+      "LIMITE_EXCEDIDO",
+      "IDEMPOTENCIA_EN_CONFLICTO",
+      "ERROR_INTERNO",
+    ] as const;
+
+    for (const codigo of codigos) {
+      server.use(
+        http.get("http://localhost/recurso", () =>
+          HttpResponse.json({ codigo, mensaje: "Detalle" }, { status: 400 }),
+        ),
+      );
+      const r = await ejecutarFetchJson("http://localhost/recurso", { method: "GET" });
+      expect(r).toEqual({
+        ok: false,
+        error: {
+          codigo,
+          mensaje: "Detalle",
+          solicitudId: undefined,
+          reintentarEnSegundos: undefined,
+        },
+      });
+    }
+
+    const clearSpy = vi.spyOn(globalThis, "clearTimeout");
+    server.use(http.get("http://localhost/recurso", () => HttpResponse.json({ ok: 1 })));
+    await ejecutarFetchJson("http://localhost/recurso", { method: "GET" });
+    expect(clearSpy).toHaveBeenCalled();
+    clearSpy.mockRestore();
   });
 });

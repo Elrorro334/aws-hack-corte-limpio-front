@@ -5,6 +5,7 @@ import { exito, fallo } from "@/shared/core/result";
 import type { CasosUsoCotizaciones } from "../application/casosUso";
 import type { Cotizacion } from "../domain/modelos";
 import { PreguntasAclaratorias } from "./PreguntasAclaratorias";
+import { TablaPartidas } from "./TablaPartidas";
 import { useActualizarPartidas } from "./useActualizarPartidas";
 import { useCotizacion } from "./useCotizacion";
 import { VistaCotizacion } from "./VistaCotizacion";
@@ -80,9 +81,14 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     const { container } = render(<VistaCotizacion id="01JFA1234567890ABCDEFGHJKM" casosUso={casos} />);
 
     expect(await screen.findByText("Cotización en borrador")).toBeInTheDocument();
+    expect(screen.getByText("Solicitud original:")).toBeInTheDocument();
+    expect(screen.getAllByText("Completa")).toHaveLength(2);
     expect(screen.getByText("Ventana corrediza")).toBeInTheDocument();
     expect(screen.getByText("Ventana fija")).toBeInTheDocument();
     expect(screen.getByText("1.50 m × 1.20 m")).toBeInTheDocument();
+    const primeraTarjeta = container.querySelector("li[data-estado='completa']")!;
+    expect(primeraTarjeta.textContent).toContain("Cantidad: 2");
+    expect(primeraTarjeta.textContent).toContain("Medidas: 1.50 m × 1.20 m");
     expect(screen.getByText("3.60 m²")).toBeInTheDocument();
     expect(screen.getByText("10.80 ml")).toBeInTheDocument();
     expect(screen.getByText("IVA (16%)")).toBeInTheDocument();
@@ -95,6 +101,39 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     expect(await screen.findByRole("button", { name: "Enlace copiado" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Enlace copiado" }));
     expect(screen.getByRole("button", { name: "Copiar enlace" })).toBeInTheDocument();
+  });
+
+  it("copiarEnlace_ReiniciaEtiquetaALosDosSegundos", async () => {
+    vi.useFakeTimers();
+    try {
+      const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+      const casos = crearCasos();
+      render(<VistaCotizacion id="01JFA1234567890ABCDEFGHJKM" casosUso={casos} />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByText("Cotización en borrador")).toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Copiar enlace" }));
+        await Promise.resolve();
+      });
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("button", { name: "Enlace copiado" })).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1999);
+      });
+      expect(screen.getByRole("button", { name: "Enlace copiado" })).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByRole("button", { name: "Copiar enlace" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("CA_001_05_Ante404MuestraNoEncontradaConEnlaceACotizar", async () => {
@@ -184,6 +223,8 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     const { container } = render(<VistaCotizacion id={inicial.id} casosUso={casos} />);
 
     expect(await screen.findByText("¿Cuál es el alto del cancel de baño?")).toBeInTheDocument();
+    expect(screen.getByText("Incompleta")).toBeInTheDocument();
+    expect(screen.getByText("Sin precio")).toBeInTheDocument();
     expect(screen.getByText("vidrio:templado_10mm")).toBeInTheDocument();
     expect(screen.getAllByText("Sin definir").length).toBeGreaterThanOrEqual(3);
     expect(screen.getAllByText("Por definir").length).toBeGreaterThanOrEqual(1);
@@ -192,6 +233,10 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     expect(container.querySelector("li[data-estado='sin_precio']")?.className).toContain("border-red-300");
 
     await user.click(screen.getByRole("button", { name: "Completar" }));
+    expect(screen.getByLabelText("Línea de aluminio")).toHaveValue("linea_2");
+    expect(screen.getByLabelText("Acabado")).toHaveValue("negro");
+    expect(screen.getByLabelText("Vidrio")).toHaveValue("claro_6mm");
+    expect(screen.getByLabelText("Notas")).toHaveValue("");
     await user.selectOptions(screen.getByLabelText("Tipo de pieza"), "puerta_abatible");
     fireEvent.change(screen.getByLabelText("Ancho (m)"), { target: { value: "1.20" } });
     fireEvent.change(screen.getByLabelText("Alto (m)"), { target: { value: "1.90" } });
@@ -229,6 +274,53 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     });
 
     expect(await screen.findByText(/2,900\.00/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Guardar y recalcular" })).not.toBeInTheDocument();
+  });
+
+  it("TablaPartidasYPartidaEditable_EditanTodosLosCamposYNormalizanVacios", async () => {
+    const user = userEvent.setup();
+    const onActualizarPartidas = vi.fn(async () => true);
+    render(
+      <TablaPartidas
+        partidas={[crearCotizacionCompleta().partidas[0]]}
+        guardando={false}
+        onActualizarPartidas={onActualizarPartidas}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Editar" }));
+    expect(screen.getByLabelText("Ancho (m)")).toHaveValue(1.5);
+    expect((screen.getByLabelText("Ancho (m)") as HTMLInputElement).value).toBe("1.50");
+    expect(screen.getByLabelText("Alto (m)")).toHaveValue(1.2);
+    expect((screen.getByLabelText("Alto (m)") as HTMLInputElement).value).toBe("1.20");
+    expect(screen.getByLabelText("Línea de aluminio")).toHaveValue("linea_2");
+    expect(screen.getByLabelText("Acabado")).toHaveValue("natural");
+    expect(screen.getByLabelText("Vidrio")).toHaveValue("claro_6mm");
+    expect(screen.getByLabelText("Notas")).toHaveValue("Entrega urgente");
+
+    const guardarBtn = screen.getByRole("button", { name: "Guardar y recalcular" });
+    expect(guardarBtn).not.toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Ancho (m)"), { target: { value: "2.10" } });
+    fireEvent.change(screen.getByLabelText("Línea de aluminio"), { target: { value: "linea_3" } });
+    fireEvent.change(screen.getByLabelText("Acabado"), { target: { value: "blanco" } });
+    fireEvent.change(screen.getByLabelText("Vidrio"), { target: { value: "templado_10mm" } });
+    fireEvent.change(screen.getByLabelText("Notas"), { target: { value: "   " } });
+    await user.click(guardarBtn);
+
+    expect(onActualizarPartidas).toHaveBeenCalledWith([
+      {
+        id: "p1",
+        tipoPieza: "ventana_corrediza",
+        anchoMm: 2100,
+        altoMm: 1200,
+        cantidad: 2,
+        lineaAluminio: "linea_3",
+        acabado: "blanco",
+        vidrio: "templado_10mm",
+        notas: null,
+      },
+    ]);
   });
 
   it("manejaErrorDeCargaYErrorAlGuardar429", async () => {
@@ -321,13 +413,23 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
 
     vi.useFakeTimers();
     try {
+      let resolverGuardar!: (val: ReturnType<typeof exito<Cotizacion>>) => void;
       const casosHook = crearCasos({
         actualizarPartidas: vi
           .fn()
           .mockResolvedValueOnce(fallo({ codigo: "LIMITE_EXCEDIDO", mensaje: "Cuota." }))
+          .mockResolvedValueOnce(fallo({ codigo: "COTIZACION_NO_EDITABLE", mensaje: "No editable." }))
+          .mockImplementationOnce(
+            () =>
+              new Promise((res) => {
+                resolverGuardar = res;
+              }),
+          )
+          .mockResolvedValueOnce(fallo({ codigo: "LIMITE_EXCEDIDO", mensaje: "Cuota 2." }))
           .mockResolvedValueOnce(fallo({ codigo: "NO_AUTENTICADO", mensaje: "Expirado." })),
       });
       const { result, unmount: unmountAct } = renderHook(() => useActualizarPartidas(casosHook));
+      expect(vi.getTimerCount()).toBe(0);
 
       await act(async () => {
         const res = await result.current.guardar("01XYZ", []);
@@ -336,6 +438,7 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
 
       expect(result.current.esperaSegundos).toBe(5);
       expect(result.current.error?.mensaje).toBe("Cuota.");
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
 
       act(() => {
         vi.advanceTimersByTime(4000);
@@ -346,19 +449,49 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
         vi.advanceTimersByTime(1000);
       });
       expect(result.current.esperaSegundos).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+
+      // Error distinto de LIMITE_EXCEDIDO no inicia temporizador
+      await act(async () => {
+        await result.current.guardar("01XYZ", []);
+      });
+      expect(result.current.error?.mensaje).toBe("No editable.");
+      expect(result.current.esperaSegundos).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+
+      // Verifica guardando=true durante la llamada pendiente
+      let promesaPendiente!: Promise<Cotizacion | null>;
+      act(() => {
+        promesaPendiente = result.current.guardar("01XYZ", []);
+      });
+      expect(result.current.guardando).toBe(true);
+      await act(async () => {
+        resolverGuardar(exito(crearCotizacionCompleta()));
+        await promesaPendiente;
+      });
+      expect(result.current.guardando).toBe(false);
 
       act(() => {
         result.current.limpiarError();
       });
       expect(result.current.error).toBeNull();
 
+      // Verifica que unmount limpie el intervalo activo
       await act(async () => {
         await result.current.guardar("01XYZ", []);
+      });
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      unmountAct();
+      expect(vi.getTimerCount()).toBe(0);
+
+      const { result: result401, unmount: unmount401 } = renderHook(() => useActualizarPartidas(casosHook));
+      await act(async () => {
+        await result401.current.guardar("01XYZ", []);
       });
       expect(assignMock).toHaveBeenLastCalledWith(
         "http://localhost:3000/api/auth/login?returnTo=%2Fcotizaciones%2F01XYZ",
       );
-      unmountAct();
+      unmount401();
     } finally {
       vi.useRealTimers();
     }

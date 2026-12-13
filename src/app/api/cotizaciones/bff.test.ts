@@ -43,6 +43,10 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
 
     const sinSesion = await catalogoGet(new NextRequest("https://app.ejemplo.com/api/catalogo"));
     expect(sinSesion.status).toBe(401);
+    expect(await sinSesion.json()).toEqual({
+      codigo: "NO_AUTENTICADO",
+      mensaje: "Inicia sesión para continuar.",
+    });
 
     let hits = 0;
     server.use(
@@ -79,6 +83,16 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
     expect(rErr.status).toBe(429);
     expect(rErr.headers.get("Retry-After")).toBe("9");
     expect(rErr.headers.get("Cache-Control")).toBe("private, no-store");
+
+    server.use(
+      http.get("https://api.ejemplo.com/v1/catalogo", () =>
+        HttpResponse.json({ codigo: "ERROR_INTERNO", mensaje: "Fallo" }, { status: 500 }),
+      ),
+    );
+    const rErrSinRetry = await catalogoGet(req1);
+    expect(rErrSinRetry.status).toBe(500);
+    expect(rErrSinRetry.headers.get("Retry-After")).toBeNull();
+    expect(rErrSinRetry.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("borradores_ValidaOrigenJsonYPropagaIdempotencyKeySinCache", async () => {
@@ -95,6 +109,26 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
       }),
     );
     expect(origenAjeno.status).toBe(403);
+    expect(await origenAjeno.json()).toEqual({
+      codigo: "NO_AUTENTICADO",
+      mensaje: "Origen de solicitud no permitido.",
+    });
+
+    const sinSesion = await generarBorradorPost(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          "Idempotency-Key": "idem-1",
+        },
+        body: "{}",
+      }),
+    );
+    expect(sinSesion.status).toBe(401);
+    expect(await sinSesion.json()).toEqual({
+      codigo: "NO_AUTENTICADO",
+      mensaje: "Inicia sesión para continuar.",
+    });
 
     const sinClave = await generarBorradorPost(
       new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
@@ -125,6 +159,11 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
       }),
     );
     expect(claveEnBlanco.status).toBe(400);
+    expect(claveEnBlanco.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await claveEnBlanco.json()).toEqual({
+      codigo: "DESCRIPCION_INVALIDA",
+      mensaje: "Falta el encabezado obligatorio Idempotency-Key.",
+    });
 
     const contentLengthGrande = await generarBorradorPost(
       new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
@@ -139,9 +178,30 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
       }),
     );
     expect(contentLengthGrande.status).toBe(400);
+    expect(contentLengthGrande.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await contentLengthGrande.json()).toEqual({
       codigo: "DESCRIPCION_INVALIDA",
       mensaje: "La solicitud excede el límite permitido de 16 KB.",
+    });
+
+    const errorLecturaCuerpo = await generarBorradorPost({
+      method: "POST",
+      url: "https://app.ejemplo.com/api/cotizaciones/borradores",
+      headers: new Headers({
+        origin: "https://app.ejemplo.com",
+        cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+        "Idempotency-Key": "idem-1",
+      }),
+      cookies: new NextRequest("https://app.ejemplo.com", {
+        headers: { cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}` },
+      }).cookies,
+      text: () => Promise.reject(new Error("lectura abortada")),
+    } as unknown as NextRequest);
+    expect(errorLecturaCuerpo.status).toBe(400);
+    expect(errorLecturaCuerpo.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await errorLecturaCuerpo.json()).toEqual({
+      codigo: "DESCRIPCION_INVALIDA",
+      mensaje: "El cuerpo de la solicitud no es JSON válido.",
     });
 
     const jsonMalo = await generarBorradorPost(
@@ -174,7 +234,37 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
       }),
     );
     expect(cuerpoGrande.status).toBe(400);
-    expect(await cuerpoGrande.json()).toMatchObject({ codigo: "DESCRIPCION_INVALIDA" });
+    expect(cuerpoGrande.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await cuerpoGrande.json()).toEqual({
+      codigo: "DESCRIPCION_INVALIDA",
+      mensaje: "La solicitud excede el límite permitido de 16 KB.",
+    });
+
+    const cuerpoUtf8Grande = await generarBorradorPost(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+          "Idempotency-Key": "idem-1",
+        },
+        body: JSON.stringify({ descripcion: "á".repeat(8_200) }),
+      }),
+    );
+    expect(cuerpoUtf8Grande.status).toBe(400);
+
+    const cuerpo16385 = await generarBorradorPost(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+          "Idempotency-Key": "idem-1",
+        },
+        body: `{"descripcion":"${"x".repeat(16_385 - 18)}"}`,
+      }),
+    );
+    expect(cuerpo16385.status).toBe(400);
 
     let keyRecibida: string | null = null;
     let cuerpoRecibido: unknown = null;
@@ -186,6 +276,20 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
         return HttpResponse.json({ id: "01ABC" }, { status: 201 });
       }),
     );
+
+    const cuerpoExacto16384 = await generarBorradorPost(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+          "Idempotency-Key": "idem-1",
+          "content-length": "16384",
+        },
+        body: `{"descripcion":"${"x".repeat(16_384 - 18)}"}`,
+      }),
+    );
+    expect(cuerpoExacto16384.status).toBe(201);
 
     const ok = await generarBorradorPost(
       new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
@@ -215,18 +319,28 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
     expect(sinSesion.status).toBe(401);
 
     server.use(
-      http.get("https://api.ejemplo.com/v1/cotizaciones/01ABC", () =>
-        HttpResponse.json({ id: "01ABC" }, { status: 200 }),
+      http.get("https://api.ejemplo.com/v1/cotizaciones/01ABC%2F1", () =>
+        HttpResponse.json({ id: "01ABC/1" }, { status: 200 }),
       ),
     );
     const getOk = await obtenerCotizacionGet(
-      new NextRequest("https://app.ejemplo.com/api/cotizaciones/01ABC", {
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/01ABC%2F1", {
         headers: { cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}` },
       }),
-      { params: Promise.resolve({ id: "01ABC" }) },
+      { params: Promise.resolve({ id: "01ABC/1" }) },
     );
     expect(getOk.status).toBe(200);
     expect(getOk.headers.get("Cache-Control")).toBe("private, no-store");
+
+    const putSinSesion = await actualizarPartidasPut(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/01ABC/partidas", {
+        method: "PUT",
+        headers: { origin: "https://app.ejemplo.com" },
+        body: "{}",
+      }),
+      { params: Promise.resolve({ id: "01ABC" }) },
+    );
+    expect(putSinSesion.status).toBe(401);
 
     const putAjeno = await actualizarPartidasPut(
       new NextRequest("https://app.ejemplo.com/api/cotizaciones/01ABC/partidas", {
@@ -274,13 +388,13 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
 
     let putCuerpo: unknown = null;
     server.use(
-      http.put("https://api.ejemplo.com/v1/cotizaciones/01ABC/partidas", async ({ request }) => {
+      http.put("https://api.ejemplo.com/v1/cotizaciones/01ABC%2F1/partidas", async ({ request }) => {
         putCuerpo = await request.json();
-        return HttpResponse.json({ id: "01ABC" }, { status: 200 });
+        return HttpResponse.json({ id: "01ABC/1" }, { status: 200 });
       }),
     );
     const putOk = await actualizarPartidasPut(
-      new NextRequest("https://app.ejemplo.com/api/cotizaciones/01ABC/partidas", {
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/01ABC%2F1/partidas", {
         method: "PUT",
         headers: {
           origin: "https://app.ejemplo.com",
@@ -288,7 +402,7 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
         },
         body: JSON.stringify({ partidas: [{ tipoPieza: "vitrina", cantidad: 1 }] }),
       }),
-      { params: Promise.resolve({ id: "01ABC" }) },
+      { params: Promise.resolve({ id: "01ABC/1" }) },
     );
     expect(putOk.status).toBe(200);
     expect(putCuerpo).toEqual({ partidas: [{ tipoPieza: "vitrina", cantidad: 1 }] });

@@ -104,6 +104,20 @@ describe("server/seguridad y middleware", () => {
       headers: { origin: "http://proxy.local", host: "proxy.local", "x-forwarded-proto": "http" },
     });
     expect(validarOrigenMutacion(postSoloHost)).toBe(true);
+
+    const postSoloAppBaseUrl = {
+      method: "POST",
+      headers: new Headers({ origin: "https://main.amplifyapp.com" }),
+    };
+    expect(validarOrigenMutacion(postSoloAppBaseUrl, "https://main.amplifyapp.com")).toBe(true);
+    expect(validarOrigenMutacion(postSoloAppBaseUrl, "invalida")).toBe(false);
+    expect(
+      validarOrigenMutacion({
+        method: "POST",
+        headers: new Headers({ origin: "https://otra.ejemplo.com" }),
+        url: "https://app.ejemplo.com/api",
+      }),
+    ).toBe(false);
   });
 
   it("esRutaPrivada_DetectaCotizarYCotizaciones", () => {

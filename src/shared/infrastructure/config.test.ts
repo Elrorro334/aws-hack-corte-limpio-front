@@ -3,19 +3,22 @@ import { obtenerConfigAuth, obtenerConfigBackend } from "./config";
 
 describe("configuración de servidor", () => {
   it("obtenerConfigBackend_ConUrlValida_QuitaBarraFinal", () => {
-    const cfg = obtenerConfigBackend({ API_BASE_URL: "https://api.ejemplo.com/v1/" });
+    const cfg = obtenerConfigBackend({ API_BASE_URL: "  https://api.ejemplo.com/v1///  " });
     expect(cfg.apiBaseUrl).toBe("https://api.ejemplo.com/v1");
   });
 
   it("obtenerConfigBackend_SinVariableOInvalida_LanzaErrorClaro", () => {
     expect(() => obtenerConfigBackend({})).toThrow(/API_BASE_URL/);
+    expect(() => obtenerConfigBackend({ API_BASE_URL: "   " })).toThrow(/Falta/);
     expect(() => obtenerConfigBackend({ API_BASE_URL: "no-es-url" })).toThrow(/URL válida/);
   });
 
   it("obtenerConfigAuth_EnDesarrolloSinCognito_UsaModoLocal", () => {
-    const cfg = obtenerConfigAuth({ NODE_ENV: "development" });
-    expect(cfg.modo).toBe("local");
-    expect(cfg.sessionSecret.length).toBeGreaterThanOrEqual(32);
+    const cfg1 = obtenerConfigAuth({ NODE_ENV: "development" });
+    const cfg2 = obtenerConfigAuth({ NODE_ENV: "development" });
+    expect(cfg1.modo).toBe("local");
+    expect(cfg1.sessionSecret).toMatch(/^[0-9a-f]{64}$/);
+    expect(cfg2.sessionSecret).toBe(cfg1.sessionSecret);
   });
 
   it("obtenerConfigAuth_EnProduccionSinCognito_FallaCerrado", () => {
@@ -49,6 +52,19 @@ describe("configuración de servidor", () => {
 
     expect(() =>
       obtenerConfigAuth({ NODE_ENV: "development", COGNITO_DOMAIN: "https://auth.ejemplo.com" }),
+    ).toThrow(/incompleta/);
+    expect(() =>
+      obtenerConfigAuth({ NODE_ENV: "development", COGNITO_CLIENT_ID: "cli" }),
+    ).toThrow(/incompleta/);
+    expect(() =>
+      obtenerConfigAuth({ NODE_ENV: "development", COGNITO_ISSUER: "https://issuer.ejemplo.com" }),
+    ).toThrow(/incompleta/);
+    expect(() =>
+      obtenerConfigAuth({
+        NODE_ENV: "development",
+        COGNITO_DOMAIN: "https://auth.ejemplo.com",
+        COGNITO_CLIENT_ID: "cli",
+      }),
     ).toThrow(/incompleta/);
 
     expect(() =>

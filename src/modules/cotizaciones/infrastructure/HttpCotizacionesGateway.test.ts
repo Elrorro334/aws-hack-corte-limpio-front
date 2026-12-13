@@ -50,9 +50,13 @@ afterAll(() => server.close());
 describe("HttpCotizacionesGateway (MSW)", () => {
   it("generarBorrador_201_EnviaIdempotencyKeyYMapeaCotizacion", async () => {
     let headerIdemp: string | null = null;
+    let contentType: string | null = null;
+    let cuerpoEnviado: unknown = null;
     server.use(
       http.post("http://localhost/api/cotizaciones/borradores", async ({ request }) => {
         headerIdemp = request.headers.get("Idempotency-Key");
+        contentType = request.headers.get("Content-Type");
+        cuerpoEnviado = await request.json();
         return HttpResponse.json(COTIZACION_EJEMPLO, { status: 201 });
       }),
     );
@@ -72,11 +76,16 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       });
 
       expect(headerIdemp).toBe("key-123");
+      expect(contentType).toBe("application/json");
+      expect(cuerpoEnviado).toEqual({ descripcion: "2 ventanas", cliente: "Sra. López" });
       expect(res.ok).toBe(true);
       if (res.ok) {
         expect(res.valor).toEqual(COTIZACION_EJEMPLO);
         expect(res.valor.partidas[0]).not.toBe(COTIZACION_EJEMPLO.partidas[0]);
       }
+
+      await gateway.generarBorrador({ descripcion: "sin cliente", idempotencyKey: "key-124" });
+      expect(cuerpoEnviado).toEqual({ descripcion: "sin cliente" });
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -182,15 +191,37 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       const cat = await gateway.obtenerCatalogo();
       expect(cat).toEqual({ ok: true, valor: [] });
 
+      let llamadasCatalogoNoAuth = 0;
+      let llamadasRefresh2 = 0;
       server.use(
-        http.get("http://localhost/api/catalogo", () =>
-          HttpResponse.json({ codigo: "NO_AUTENTICADO", mensaje: "Inicia sesión" }, { status: 401 }),
-        ),
-        http.post("http://localhost/api/auth/refresh", () => HttpResponse.json({ renovada: false }, { status: 401 })),
+        http.get("http://localhost/api/catalogo", () => {
+          llamadasCatalogoNoAuth += 1;
+          return HttpResponse.json({ codigo: "NO_AUTENTICADO", mensaje: "Inicia sesión" }, { status: 401 });
+        }),
+        http.post("http://localhost/api/auth/refresh", () => {
+          llamadasRefresh2 += 1;
+          return HttpResponse.json({ renovada: false }, { status: 200 });
+        }),
       );
       const catFallo = await gateway.obtenerCatalogo();
       expect(catFallo.ok).toBe(false);
       if (!catFallo.ok) expect(catFallo.error.codigo).toBe("NO_AUTENTICADO");
+      expect(llamadasCatalogoNoAuth).toBe(1);
+      expect(llamadasRefresh2).toBe(1);
+
+      let refreshError400 = false;
+      server.use(
+        http.get("http://localhost/api/catalogo", () =>
+          HttpResponse.json({ codigo: "LIMITE_EXCEDIDO", mensaje: "Cuota" }, { status: 429 }),
+        ),
+        http.post("http://localhost/api/auth/refresh", () => {
+          refreshError400 = true;
+          return HttpResponse.json({ renovada: true });
+        }),
+      );
+      const cat429 = await gateway.obtenerCatalogo();
+      expect(cat429.ok).toBe(false);
+      expect(refreshError400).toBe(false);
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -205,8 +236,12 @@ describe("HttpCotizacionesGateway (MSW)", () => {
 
     try {
       let cuerpoEnviado: unknown = null;
+      let putMethod = "";
+      let putContentType: string | null = null;
       server.use(
         http.put(`http://localhost/api/cotizaciones/${COTIZACION_EJEMPLO.id}/partidas`, async ({ request }) => {
+          putMethod = request.method;
+          putContentType = request.headers.get("Content-Type");
           cuerpoEnviado = await request.json();
           return HttpResponse.json(COTIZACION_EJEMPLO, { status: 200 });
         }),
@@ -237,6 +272,8 @@ describe("HttpCotizacionesGateway (MSW)", () => {
         },
       ]);
       expect(ok.ok).toBe(true);
+      expect(putMethod).toBe("PUT");
+      expect(putContentType).toBe("application/json");
       expect(cuerpoEnviado).toEqual({
         partidas: [
           {
@@ -273,7 +310,10 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       const timeoutRes = await gatewayCorto.obtenerCotizacion("lenta");
       expect(timeoutRes.ok).toBe(false);
       if (!timeoutRes.ok) {
-        expect(timeoutRes.error.codigo).toBe("TIEMPO_AGOTADO");
+        expect(timeoutRes.error).toEqual({
+          codigo: "TIEMPO_AGOTADO",
+          mensaje: "La solicitud tardó más de 20 segundos. Puedes reintentar sin perder tu texto.",
+        });
       }
 
       server.use(
@@ -310,11 +350,19 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       );
       const redCaida = await gateway.obtenerCotizacion("red-caida");
       expect(redCaida.ok).toBe(false);
-      if (!redCaida.ok) expect(redCaida.error.codigo).toBe("RED_NO_DISPONIBLE");
+      if (!redCaida.ok) {
+        expect(redCaida.error).toEqual({
+          codigo: "RED_NO_DISPONIBLE",
+          mensaje: "No se pudo conectar con el servidor. Verifica tu conexión e intenta de nuevo.",
+        });
+      }
 
+      let catMethod = "";
+      let getMethod = "";
       server.use(
-        http.get("http://localhost/api/catalogo", () =>
-          HttpResponse.json({
+        http.get("http://localhost/api/catalogo", ({ request }) => {
+          catMethod = request.method;
+          return HttpResponse.json({
             materiales: [
               {
                 clave: "claro_6mm",
@@ -325,10 +373,11 @@ describe("HttpCotizacionesGateway (MSW)", () => {
                 moneda: "MXN",
               },
             ],
-          }),
-        ),
-        http.get("http://localhost/api/cotizaciones/minima", () =>
-          HttpResponse.json({
+          });
+        }),
+        http.get("http://localhost/api/cotizaciones/minima", ({ request }) => {
+          getMethod = request.method;
+          return HttpResponse.json({
             id: "01MIN",
             estado: "borrador",
             descripcion: "min",
@@ -344,10 +393,11 @@ describe("HttpCotizacionesGateway (MSW)", () => {
             ],
             totales: { subtotal: 0, ivaTasa: 0.16, iva: 0, total: 0, moneda: "MXN" },
             creadaEn: "2026-12-12T10:00:00Z",
-          }),
-        ),
+          });
+        }),
       );
       const catReal = await gateway.obtenerCatalogo();
+      expect(catMethod).toBe("GET");
       expect(catReal).toEqual({
         ok: true,
         valor: [
@@ -363,6 +413,7 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       });
 
       const minima = await gateway.obtenerCotizacion("minima");
+      expect(getMethod).toBe("GET");
       expect(minima).toEqual({
         ok: true,
         valor: {
