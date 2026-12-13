@@ -2,7 +2,7 @@
 
 - **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md)
 
-Reglas: cada tarea cabe en un commit, referencia requisitos y define su verificación. `[P]` indica que puede hacerse en paralelo con la anterior. El orden va de adentro hacia afuera (shared → domain → application → infrastructure → ui → rutas), siguiendo ADR-0002.
+Reglas: cada tarea cabe en un commit, referencia requisitos y define su verificación. `[P]` indica que puede hacerse en paralelo con la anterior. El orden va de adentro hacia afuera (shared → domain → application → infrastructure → ui → rutas), siguiendo ADR-0002. Cada tarea de código incluye sus pruebas en el mismo commit y no se cierra si baja la cobertura o el puntaje de mutación de 90 % (ADR-0004).
 
 ## Fase 0: Base
 
@@ -10,9 +10,9 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 |----|-------|------------|--------------|--------|
 | T-001 | Crear la app Next.js con TypeScript, App Router, `src/` y Tailwind CSS en la raíz del repo, conservando la documentación. | NFR-001-02 | `npm run build` correcto. | ☐ |
 | T-002 | Crear la estructura `src/modules/cotizaciones/{domain,application,infrastructure,ui}` y `src/shared/{core,infrastructure,ui}`; configurar `eslint-plugin-boundaries` con la regla de dependencia. | P11 | Una importación prohibida de prueba hace fallar `npm run lint`. | ☐ |
-| T-003 | Configurar Vitest. [P] | P11 | `npm test` corre. | ☐ |
+| T-003 | Configurar Vitest (v8, umbral 90 %), Testing Library, MSW, StrykerJS (corte 90 %), Playwright y `npm run calidad`. [P] | NFR-T-01, NFR-T-02, NFR-T-03 | `npm run calidad` corre y falla bajo 90 %. | ☐ |
 | T-004 | Fijar modo claro y paleta en Tailwind; componentes base en `shared/ui`. | NFR-001-02, 06 | CA-001-08. | ☐ |
-| T-005 | `.env.example` y `shared/infrastructure/config.ts` con lectura validada de `NEXT_PUBLIC_API_BASE_URL`. | NFR-001-01 | Error claro si falta la variable. | ☐ |
+| T-005 | `.env.example` y `shared/infrastructure/config.ts` con variables validadas, separando servidor (`API_BASE_URL`, Cognito, llave de cookies) y públicas. | NFR-001-01 | Error claro si falta una variable. | ☐ |
 | T-006 | Script `npm run tipos` que genera `shared/infrastructure/api/tipos.ts` desde el contrato. | NFR-001-05 | Tipos compilan. | ☐ |
 | T-007 | `shared/core/result.ts`. | FR-001-11, 12 | Pruebas unitarias. | ☐ |
 
@@ -27,8 +27,19 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 
 | ID | Tarea | Requisitos | Verificación | Estado |
 |----|-------|------------|--------------|--------|
-| T-010 | `HttpCotizacionesGateway` con timeout de 20 s, traducción de `Error` y mapeadores DTO ↔ dominio. | FR-001-02, 07, 09, NFR-001-08 | Pruebas con `fetch` simulado (201, 400, 404, 503, timeout). | ☐ |
+| T-010 | `HttpCotizacionesGateway` hacia `/api/*` con timeout de 20 s, `Idempotency-Key`, traducción de `Error` y mapeadores DTO ↔ dominio. | FR-001-02, 07, 09, 18, NFR-001-08 | Pruebas con MSW (201, 400, 401, 404, 422, 429, 503, timeout). | ☐ |
 | T-011 | Composición del módulo en `index.ts`. | P11 | `npm run lint` en verde. | ☐ |
+
+## Fase 2b: BFF y seguridad
+
+| ID | Tarea | Requisitos | Verificación | Estado |
+|----|-------|------------|--------------|--------|
+| T-022 | `middleware.ts` con CSP por nonce, encabezados de seguridad y protección de rutas privadas. | NFR-001-10, FR-001-13 | CA-001-18 y CA-001-12 en integración. | ☐ |
+| T-023 | `src/server/auth`: OIDC con PKCE contra Cognito, sesión en cookies `__Host-` cifradas, renovación y revocación; route handlers `api/auth/*`. | FR-001-13, 14, 15, NFR-001-09 | CA-001-12, 13, 14, 17. | ☐ |
+| T-024 | `src/server/api/clienteBackend.ts` con Bearer, `X-Request-Id` y tipos generados. | NFR-001-01 | Pruebas con MSW. | ☐ |
+| T-025 | Route handlers `api/catalogo` y `api/cotizaciones/**` con validación de `Origin` y `no-store`. | NFR-001-11, 12 | CA-001-19, CA-001-20. | ☐ |
+| T-026 | `src/server/cache/catalogo.ts` con revalidación de 5 minutos. | NFR-001-12 | CA-001-20. | ☐ |
+| T-027 | `eslint-plugin-security` y regla que impide importar `src/server` desde el cliente. | NFR-T-06, NFR-T-10 | `npm run lint` falla con una importación prohibida. | ☐ |
 
 ## Fase 3: UI y rutas
 
@@ -41,7 +52,8 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 | T-016 | Página de cotización no encontrada. | FR-001-10 | CA-001-05. | ☐ |
 | T-017 | Resaltado de partidas `incompleta` y `sin_precio` con `PreguntasAclaratorias`. | FR-001-05, 06 | CA-001-04. | ☐ |
 | T-018 | `PartidaEditable` y hook `useActualizarPartidas`. | FR-001-05, 07 | CA-001-03. | ☐ |
-| T-019 | Revisión de accesibilidad: etiquetas y contraste. | NFR-001-06 | Revisión con Lighthouse. | ☐ |
+| T-019 | Revisión de accesibilidad: etiquetas y contraste. | NFR-001-06 | axe con Playwright sin violaciones. | ☐ |
+| T-028 | Manejo de 401 con renovación, 422 y 429 con `Retry-After`, y botón de cerrar sesión. | FR-001-14, 15, 16, 17 | CA-001-14, CA-001-15. | ☐ |
 
 ## Fase 4: Despliegue
 
@@ -49,3 +61,6 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 |----|-------|------------|--------------|--------|
 | T-020 | Configurar Amplify Hosting en `us-east-2` con la variable del API y registrar el dominio en el backend. | NFR-001-07 | CA-001-11. | ☐ |
 | T-021 | Escaneo de secretos y URLs fijas. | NFR-001-01 | CA-001-07. | ☐ |
+| T-029 | Pruebas de smoke con Playwright contra Amplify: carga, redirección a inicio de sesión y encabezados. | NFR-T-03 | Smoke en verde tras el despliegue. | ☐ |
+| T-030 | `npm audit`, SBOM, gitleaks y CodeQL en CI. | NFR-T-09, NFR-T-10 | Pipeline en verde. | ☐ |
+| T-031 | Ejecutar `npm run calidad` completo y registrar cobertura y mutación en `checklist.md`. | NFR-T-01, NFR-T-02 | CA-001-21. | ☐ |

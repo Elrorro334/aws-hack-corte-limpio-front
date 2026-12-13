@@ -18,11 +18,13 @@ El encargado de un taller de vidriería y cancelería necesita cotizar en minuto
 - Vista del borrador con partidas, estado, preguntas aclaratorias, materiales faltantes y totales.
 - Edición de partidas y recálculo vía API.
 - Consulta de una cotización por su enlace.
+- Inicio y cierre de sesión con Amazon Cognito a través de un BFF con cookies httpOnly.
+- Encabezados de seguridad, CSP y caché en servidor del catálogo.
 - Despliegue en Amplify Hosting.
 
 ### Fuera
 
-- Inicio de sesión, historial de cotizaciones y administración del catálogo (specs futuras).
+- Historial de cotizaciones, multi-taller con roles y administración del catálogo (specs futuras).
 - Exportación a PDF y envío al cliente (spec futura).
 - Modo oscuro.
 
@@ -46,12 +48,18 @@ Se usan los términos de la spec 001 del backend (partida, tipo de pieza, línea
 | FR-001-10 | Si el API responde 404, entonces la interfaz DEBERÁ mostrar "Cotización no encontrada" y un enlace a `/cotizar`. |
 | FR-001-11 | Si el API responde 503 con `COPILOTO_NO_DISPONIBLE`, entonces la interfaz DEBERÁ conservar el texto escrito y mostrar el mensaje del API con la opción de reintentar. |
 | FR-001-12 | Si el API responde 400, entonces la interfaz DEBERÁ mostrar el mensaje del API junto al campo afectado. |
+| FR-001-13 | Cuando un usuario sin sesión abra `/cotizar` o `/cotizaciones/{id}`, la interfaz DEBERÁ redirigirlo al inicio de sesión de Cognito y, al volver, llevarlo a la ruta original. |
+| FR-001-14 | Cuando el usuario elija "Cerrar sesión", la interfaz DEBERÁ revocar la sesión en el servidor, borrar las cookies y mostrar la pantalla de inicio. |
+| FR-001-15 | Si el API responde 401 durante el uso, entonces la interfaz DEBERÁ intentar renovar la sesión en el servidor una vez y, si falla, redirigir al inicio de sesión conservando el texto escrito. |
+| FR-001-16 | Si el API responde 422 `CONTENIDO_NO_PERMITIDO`, entonces la interfaz DEBERÁ mostrar el mensaje del API y conservar el texto para que el usuario lo corrija. |
+| FR-001-17 | Si el API responde 429, entonces la interfaz DEBERÁ mostrar cuánto esperar según `Retry-After` y deshabilitar el envío mientras tanto. |
+| FR-001-18 | Cuando el usuario genere un borrador, la interfaz DEBERÁ enviar un `Idempotency-Key` nuevo por intento y reutilizarlo en los reintentos de ese mismo intento. |
 
 ## 5. Requisitos no funcionales (EARS)
 
 | ID | Requisito |
 |----|-----------|
-| NFR-001-01 | La interfaz DEBERÁ leer la URL del API exclusivamente desde `NEXT_PUBLIC_API_BASE_URL`, sin URLs ni llaves fijas en el código. |
+| NFR-001-01 | El navegador DEBERÁ comunicarse solo con el BFF del mismo origen (`/api/*`), y el BFF DEBERÁ leer la URL del backend exclusivamente de `API_BASE_URL`, sin URLs ni llaves fijas en el código. |
 | NFR-001-02 | La interfaz DEBERÁ usar únicamente el modo claro de Tailwind CSS, sin variantes `dark:`. |
 | NFR-001-03 | La interfaz DEBERÁ ser usable en pantallas desde 360 px de ancho. |
 | NFR-001-04 | La interfaz DEBERÁ validar en el cliente que la descripción tenga entre 1 y 2000 caracteres antes de enviarla. |
@@ -59,6 +67,11 @@ Se usan los términos de la spec 001 del backend (partida, tipo de pieza, línea
 | NFR-001-06 | La interfaz DEBERÁ cumplir contraste WCAG AA en texto y controles, y todos los campos DEBERÁN tener etiqueta. |
 | NFR-001-07 | La aplicación DEBERÁ desplegarse en AWS Amplify Hosting en `us-east-2`. |
 | NFR-001-08 | Si una solicitud al API excede 20 segundos, entonces la interfaz DEBERÁ cancelarla y mostrar un mensaje de reintento. |
+| NFR-001-09 | La interfaz DEBERÁ mantener los tokens de Cognito solo en cookies `__Host-` con `HttpOnly`, `Secure` y `SameSite=Strict`, nunca en almacenamiento accesible a JavaScript. |
+| NFR-001-10 | La interfaz DEBERÁ enviar en toda respuesta una CSP con nonce y los encabezados HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` y `frame-ancestors 'none'`. |
+| NFR-001-11 | Si una solicitud que cambia estado llega al BFF con un `Origin` distinto al propio, entonces el BFF DEBERÁ rechazarla con estado 403. |
+| NFR-001-12 | El BFF DEBERÁ cachear el catálogo de precios durante 5 minutos y DEBERÁ responder con `Cache-Control: private, no-store` todo dato de cotizaciones. |
+| NFR-001-13 | La interfaz DEBERÁ cumplir todos los NFR transversales `NFR-T-*` de `specs/requirements.md`. |
 
 ## 6. Criterios de aceptación
 
@@ -75,6 +88,16 @@ Se usan los términos de la spec 001 del backend (partida, tipo de pieza, línea
 | CA-001-09 | NFR-001-03 | A 360 px de ancho no hay desplazamiento horizontal en `/cotizar` ni en la cotización. |
 | CA-001-10 | NFR-001-04, FR-001-12 | Con 2001 caracteres el botón no envía y se muestra el límite. |
 | CA-001-11 | NFR-001-07 | La URL de Amplify carga `/cotizar` y genera un borrador contra el API desplegado. |
+| CA-001-12 | FR-001-13 | Sin sesión, abrir `/cotizar` redirige a Cognito y, tras iniciar sesión, regresa a `/cotizar`. |
+| CA-001-13 | FR-001-14 | Tras cerrar sesión, las cookies de sesión no existen y `/cotizar` vuelve a pedir inicio de sesión. |
+| CA-001-14 | FR-001-15 | Con el token expirado, la primera solicitud renueva la sesión sin perder el texto; con la renovación inválida, redirige al inicio de sesión. |
+| CA-001-15 | FR-001-16, FR-001-17 | Con respuestas 422 y 429 simuladas, se ven sus mensajes, el texto se conserva y el botón respeta `Retry-After`. |
+| CA-001-16 | FR-001-18 | Un reintento tras timeout envía el mismo `Idempotency-Key`; un envío nuevo usa otro. |
+| CA-001-17 | NFR-001-09 | En el navegador, `document.cookie`, `localStorage` y `sessionStorage` no contienen tokens. |
+| CA-001-18 | NFR-001-10 | Las respuestas de `/cotizar` incluyen CSP con nonce y los encabezados exigidos. |
+| CA-001-19 | NFR-001-11 | Un POST al BFF con `Origin` ajeno responde 403. |
+| CA-001-20 | NFR-001-12 | Dos lecturas del catálogo en menos de 5 minutos generan una sola llamada al backend; las respuestas de cotizaciones llevan `no-store`. |
+| CA-001-21 | NFR-001-13 | `npm run calidad` termina en verde con cobertura y mutación ≥ 90 %, y las pruebas de smoke pasan contra Amplify. |
 
 ## 7. Preguntas abiertas
 
