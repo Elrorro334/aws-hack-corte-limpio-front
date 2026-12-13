@@ -1,9 +1,12 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { exito, fallo } from "@/shared/core/result";
 import type { CasosUsoCotizaciones } from "../application/casosUso";
 import type { Cotizacion } from "../domain/modelos";
+import { PreguntasAclaratorias } from "./PreguntasAclaratorias";
+import { useActualizarPartidas } from "./useActualizarPartidas";
+import { useCotizacion } from "./useCotizacion";
 import { VistaCotizacion } from "./VistaCotizacion";
 
 function crearCotizacionCompleta(): Cotizacion {
@@ -68,22 +71,30 @@ function crearCasos(overrides?: Partial<CasosUsoCotizaciones>): CasosUsoCotizaci
 describe("VistaCotizacion (/cotizaciones/[id])", () => {
   it("CA_001_02_MuestraPartidasCompletasYTotalesDelApiSinRecalcular", async () => {
     const user = userEvent.setup();
-    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("sin portapapeles"));
     const casos = crearCasos();
 
-    render(<VistaCotizacion id="01JFA1234567890ABCDEFGHJKM" casosUso={casos} />);
+    const { container } = render(<VistaCotizacion id="01JFA1234567890ABCDEFGHJKM" casosUso={casos} />);
 
     expect(await screen.findByText("Cotización en borrador")).toBeInTheDocument();
     expect(screen.getByText("Ventana corrediza")).toBeInTheDocument();
     expect(screen.getByText("Ventana fija")).toBeInTheDocument();
     expect(screen.getByText("1.50 m × 1.20 m")).toBeInTheDocument();
+    expect(screen.getByText("3.60 m²")).toBeInTheDocument();
+    expect(screen.getByText("10.80 ml")).toBeInTheDocument();
     expect(screen.getByText("IVA (16%)")).toBeInTheDocument();
     expect(screen.getByText(/1,740\.00/)).toBeInTheDocument();
     expect(screen.getByText("Notas: Entrega urgente")).toBeInTheDocument();
+    expect(container.querySelector("li[data-estado='completa']")?.className).toContain("border-slate-200");
 
     await user.click(screen.getByRole("button", { name: "Copiar enlace" }));
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole("button", { name: "Enlace copiado" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enlace copiado" }));
+    expect(screen.getByRole("button", { name: "Copiar enlace" })).toBeInTheDocument();
   });
 
   it("CA_001_05_Ante404MuestraNoEncontradaConEnlaceACotizar", async () => {
@@ -130,15 +141,15 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
           anchoMm: 1000,
           altoMm: 1000,
           cantidad: 1,
-          lineaAluminio: "linea_3",
-          acabado: "natural",
-          vidrio: "templado_10mm",
+          lineaAluminio: null,
+          acabado: null,
+          vidrio: null,
           notas: null,
           estado: "sin_precio",
           preguntas: [],
           materialesFaltantes: ["vidrio:templado_10mm"],
-          areaVidrioM2: 1,
-          metrosLinealesPerfil: 4,
+          areaVidrioM2: null,
+          metrosLinealesPerfil: null,
           importe: null,
         },
       ],
@@ -170,10 +181,15 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
       actualizarPartidas,
     });
 
-    render(<VistaCotizacion id={inicial.id} casosUso={casos} />);
+    const { container } = render(<VistaCotizacion id={inicial.id} casosUso={casos} />);
 
     expect(await screen.findByText("¿Cuál es el alto del cancel de baño?")).toBeInTheDocument();
     expect(screen.getByText("vidrio:templado_10mm")).toBeInTheDocument();
+    expect(screen.getAllByText("Sin definir").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText("Por definir").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelector("li[data-estado='incompleta']")?.className).toContain("border-amber-300");
+    expect(container.querySelector("li[data-estado='sin_precio']")?.className).toContain("border-red-300");
 
     await user.click(screen.getByRole("button", { name: "Completar" }));
     await user.selectOptions(screen.getByLabelText("Tipo de pieza"), "puerta_abatible");
@@ -186,12 +202,30 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     await user.click(screen.getByRole("button", { name: "Guardar y recalcular" }));
 
     await waitFor(() => {
-      expect(actualizarPartidas).toHaveBeenCalledWith(
-        inicial.id,
-        expect.arrayContaining([
-          expect.objectContaining({ id: "p-inc", altoMm: 1900 }),
-        ]),
-      );
+      expect(actualizarPartidas).toHaveBeenCalledWith(inicial.id, [
+        {
+          id: "p-inc",
+          tipoPieza: "puerta_abatible",
+          anchoMm: 1200,
+          altoMm: 1900,
+          cantidad: 1,
+          lineaAluminio: "linea_2",
+          acabado: "negro",
+          vidrio: "claro_6mm",
+          notas: "Con chapa",
+        },
+        {
+          id: "p-sin",
+          tipoPieza: "vitrina",
+          anchoMm: 1000,
+          altoMm: 1000,
+          cantidad: 1,
+          lineaAluminio: null,
+          acabado: null,
+          vidrio: null,
+          notas: null,
+        },
+      ]);
     });
 
     expect(await screen.findByText(/2,900\.00/)).toBeInTheDocument();
@@ -237,8 +271,96 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     await user.type(cantInput, "3");
     await user.click(screen.getByRole("button", { name: "Guardar y recalcular" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("8 segundos");
+    expect(screen.getByRole("button", { name: "Guardar y recalcular" })).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("button", { name: "Guardar y recalcular" })).not.toBeInTheDocument();
+  });
+
+  it("PreguntasAclaratorias_NoRenderizaCuandoCompletaOSinMensajes", () => {
+    const { container, rerender } = render(
+      <PreguntasAclaratorias estado="completa" preguntas={["algo"]} materialesFaltantes={["m1"]} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+
+    rerender(<PreguntasAclaratorias estado="incompleta" preguntas={[]} materialesFaltantes={[]} />);
+    expect(container).toBeEmptyDOMElement();
+
+    rerender(<PreguntasAclaratorias estado="incompleta" preguntas={["¿Medida?"]} materialesFaltantes={[]} />);
+    expect(screen.getByText("¿Medida?")).toBeInTheDocument();
+    expect(screen.queryByText(/catálogo vigente/)).not.toBeInTheDocument();
+
+    rerender(<PreguntasAclaratorias estado="sin_precio" preguntas={[]} materialesFaltantes={["vidrio:x"]} />);
+    expect(screen.getByText("vidrio:x")).toBeInTheDocument();
+    expect(screen.queryByText(/Datos por aclarar/)).not.toBeInTheDocument();
+  });
+
+  it("useCotizacion_y_useActualizarPartidas_Manejan401_Temporizador429_y_LimpiarError", async () => {
+    const assignMock = vi.fn();
+    Object.defineProperty(window, "location", {
+      writable: true,
+      value: { origin: "http://localhost:3000", assign: assignMock },
+    });
+
+    const casos401 = crearCasos({
+      obtenerCotizacion: vi.fn(async () =>
+        fallo({ codigo: "NO_AUTENTICADO", mensaje: "Inicia sesión." }),
+      ),
+      actualizarPartidas: vi.fn(async () =>
+        fallo({ codigo: "NO_AUTENTICADO", mensaje: "Inicia sesión." }),
+      ),
+    });
+
+    const { unmount } = renderHook(() => useCotizacion(casos401, "01XYZ"));
+    await waitFor(() => {
+      expect(assignMock).toHaveBeenCalledWith(
+        "http://localhost:3000/api/auth/login?returnTo=%2Fcotizaciones%2F01XYZ",
+      );
+    });
+    unmount();
+
+    vi.useFakeTimers();
+    try {
+      const casosHook = crearCasos({
+        actualizarPartidas: vi
+          .fn()
+          .mockResolvedValueOnce(fallo({ codigo: "LIMITE_EXCEDIDO", mensaje: "Cuota." }))
+          .mockResolvedValueOnce(fallo({ codigo: "NO_AUTENTICADO", mensaje: "Expirado." })),
+      });
+      const { result, unmount: unmountAct } = renderHook(() => useActualizarPartidas(casosHook));
+
+      await act(async () => {
+        const res = await result.current.guardar("01XYZ", []);
+        expect(res).toBeNull();
+      });
+
+      expect(result.current.esperaSegundos).toBe(5);
+      expect(result.current.error?.mensaje).toBe("Cuota.");
+
+      act(() => {
+        vi.advanceTimersByTime(4000);
+      });
+      expect(result.current.esperaSegundos).toBe(1);
+
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(result.current.esperaSegundos).toBe(0);
+
+      act(() => {
+        result.current.limpiarError();
+      });
+      expect(result.current.error).toBeNull();
+
+      await act(async () => {
+        await result.current.guardar("01XYZ", []);
+      });
+      expect(assignMock).toHaveBeenLastCalledWith(
+        "http://localhost:3000/api/auth/login?returnTo=%2Fcotizaciones%2F01XYZ",
+      );
+      unmountAct();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

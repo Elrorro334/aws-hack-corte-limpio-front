@@ -19,11 +19,16 @@ describe("server/api/clienteBackend (MSW)", () => {
     let reqId: string | null = null;
     let idemp: string | null = null;
 
+    let acceptHeader: string | null = null;
+    let contentTypePost: string | null = null;
+
     server.use(
       http.post("https://api.ejemplo.com/v1/cotizaciones/borradores", ({ request }) => {
         authHeader = request.headers.get("Authorization");
         reqId = request.headers.get("X-Request-Id");
         idemp = request.headers.get("Idempotency-Key");
+        acceptHeader = request.headers.get("Accept");
+        contentTypePost = request.headers.get("Content-Type");
         return HttpResponse.json({ id: "01ABC" }, { status: 201 });
       }),
     );
@@ -39,6 +44,8 @@ describe("server/api/clienteBackend (MSW)", () => {
     expect(res.status).toBe(201);
     expect(res.datos).toEqual({ id: "01ABC" });
     expect(authHeader).toBe("Bearer jwt-real");
+    expect(acceptHeader).toBe("application/json");
+    expect(contentTypePost).toBe("application/json");
     expect(reqId).toBeTruthy();
     expect(idemp).toBe("k-1");
   });
@@ -80,7 +87,11 @@ describe("server/api/clienteBackend (MSW)", () => {
       sesion: { accessToken: "t", expiresAt: Date.now() + 60_000, modo: "local" },
     });
     expect(noJson.status).toBe(502);
-    expect((noJson.datos as { codigo: string }).codigo).toBe("ERROR_INTERNO");
+    expect(noJson.datos).toMatchObject({
+      codigo: "ERROR_INTERNO",
+      mensaje: "El servidor devolvió una respuesta inesperada.",
+    });
+    expect((noJson.datos as { solicitudId?: string }).solicitudId).toBeTruthy();
 
     server.use(
       http.get("http://localhost:5078/v1/catalogo", async () => {
@@ -95,6 +106,22 @@ describe("server/api/clienteBackend (MSW)", () => {
       timeoutMs: 25,
     });
     expect(timeoutRes.status).toBe(503);
-    expect((timeoutRes.datos as { codigo: string }).codigo).toBe("COPILOTO_NO_DISPONIBLE");
+    expect(timeoutRes.datos).toMatchObject({
+      codigo: "COPILOTO_NO_DISPONIBLE",
+      mensaje: "El servicio tardó demasiado en responder. Intenta de nuevo.",
+    });
+    expect((timeoutRes.datos as { solicitudId?: string }).solicitudId).toBeTruthy();
+
+    server.use(http.get("http://localhost:5078/v1/catalogo", () => HttpResponse.error()));
+    const redRes = await llamarBackend({
+      ruta: "/v1/catalogo",
+      metodo: "GET",
+      sesion: { accessToken: "t", expiresAt: Date.now() + 60_000, modo: "local" },
+    });
+    expect(redRes.status).toBe(503);
+    expect(redRes.datos).toMatchObject({
+      codigo: "COPILOTO_NO_DISPONIBLE",
+      mensaje: "No fue posible conectar con el servicio de cotizaciones.",
+    });
   });
 });

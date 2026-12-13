@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { middleware } from "@/middleware";
+import { config as configMiddleware, middleware } from "@/middleware";
 import {
   NOMBRE_COOKIE_LOGOUT,
   NOMBRE_COOKIE_SESION_SEGURA,
@@ -19,21 +19,33 @@ describe("server/seguridad y middleware", () => {
     const nonce1 = generarNonce();
     const nonce2 = generarNonce();
     expect(nonce1).not.toBe(nonce2);
+    expect(nonce1.length).toBeGreaterThanOrEqual(20);
 
     const cspProd = construirCsp(nonce1, true);
-    expect(cspProd).toContain(`'nonce-${nonce1}'`);
-    expect(cspProd).toContain("'strict-dynamic'");
+    expect(cspProd).toContain("default-src 'self'");
+    expect(cspProd).toContain(`script-src 'self' 'nonce-${nonce1}' 'strict-dynamic'`);
+    expect(cspProd).not.toContain("'unsafe-eval'");
+    expect(cspProd).toContain("style-src 'self' 'unsafe-inline'");
+    expect(cspProd).toContain("img-src 'self' data:");
+    expect(cspProd).toContain("font-src 'self' data:");
+    expect(cspProd).toContain("connect-src 'self'");
     expect(cspProd).toContain("frame-ancestors 'none'");
+    expect(cspProd).toContain("object-src 'none'");
+    expect(cspProd).toContain("base-uri 'self'");
+    expect(cspProd).toContain("form-action 'self'");
 
     const cspDev = construirCsp(nonce1, false);
-    expect(cspDev).toContain("'unsafe-eval'");
+    expect(cspDev).toContain(`script-src 'self' 'nonce-${nonce1}' 'unsafe-eval' 'unsafe-inline'`);
 
     const headers = new Headers();
     aplicarEncabezadosSeguridad(headers, nonce1, true);
-    expect(headers.get("Strict-Transport-Security")).toContain("preload");
+    expect(headers.get("Content-Security-Policy")).toBe(cspProd);
+    expect(headers.get("Strict-Transport-Security")).toBe(
+      "max-age=63072000; includeSubDomains; preload",
+    );
     expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
-    expect(headers.get("Permissions-Policy")).toContain("camera=()");
+    expect(headers.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=()");
     expect(headers.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
   });
 
@@ -41,23 +53,38 @@ describe("server/seguridad y middleware", () => {
     const getReq = new Request("https://app.ejemplo.com/api/catalogo", { method: "GET" });
     expect(validarOrigenMutacion(getReq)).toBe(true);
 
-    const postMismoOrigen = new Request("https://app.ejemplo.com/api/cotizaciones/borradores", {
-      method: "POST",
+    for (const metodo of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const mutacionAjena = new Request("https://app.ejemplo.com/api/cotizaciones/borradores", {
+        method: metodo,
+        headers: { origin: "https://atacante.com" },
+      });
+      expect(validarOrigenMutacion(mutacionAjena)).toBe(false);
+    }
+
+    const postMinusculas = new Request("https://app.ejemplo.com/api/cotizaciones/borradores", {
+      method: "post",
       headers: { origin: "https://app.ejemplo.com" },
     });
-    expect(validarOrigenMutacion(postMismoOrigen)).toBe(true);
+    expect(validarOrigenMutacion(postMinusculas)).toBe(true);
 
-    const postAjeno = new Request("https://app.ejemplo.com/api/cotizaciones/borradores", {
+    const postMismoOrigenPorUrl = {
       method: "POST",
-      headers: { origin: "https://atacante.com" },
-    });
-    expect(validarOrigenMutacion(postAjeno)).toBe(false);
+      headers: new Headers({ origin: "https://app.ejemplo.com" }),
+      url: "https://app.ejemplo.com/api/cotizaciones/borradores",
+    };
+    expect(validarOrigenMutacion(postMismoOrigenPorUrl)).toBe(true);
 
     const postInvalido = new Request("https://app.ejemplo.com/api/cotizaciones/borradores", {
       method: "POST",
       headers: { origin: "no-es-url" },
     });
     expect(validarOrigenMutacion(postInvalido)).toBe(false);
+
+    const postSameSiteSinOrigin = new Request("https://app.ejemplo.com/api/cotizaciones/borradores", {
+      method: "POST",
+      headers: { "sec-fetch-site": "same-origin" },
+    });
+    expect(validarOrigenMutacion(postSameSiteSinOrigin)).toBe(true);
 
     const postCrossSiteSinOrigin = new Request("https://app.ejemplo.com/api/cotizaciones/borradores", {
       method: "POST",
@@ -70,12 +97,22 @@ describe("server/seguridad y middleware", () => {
       headers: { origin: "https://main.amplifyapp.com", "x-forwarded-host": "main.amplifyapp.com" },
     });
     expect(validarOrigenMutacion(postConAppBaseUrl, "https://main.amplifyapp.com")).toBe(true);
+    expect(validarOrigenMutacion(postConAppBaseUrl, "no-es-url")).toBe(true);
+
+    const postSoloHost = new Request("http://127.0.0.1:3000/api/cotizaciones/borradores", {
+      method: "POST",
+      headers: { origin: "http://proxy.local", host: "proxy.local", "x-forwarded-proto": "http" },
+    });
+    expect(validarOrigenMutacion(postSoloHost)).toBe(true);
   });
 
   it("esRutaPrivada_DetectaCotizarYCotizaciones", () => {
     expect(esRutaPrivada("/cotizar")).toBe(true);
+    expect(esRutaPrivada("/cotizar/algo")).toBe(true);
     expect(esRutaPrivada("/cotizaciones/01ABC")).toBe(true);
     expect(esRutaPrivada("/sesion-cerrada")).toBe(false);
+    expect(esRutaPrivada("/")).toBe(false);
+    expect(configMiddleware.matcher).toEqual(["/((?!_next/static|_next/image|favicon.ico).*)"]);
   });
 
   it("middleware_EnCognitoSinSesion_RedirigeALoginConReturnTo", () => {

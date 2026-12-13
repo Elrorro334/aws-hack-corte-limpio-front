@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { NextRequest } from "next/server";
@@ -10,12 +11,20 @@ import { POST as refreshPost } from "@/app/api/auth/refresh/route";
 import SesionCerradaPage from "@/app/sesion-cerrada/page";
 import {
   NOMBRE_COOKIE_LOGOUT,
+  NOMBRE_COOKIE_PKCE_LOCAL,
   NOMBRE_COOKIE_PKCE_SEGURA,
   NOMBRE_COOKIE_SESION_SEGURA,
 } from "../seguridad/cookiesConstantes";
-import { generarPkce, sanitizarReturnTo } from "./cognito";
-import { cifrarValor, descifrarValor, esPeticionHttps, nombreCookieSesion } from "./cookies";
-import { leerSesion } from "./sesion";
+import { generarPkce, revocarTokenCognito, sanitizarReturnTo } from "./cognito";
+import {
+  cifrarValor,
+  descifrarValor,
+  esPeticionHttps,
+  nombreCookiePkce,
+  nombreCookieSesion,
+  opcionesCookie,
+} from "./cookies";
+import { DURACION_REFRESH_SEGUNDOS, leerSesion, obtenerUrlBase } from "./sesion";
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -41,24 +50,80 @@ describe("server/auth y rutas /api/auth/*", () => {
     expect(descifrarValor<{ sub: string }>(token, secreto)).toEqual({ sub: "u1" });
     expect(descifrarValor(token, "otro-secreto-distinto-123456789012")).toBeNull();
     expect(descifrarValor("invalido", secreto)).toBeNull();
+    expect(descifrarValor("a.b.c.d", secreto)).toBeNull();
     expect(descifrarValor("aa.bb.cc", secreto)).toBeNull();
+    expect(
+      descifrarValor(
+        `${Buffer.alloc(12).toString("base64url")}.${Buffer.alloc(10).toString("base64url")}.cc`,
+        secreto,
+      ),
+    ).toBeNull();
 
     expect(nombreCookieSesion(true)).toBe(NOMBRE_COOKIE_SESION_SEGURA);
     expect(nombreCookieSesion(false)).toBe("corte-limpio-sesion");
+    expect(nombreCookiePkce(true)).toBe(NOMBRE_COOKIE_PKCE_SEGURA);
+    expect(nombreCookiePkce(false)).toBe(NOMBRE_COOKIE_PKCE_LOCAL);
     expect(
       esPeticionHttps({
         url: "http://localhost:3000",
-        headers: new Headers({ "x-forwarded-proto": "https" }),
+        headers: new Headers({ "x-forwarded-proto": "https, http" }),
       }),
     ).toBe(true);
+    expect(
+      esPeticionHttps({
+        url: "https://app.ejemplo.com",
+        headers: new Headers(),
+      }),
+    ).toBe(true);
+    expect(
+      esPeticionHttps({
+        url: "http://localhost:3000",
+        headers: new Headers(),
+      }),
+    ).toBe(false);
+    expect(opcionesCookie(true, 600)).toEqual({
+      httpOnly: true,
+      secure: true,
+      sameSite: "strict",
+      path: "/",
+      maxAge: 600,
+    });
   });
 
   it("sanitizarReturnTo_PrevieneOpenRedirect", () => {
-    expect(sanitizarReturnTo("/cotizaciones/123")).toBe("/cotizaciones/123");
+    expect(sanitizarReturnTo(" /cotizaciones/123 ")).toBe("/cotizaciones/123");
     expect(sanitizarReturnTo("//evil.com")).toBe("/cotizar");
     expect(sanitizarReturnTo("/\\evil.com")).toBe("/cotizar");
     expect(sanitizarReturnTo("https://evil.com")).toBe("/cotizar");
+    expect(sanitizarReturnTo("   ")).toBe("/cotizar");
     expect(sanitizarReturnTo(null)).toBe("/cotizar");
+  });
+
+  it("obtenerUrlBase_UsaAppBaseUrlOHeadersReenviados", () => {
+    expect(
+      obtenerUrlBase(new NextRequest("http://127.0.0.1:3000/api/auth/login"), "https://fija.ejemplo.com"),
+    ).toBe("https://fija.ejemplo.com");
+    expect(
+      obtenerUrlBase(
+        new NextRequest("http://127.0.0.1:3000/api/auth/login", {
+          headers: { "x-forwarded-host": "proxy.ejemplo.com", "x-forwarded-proto": "https" },
+        }),
+      ),
+    ).toBe("https://proxy.ejemplo.com");
+    expect(
+      obtenerUrlBase(
+        new NextRequest("https://app.ejemplo.com/api/auth/login", {
+          headers: { host: "app.ejemplo.com" },
+        }),
+      ),
+    ).toBe("https://app.ejemplo.com");
+    expect(
+      obtenerUrlBase({
+        headers: new Headers(),
+        url: "http://127.0.0.1:3000/api/auth/login",
+        nextUrl: new URL("http://127.0.0.1:3000/api/auth/login"),
+      } as unknown as NextRequest),
+    ).toBe("http://127.0.0.1:3000");
   });
 
   it("flujoCognito_LoginCallbackRefreshYLogout", async () => {
@@ -69,13 +134,21 @@ describe("server/auth y rutas /api/auth/*", () => {
     expect(loginRes.status).toBe(307);
     const location = loginRes.headers.get("location") ?? "";
     expect(location).toContain("https://auth.ejemplo.com/oauth2/authorize");
-    expect(location).toContain("code_challenge_method=S256");
-    expect(new URL(location).searchParams.get("scope")).toBe("openid email profile");
+    const authUrl = new URL(location);
+    expect(authUrl.searchParams.get("client_id")).toBe("client-1");
+    expect(authUrl.searchParams.get("response_type")).toBe("code");
+    expect(authUrl.searchParams.get("redirect_uri")).toBe("https://app.ejemplo.com/api/auth/callback");
+    expect(authUrl.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(authUrl.searchParams.get("scope")).toBe("openid email profile");
 
-    const pkceCookie = loginRes.cookies.get(NOMBRE_COOKIE_PKCE_SEGURA)?.value ?? "";
+    const pkceCookieObj = loginRes.cookies.get(NOMBRE_COOKIE_PKCE_SEGURA);
+    const pkceCookie = pkceCookieObj?.value ?? "";
     expect(pkceCookie.length).toBeGreaterThan(10);
+    expect(pkceCookieObj?.httpOnly).toBe(true);
+    expect(pkceCookieObj?.secure).toBe(true);
+    expect(pkceCookieObj?.sameSite).toBe("strict");
 
-    const state = new URL(location).searchParams.get("state")!;
+    const state = authUrl.searchParams.get("state")!;
     let tokenBody = "";
     server.use(
       http.post("https://auth.ejemplo.com/oauth2/token", async ({ request }) => {
@@ -95,9 +168,19 @@ describe("server/auth y rutas /api/auth/*", () => {
     expect(cbRes.status).toBe(307);
     expect(cbRes.headers.get("location")).toBe("https://app.ejemplo.com/cotizaciones/01A");
     expect(tokenBody).not.toContain("client_secret");
+    expect(tokenBody).toContain("grant_type=authorization_code");
+    expect(tokenBody).toContain("code=abc");
+    const bodyParams = new URLSearchParams(tokenBody);
+    const expectedChallenge = createHash("sha256")
+      .update(bodyParams.get("code_verifier") ?? "", "ascii")
+      .digest("base64url");
+    expect(authUrl.searchParams.get("code_challenge")).toBe(expectedChallenge);
 
-    const sesionCookie = cbRes.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.value ?? "";
+    const sesionCookieObj = cbRes.cookies.get(NOMBRE_COOKIE_SESION_SEGURA);
+    const sesionCookie = sesionCookieObj?.value ?? "";
     expect(sesionCookie.length).toBeGreaterThan(10);
+    expect(sesionCookieObj?.maxAge).toBe(DURACION_REFRESH_SEGUNDOS);
+    expect(cbRes.cookies.get(NOMBRE_COOKIE_PKCE_SEGURA)?.maxAge).toBe(0);
 
     // También debe poder renovar aunque el access_token de 1h haya expirado si hay refresh_token
     const sesionExpiradaCookie = cifrarValor(
@@ -143,11 +226,20 @@ describe("server/auth y rutas /api/auth/*", () => {
     const refRes = await refreshPost(reqConSesion);
     expect(refRes.status).toBe(200);
     expect(await refRes.json()).toEqual({ renovada: true });
+    const nuevaSesion = leerSesion(
+      new NextRequest("https://app.ejemplo.com/api/catalogo", {
+        headers: {
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${refRes.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.value}`,
+        },
+      }),
+    );
+    expect(nuevaSesion?.accessToken).toBe("acc-2");
+    expect(nuevaSesion?.refreshToken).toBe("ref-1");
 
-    let tokenRevocado = false;
+    let cuerpoRevocacion = "";
     server.use(
-      http.post("https://auth.ejemplo.com/oauth2/revoke", () => {
-        tokenRevocado = true;
+      http.post("https://auth.ejemplo.com/oauth2/revoke", async ({ request }) => {
+        cuerpoRevocacion = await request.text();
         return new HttpResponse(null, { status: 200 });
       }),
     );
@@ -161,9 +253,12 @@ describe("server/auth y rutas /api/auth/*", () => {
     });
     const logoutRes = await logoutPost(logoutReq);
     expect(logoutRes.status).toBe(200);
-    expect(tokenRevocado).toBe(true);
-    const logoutJson = (await logoutRes.json()) as { redirectTo: string };
+    expect(cuerpoRevocacion).toContain("token=ref-1");
+    expect(cuerpoRevocacion).toContain("client_id=client-1");
+    const logoutJson = (await logoutRes.json()) as { ok: boolean; redirectTo: string };
+    expect(logoutJson.ok).toBe(true);
     expect(logoutJson.redirectTo).toContain("https://auth.ejemplo.com/logout");
+    expect(logoutJson.redirectTo).toContain(encodeURIComponent("https://app.ejemplo.com/sesion-cerrada"));
   });
 
   it("callbackYRefresh_ManejanErroresYOrigenInvalido", async () => {
@@ -172,7 +267,9 @@ describe("server/auth y rutas /api/auth/*", () => {
     expect(pkce.codeChallenge).not.toBe(pkce.codeVerifier);
 
     const cbSinParams = new NextRequest("https://app.ejemplo.com/api/auth/callback");
-    expect((await callbackGet(cbSinParams)).status).toBe(400);
+    const resCbSin = await callbackGet(cbSinParams);
+    expect(resCbSin.status).toBe(400);
+    expect(await resCbSin.json()).toMatchObject({ codigo: "NO_AUTENTICADO" });
 
     const pkceToken = cifrarValor(
       { state: "esperado", codeVerifier: "ver", returnTo: "/cotizar" },
@@ -181,7 +278,9 @@ describe("server/auth y rutas /api/auth/*", () => {
     const cbStateMalo = new NextRequest("https://app.ejemplo.com/api/auth/callback?code=c&state=otro", {
       headers: { cookie: `${NOMBRE_COOKIE_PKCE_SEGURA}=${pkceToken}` },
     });
-    expect((await callbackGet(cbStateMalo)).status).toBe(400);
+    const resStateMalo = await callbackGet(cbStateMalo);
+    expect(resStateMalo.status).toBe(400);
+    expect(await resStateMalo.json()).toMatchObject({ codigo: "NO_AUTENTICADO" });
 
     server.use(
       http.post("https://auth.ejemplo.com/oauth2/token", () =>
@@ -191,25 +290,124 @@ describe("server/auth y rutas /api/auth/*", () => {
     const cbFalloToken = new NextRequest("https://app.ejemplo.com/api/auth/callback?code=c&state=esperado", {
       headers: { cookie: `${NOMBRE_COOKIE_PKCE_SEGURA}=${pkceToken}` },
     });
-    expect((await callbackGet(cbFalloToken)).status).toBe(401);
+    const resFalloToken = await callbackGet(cbFalloToken);
+    expect(resFalloToken.status).toBe(401);
+    expect(await resFalloToken.json()).toMatchObject({ codigo: "NO_AUTENTICADO" });
+
+    // Token endpoint responde 200 pero sin access_token
+    server.use(
+      http.post("https://auth.ejemplo.com/oauth2/token", () =>
+        HttpResponse.json({ token_type: "Bearer" }, { status: 200 }),
+      ),
+    );
+    const cbSinAccess = await callbackGet(cbFalloToken);
+    expect(cbSinAccess.status).toBe(401);
 
     const refreshOrigenMalo = new NextRequest("https://app.ejemplo.com/api/auth/refresh", {
       method: "POST",
       headers: { origin: "https://atacante.com" },
     });
-    expect((await refreshPost(refreshOrigenMalo)).status).toBe(403);
+    const resRefOrigen = await refreshPost(refreshOrigenMalo);
+    expect(resRefOrigen.status).toBe(403);
+    expect(await resRefOrigen.json()).toEqual({ codigo: "NO_AUTENTICADO", mensaje: "Origen no permitido." });
 
     const refreshSinSesion = new NextRequest("https://app.ejemplo.com/api/auth/refresh", {
       method: "POST",
       headers: { origin: "https://app.ejemplo.com" },
     });
-    expect((await refreshPost(refreshSinSesion)).status).toBe(401);
+    const resSinSes = await refreshPost(refreshSinSesion);
+    expect(resSinSes.status).toBe(401);
+    expect(await resSinSes.json()).toEqual({ renovada: false });
+
+    // Sesión sin refreshToken
+    const cookieSinRefresh = cifrarValor(
+      { accessToken: "acc-sin-ref", expiresAt: Date.now() + 60_000, modo: "cognito" },
+      "12345678901234567890123456789012",
+    );
+    const resSinRefresh = await refreshPost(
+      new NextRequest("https://app.ejemplo.com/api/auth/refresh", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookieSinRefresh}`,
+        },
+      }),
+    );
+    expect(resSinRefresh.status).toBe(401);
+    expect(await resSinRefresh.json()).toEqual({ renovada: false });
+    expect(resSinRefresh.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.maxAge).toBe(0);
+
+    // Refresh falla en Cognito (error o sin access_token)
+    const cookieConRefresh = cifrarValor(
+      { accessToken: "acc", refreshToken: "ref-bad", expiresAt: Date.now() + 60_000, modo: "cognito" },
+      "12345678901234567890123456789012",
+    );
+    server.use(
+      http.post("https://auth.ejemplo.com/oauth2/token", () =>
+        HttpResponse.json({ error: "invalid_token" }, { status: 400 }),
+      ),
+    );
+    const resRefFalla = await refreshPost(
+      new NextRequest("https://app.ejemplo.com/api/auth/refresh", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookieConRefresh}`,
+        },
+      }),
+    );
+    expect(resRefFalla.status).toBe(401);
+    expect(await resRefFalla.json()).toEqual({ renovada: false });
+    expect(resRefFalla.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.maxAge).toBe(0);
+
+    // Refresh OK sin expires_in usa 3600s por defecto
+    server.use(
+      http.post("https://auth.ejemplo.com/oauth2/token", () =>
+        HttpResponse.json({ access_token: "acc-ok-sin-exp" }, { status: 200 }),
+      ),
+    );
+    const resRefSinExp = await refreshPost(
+      new NextRequest("https://app.ejemplo.com/api/auth/refresh", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookieConRefresh}`,
+        },
+      }),
+    );
+    expect(resRefSinExp.status).toBe(200);
+    const sesRef = leerSesion(
+      new NextRequest("https://app.ejemplo.com/api/catalogo", {
+        headers: {
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${resRefSinExp.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.value}`,
+        },
+      }),
+    );
+    expect(sesRef?.accessToken).toBe("acc-ok-sin-exp");
+    expect(sesRef?.expiresAt).toBeGreaterThan(Date.now() + 3_500_000);
+
+    // Revoke tolera error de red sin lanzar excepción
+    server.use(http.post("https://auth.ejemplo.com/oauth2/revoke", () => HttpResponse.error()));
+    await expect(
+      revocarTokenCognito(
+        {
+          modo: "cognito",
+          cognitoDomain: "https://auth.ejemplo.com",
+          cognitoClientId: "client-1",
+          cognitoIssuer: "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_x",
+          sessionSecret: "12345678901234567890123456789012",
+        },
+        "ref-1",
+      ),
+    ).resolves.toBeUndefined();
 
     const logoutOrigenMalo = new NextRequest("https://app.ejemplo.com/api/auth/logout", {
       method: "POST",
       headers: { origin: "https://atacante.com" },
     });
-    expect((await logoutPost(logoutOrigenMalo)).status).toBe(403);
+    const resLogoutMalo = await logoutPost(logoutOrigenMalo);
+    expect(resLogoutMalo.status).toBe(403);
+    expect(await resLogoutMalo.json()).toEqual({ codigo: "NO_AUTENTICADO", mensaje: "Origen no permitido." });
   });
 
   it("modoLocal_LoginRefreshLogoutYSesionCerrada", async () => {

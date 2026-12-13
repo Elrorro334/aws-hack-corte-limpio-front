@@ -17,10 +17,17 @@ describe("Componentes base de shared/ui (modo claro)", () => {
     const boton = screen.getByRole("button", { name: "Guardar" });
     expect(boton).toHaveAttribute("type", "button");
     expect(boton).not.toBeDisabled();
+    expect(boton).toHaveAttribute("aria-busy", "false");
+    expect(boton.className).toContain("inline-flex");
+    expect(boton.className).toContain("bg-blue-600");
+    expect(boton.className.endsWith(" ")).toBe(false);
     expect(boton.className).not.toContain("dark:");
 
     await user.click(boton);
     expect(onClick).toHaveBeenCalledTimes(1);
+
+    rerender(<Boton>Por defecto</Boton>);
+    expect(screen.getByRole("button", { name: "Por defecto" }).className).toContain("bg-blue-600");
 
     rerender(
       <Boton variante="secundario" cargando onClick={onClick}>
@@ -30,20 +37,27 @@ describe("Componentes base de shared/ui (modo claro)", () => {
     const botonCargando = screen.getByRole("button", { name: "Guardando" });
     expect(botonCargando).toBeDisabled();
     expect(botonCargando).toHaveAttribute("aria-busy", "true");
+    expect(botonCargando.className).toContain("border-slate-300");
+    await user.click(botonCargando);
+    expect(onClick).toHaveBeenCalledTimes(1);
 
     rerender(
       <Boton variante="peligro" disabled>
         Eliminar
       </Boton>,
     );
-    expect(screen.getByRole("button", { name: "Eliminar" })).toBeDisabled();
+    const botonPeligro = screen.getByRole("button", { name: "Eliminar" });
+    expect(botonPeligro).toBeDisabled();
+    expect(botonPeligro.className).toContain("bg-red-600");
 
     rerender(
       <Boton variante="fantasma" type="submit">
         Cancelar
       </Boton>,
     );
-    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveAttribute("type", "submit");
+    const botonFantasma = screen.getByRole("button", { name: "Cancelar" });
+    expect(botonFantasma).toHaveAttribute("type", "submit");
+    expect(botonFantasma.className).toContain("bg-transparent");
   });
 
   it("Tarjeta_RenderizaContenidoEnFondoClaro", () => {
@@ -68,8 +82,11 @@ describe("Componentes base de shared/ui (modo claro)", () => {
 
     expect(screen.getByLabelText("Descripción")).toBeInTheDocument();
     expect(screen.getByText("Opcional")).toBeInTheDocument();
-    expect(screen.getByText("Máximo 2000 caracteres")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Campo requerido");
+    const ayuda = screen.getByText("Máximo 2000 caracteres");
+    expect(ayuda).toHaveAttribute("id", "desc-ayuda");
+    const alerta = screen.getByRole("alert");
+    expect(alerta).toHaveAttribute("id", "desc-error");
+    expect(alerta).toHaveTextContent("Campo requerido");
   });
 
   it("Campo_SinOpcionales_NoMuestraAlertas", () => {
@@ -91,16 +108,24 @@ describe("Componentes base de shared/ui (modo claro)", () => {
   });
 
   it("Insignia_RenderizaTodosLosTonos", () => {
-    const { rerender } = render(<Insignia tono="exito" texto="Completa" />);
+    const { rerender, container } = render(<Insignia tono="exito" texto="Completa" />);
     expect(screen.getByText("Completa")).toBeInTheDocument();
+    expect(container.querySelector("span.border-emerald-200")).toHaveTextContent("Completa");
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
 
     rerender(<Insignia tono="alerta" texto="Incompleta" />);
     expect(screen.getByText("Incompleta")).toBeInTheDocument();
+    expect(container.querySelector("span.border-amber-300")).toHaveTextContent("Incompleta");
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
 
     rerender(<Insignia tono="peligro" texto="Sin precio" />);
     expect(screen.getByText("Sin precio")).toBeInTheDocument();
+    expect(container.querySelector("span.border-red-200")).toHaveTextContent("Sin precio");
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
 
     rerender(<Insignia tono="neutro" texto="Borrador" />);
     expect(screen.getByText("Borrador")).toBeInTheDocument();
+    expect(container.querySelector("span.border-slate-200")).toHaveTextContent("Borrador");
+    expect(container.querySelector("svg")).toBeNull();
   });
 });

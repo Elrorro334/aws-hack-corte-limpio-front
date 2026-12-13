@@ -21,7 +21,7 @@ export interface SesionUsuario {
   modo: "cognito" | "local";
 }
 
-export const DURACION_REFRESH_SEGUNDOS = 7 * 24 * 60 * 60;
+export const DURACION_REFRESH_SEGUNDOS = 604_800;
 
 export function leerSesion(
   request: NextRequest,

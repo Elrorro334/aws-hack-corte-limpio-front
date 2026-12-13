@@ -74,8 +74,8 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       expect(headerIdemp).toBe("key-123");
       expect(res.ok).toBe(true);
       if (res.ok) {
-        expect(res.valor.id).toBe(COTIZACION_EJEMPLO.id);
-        expect(res.valor.partidas).toHaveLength(1);
+        expect(res.valor).toEqual(COTIZACION_EJEMPLO);
+        expect(res.valor.partidas[0]).not.toBe(COTIZACION_EJEMPLO.partidas[0]);
       }
     } finally {
       globalThis.fetch = originalFetch;
@@ -204,10 +204,12 @@ describe("HttpCotizacionesGateway (MSW)", () => {
     }) as typeof fetch;
 
     try {
+      let cuerpoEnviado: unknown = null;
       server.use(
-        http.put(`http://localhost/api/cotizaciones/${COTIZACION_EJEMPLO.id}/partidas`, () =>
-          HttpResponse.json(COTIZACION_EJEMPLO, { status: 200 }),
-        ),
+        http.put(`http://localhost/api/cotizaciones/${COTIZACION_EJEMPLO.id}/partidas`, async ({ request }) => {
+          cuerpoEnviado = await request.json();
+          return HttpResponse.json(COTIZACION_EJEMPLO, { status: 200 });
+        }),
       );
 
       const gateway = new HttpCotizacionesGateway(5000);
@@ -223,8 +225,43 @@ describe("HttpCotizacionesGateway (MSW)", () => {
           vidrio: "claro_6mm",
           notas: null,
         },
+        {
+          tipoPieza: "ventana_fija",
+          anchoMm: null,
+          altoMm: null,
+          cantidad: 1,
+          lineaAluminio: null,
+          acabado: null,
+          vidrio: null,
+          notas: null,
+        },
       ]);
       expect(ok.ok).toBe(true);
+      expect(cuerpoEnviado).toEqual({
+        partidas: [
+          {
+            id: "part-1",
+            tipoPieza: "ventana_corrediza",
+            anchoMm: 1500,
+            altoMm: 1200,
+            cantidad: 2,
+            lineaAluminio: "linea_2",
+            acabado: "natural",
+            vidrio: "claro_6mm",
+            notas: null,
+          },
+          {
+            tipoPieza: "ventana_fija",
+            anchoMm: null,
+            altoMm: null,
+            cantidad: 1,
+            lineaAluminio: null,
+            acabado: null,
+            vidrio: null,
+            notas: null,
+          },
+        ],
+      });
 
       server.use(
         http.get("http://localhost/api/cotizaciones/lenta", async () => {
@@ -311,16 +348,52 @@ describe("HttpCotizacionesGateway (MSW)", () => {
         ),
       );
       const catReal = await gateway.obtenerCatalogo();
-      expect(catReal.ok).toBe(true);
-      if (catReal.ok) expect(catReal.valor).toHaveLength(1);
+      expect(catReal).toEqual({
+        ok: true,
+        valor: [
+          {
+            clave: "claro_6mm",
+            nombre: "Vidrio claro 6 mm",
+            categoria: "vidrio",
+            unidad: "m2",
+            precioUnitario: 350,
+            moneda: "MXN",
+          },
+        ],
+      });
 
       const minima = await gateway.obtenerCotizacion("minima");
-      expect(minima.ok).toBe(true);
-      if (minima.ok) {
-        expect(minima.valor.cliente).toBeNull();
-        expect(minima.valor.partidas[0].anchoMm).toBeNull();
-        expect(minima.valor.partidas[0].importe).toBeNull();
-      }
+      expect(minima).toEqual({
+        ok: true,
+        valor: {
+          id: "01MIN",
+          estado: "borrador",
+          cliente: null,
+          descripcion: "min",
+          partidas: [
+            {
+              id: "p0",
+              tipoPieza: "vitrina",
+              anchoMm: null,
+              altoMm: null,
+              cantidad: 1,
+              lineaAluminio: null,
+              acabado: null,
+              vidrio: null,
+              notas: null,
+              estado: "incompleta",
+              preguntas: ["¿Medidas?"],
+              materialesFaltantes: [],
+              areaVidrioM2: null,
+              metrosLinealesPerfil: null,
+              importe: null,
+            },
+          ],
+          totales: { subtotal: 0, ivaTasa: 0.16, iva: 0, total: 0, moneda: "MXN" },
+          creadaEn: "2026-12-12T10:00:00Z",
+          actualizadaEn: null,
+        },
+      });
     } finally {
       globalThis.fetch = originalFetch;
     }

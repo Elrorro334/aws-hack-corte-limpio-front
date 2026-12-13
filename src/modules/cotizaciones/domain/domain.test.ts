@@ -20,19 +20,25 @@ describe("cotizaciones/domain", () => {
 
   it("validarDescripcion_VaciaOExcedida_RetornaFallo", () => {
     const vacia = validarDescripcion("   ");
-    expect(vacia.ok).toBe(false);
-    if (!vacia.ok) {
-      expect(vacia.error.codigo).toBe("DESCRIPCION_INVALIDA");
-    }
+    expect(vacia).toEqual({
+      ok: false,
+      error: {
+        codigo: "DESCRIPCION_INVALIDA",
+        mensaje: "Describe el trabajo que deseas cotizar antes de enviar.",
+      },
+    });
 
     const exacta = validarDescripcion("a".repeat(LONGITUD_MAXIMA_DESCRIPCION));
     expect(exacta.ok).toBe(true);
 
     const excedida = validarDescripcion("a".repeat(LONGITUD_MAXIMA_DESCRIPCION + 1));
-    expect(excedida.ok).toBe(false);
-    if (!excedida.ok) {
-      expect(excedida.error.mensaje).toContain("2000");
-    }
+    expect(excedida).toEqual({
+      ok: false,
+      error: {
+        codigo: "DESCRIPCION_INVALIDA",
+        mensaje: "La descripción debe tener como máximo 2000 caracteres.",
+      },
+    });
   });
 
   it("validarCliente_OpcionalYLongitudMaxima", () => {
@@ -42,7 +48,13 @@ describe("cotizaciones/domain", () => {
     expect(validarCliente("x".repeat(LONGITUD_MAXIMA_CLIENTE)).ok).toBe(true);
 
     const largo = validarCliente("x".repeat(LONGITUD_MAXIMA_CLIENTE + 1));
-    expect(largo.ok).toBe(false);
+    expect(largo).toEqual({
+      ok: false,
+      error: {
+        codigo: "DESCRIPCION_INVALIDA",
+        mensaje: "El nombre del cliente no puede superar 120 caracteres.",
+      },
+    });
   });
 
   it("formatearMedida_ConvierteMilimetrosAMetrosConDosDecimales", () => {
@@ -51,16 +63,21 @@ describe("cotizaciones/domain", () => {
     expect(formatearMedida(null)).toBe("Sin definir");
     expect(formatearMedida(undefined)).toBe("Sin definir");
     expect(formatearMedida(0)).toBe("Sin definir");
+    expect(formatearMedida(-10)).toBe("Sin definir");
   });
 
   it("conversionEntreMetrosYMilimetros_ManejaVaciosEInvalidos", () => {
     expect(milimetrosAMetrosTexto(1500)).toBe("1.50");
     expect(milimetrosAMetrosTexto(null)).toBe("");
+    expect(milimetrosAMetrosTexto(undefined)).toBe("");
     expect(milimetrosAMetrosTexto(0)).toBe("");
+    expect(milimetrosAMetrosTexto(-5)).toBe("");
 
     expect(metrosAMilimetros("1.50")).toBe(1500);
     expect(metrosAMilimetros(" 0.85 ")).toBe(850);
+    expect(metrosAMilimetros("0.001")).toBe(1);
     expect(metrosAMilimetros("")).toBeNull();
+    expect(metrosAMilimetros("   ")).toBeNull();
     expect(metrosAMilimetros("0")).toBeNull();
     expect(metrosAMilimetros("-2")).toBeNull();
     expect(metrosAMilimetros("abc")).toBeNull();
@@ -68,9 +85,10 @@ describe("cotizaciones/domain", () => {
   });
 
   it("formatearMxnYPorcentajeIva_FormateanCorrectamente", () => {
-    expect(formatearMxn(1160)).toContain("1,160.00");
-    expect(formatearMxn(0)).toContain("0.00");
+    expect(formatearMxn(1160)).toBe("$1,160.00");
+    expect(formatearMxn(0)).toBe("$0.00");
     expect(formatearMxn(null)).toBe("Por definir");
+    expect(formatearMxn(undefined)).toBe("Por definir");
     expect(formatearMxn(Number.NaN)).toBe("Por definir");
     expect(formatearPorcentajeIva(0.16)).toBe("16%");
   });

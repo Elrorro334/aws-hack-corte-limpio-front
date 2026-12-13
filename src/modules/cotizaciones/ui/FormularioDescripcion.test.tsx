@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { exito, fallo } from "@/shared/core/result";
@@ -9,6 +9,7 @@ import type { Cotizacion } from "../domain/modelos";
 import { LONGITUD_MAXIMA_DESCRIPCION } from "../domain/reglas";
 import { HttpCotizacionesGateway } from "../infrastructure/HttpCotizacionesGateway";
 import { FormularioDescripcion } from "./FormularioDescripcion";
+import { useGenerarBorrador } from "./useGenerarBorrador";
 
 const pushMock = vi.fn();
 
@@ -77,16 +78,25 @@ describe("FormularioDescripcion (/cotizar)", () => {
 
     render(<FormularioDescripcion casosUso={casos} />);
 
+    expect(screen.getByText(/\(0\/2000 caracteres\)/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Generar cotización" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Describe el trabajo");
     expect(casos.generarBorrador).not.toHaveBeenCalled();
 
     const textarea = screen.getByLabelText("Descripción del trabajo");
-    await user.click(textarea);
-    await user.paste("a".repeat(LONGITUD_MAXIMA_DESCRIPCION + 1));
+    await user.type(textarea, "v");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
+    await user.clear(textarea);
+    await user.click(textarea);
+    await user.paste("a".repeat(LONGITUD_MAXIMA_DESCRIPCION));
+    expect(screen.getByRole("button", { name: "Generar cotización" })).not.toBeDisabled();
+
+    await user.type(textarea, "b");
     expect(screen.getByRole("alert")).toHaveTextContent("2000");
     expect(screen.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
+    fireEvent.submit(textarea.closest("form")!);
+    expect(casos.generarBorrador).not.toHaveBeenCalled();
   });
 
   it("CA_001_06_Ante503ConservaTextoYReintentaConMismaClaveIdempotencia", async () => {
@@ -114,6 +124,7 @@ describe("FormularioDescripcion (/cotizar)", () => {
     await user.click(screen.getByRole("button", { name: "Generar cotización" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("El copiloto no está disponible");
+    expect(screen.getByRole("alert")).toHaveTextContent("Referencia: req-503");
     expect(textarea).toHaveValue("1 ventana fija");
 
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
@@ -123,6 +134,65 @@ describe("FormularioDescripcion (/cotizar)", () => {
 
     expect(claves).toHaveLength(2);
     expect(claves[0]).toBe(claves[1]);
+  });
+
+  it("useGenerarBorrador_TemporizadorCuentaRegresivaYRespaldoUuidSinRandomUUID", async () => {
+    vi.useFakeTimers();
+    try {
+      const getRandomValues = vi.fn((arr: Uint8Array) => {
+        arr.fill(0xff);
+        return arr;
+      });
+      vi.stubGlobal("crypto", { getRandomValues });
+
+      const claves: string[] = [];
+      const generarBorrador = vi
+        .fn()
+        .mockImplementationOnce(async (e: { idempotencyKey: string }) => {
+          claves.push(e.idempotencyKey);
+          return fallo({ codigo: "LIMITE_EXCEDIDO", mensaje: "Límite alcanzado." });
+        })
+        .mockImplementationOnce(async (e: { idempotencyKey: string }) => {
+          claves.push(e.idempotencyKey);
+          return exito(crearCotizacion());
+        });
+
+      const casos = crearCasosFalsos({ generarBorrador });
+      const { result, unmount } = renderHook(() => useGenerarBorrador(casos));
+
+      await act(async () => {
+        await result.current.enviar("1 ventana");
+      });
+
+      expect(claves[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(result.current.esperaSegundos).toBe(5);
+      expect(result.current.error?.mensaje).toBe("Límite alcanzado.");
+
+      act(() => {
+        vi.advanceTimersByTime(4000);
+      });
+      expect(result.current.esperaSegundos).toBe(1);
+
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(result.current.esperaSegundos).toBe(0);
+
+      act(() => {
+        result.current.limpiarError();
+        result.current.invalidarClave();
+      });
+      expect(result.current.error).toBeNull();
+
+      await act(async () => {
+        await result.current.enviar("1 ventana");
+      });
+      expect(claves).toHaveLength(2);
+      unmount();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 
   it("maneja400_422_429ConRetryAfterYRedireccion401", async () => {
@@ -162,6 +232,8 @@ describe("FormularioDescripcion (/cotizar)", () => {
     await user.click(screen.getByRole("button", { name: "Generar cotización" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Contenido bloqueado.");
     expect(textarea).toHaveValue("ventana");
+    await user.type(screen.getByLabelText("Cliente"), "X");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Generar cotización" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("5 segundos");

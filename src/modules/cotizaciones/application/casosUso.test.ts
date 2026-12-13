@@ -93,11 +93,21 @@ describe("cotizaciones/application", () => {
     const gateway = crearGatewayFalso();
     const casos = crearCasosUsoCotizaciones(gateway);
 
-    const idVacio = await casos.actualizarPartidas("", []);
-    expect(idVacio.ok).toBe(false);
+    const idVacio = await casos.actualizarPartidas("  ", []);
+    expect(idVacio).toEqual(
+      fallo({
+        codigo: "COTIZACION_NO_ENCONTRADA",
+        mensaje: "No existe una cotización con ese identificador.",
+      }),
+    );
 
     const sinPartidas = await casos.actualizarPartidas("01ABC", []);
-    expect(sinPartidas.ok).toBe(false);
+    expect(sinPartidas).toEqual(
+      fallo({
+        codigo: "PARTIDAS_INVALIDAS",
+        mensaje: "Debes enviar al menos una partida para recalcular.",
+      }),
+    );
 
     const cantidadMala: PartidaEntrada[] = [
       {
@@ -112,12 +122,20 @@ describe("cotizaciones/application", () => {
       },
     ];
     const resMala = await casos.actualizarPartidas("01ABC", cantidadMala);
-    expect(resMala.ok).toBe(false);
+    expect(resMala).toEqual(
+      fallo({
+        codigo: "PARTIDAS_INVALIDAS",
+        mensaje: "Cada partida debe tener una cantidad entera de al menos 1.",
+      }),
+    );
+    const decimal = await casos.actualizarPartidas("01ABC", [{ ...cantidadMala[0], cantidad: 1.5 }]);
+    expect(decimal.ok).toBe(false);
     expect(gateway.actualizarPartidas).not.toHaveBeenCalled();
 
-    const valida: PartidaEntrada[] = [{ ...cantidadMala[0], cantidad: 2 }];
+    const valida: PartidaEntrada[] = [{ ...cantidadMala[0], cantidad: 1 }];
     const resOk = await casos.actualizarPartidas(" 01ABC ", valida);
     expect(resOk.ok).toBe(true);
+    expect(gateway.actualizarPartidas).toHaveBeenCalledWith("01ABC", valida);
     expect(gateway.actualizarPartidas).toHaveBeenCalledWith("01ABC", valida);
   });
 
