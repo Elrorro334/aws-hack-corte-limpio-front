@@ -32,19 +32,25 @@ Next.js (App Router, TypeScript) · Tailwind CSS en modo claro · AWS Amplify Ho
 |----|----------|--------|
 | D1 | Región única `us-east-2`. | Constitución P4 |
 | D2 | Next.js con App Router y TypeScript, Tailwind CSS solo en modo claro. | ADR-0001 |
-| D3 | La URL del API llega por `NEXT_PUBLIC_API_BASE_URL`; no hay otras llaves en el cliente. | ADR-0001 |
+| D3 | ~~La URL del API llega por `NEXT_PUBLIC_API_BASE_URL`~~. Reemplazada por D9. | ADR-0001 |
 | D4 | Hosting en AWS Amplify Hosting conectado al repositorio, pago por uso. | ADR-0001 |
 | D5 | El contrato OpenAPI es propiedad del backend; este repo guarda una copia sincronizada y genera sus tipos a partir de ella. | Constitución P9 |
 | D6 | El cliente no calcula precios: muestra los importes del API. | Constitución P7 |
 | D7 | Remote `origin` apunta al repo del frontend y la historia local parte del commit inicial remoto (`4e4f215`), sin reescribirlo. | Sesión 2026-12-12 |
 | D8 | Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`) con rutas de Next.js como composición; regla verificada con `eslint-plugin-boundaries`. | ADR-0002, constitución P11 |
+| D9 | BFF en Next.js: el navegador solo llama a `/api/*`; `src/server` maneja la sesión de Cognito (PKCE) en cookies `__Host-` httpOnly y llama al backend con `API_BASE_URL`. | ADR-0003 |
+| D10 | Seguridad: CSP con nonce, encabezados de seguridad, validación de `Origin`, sin HTML crudo, matriz OWASP Top 10:2025 por spec. | ADR-0003, constitución P13 |
+| D11 | Caché en servidor: catálogo cacheado en el BFF 5 minutos; datos de usuario con `no-store` y caché por usuario solo en el backend. | ADR-0003, constitución P14 |
+| D12 | Umbrales: cobertura ≥ 90 % (Vitest v8), mutación ≥ 90 % (StrykerJS), integración con MSW y smoke con Playwright. | ADR-0004, constitución P12 |
 
 ## Bloqueos y riesgos abiertos
 
 - Falta la URL del API desplegado para conectar la app.
-- El dominio de Amplify debe registrarse en `CORS_ORIGINS` del backend.
+- El dominio de Amplify debe registrarse en `CORS_ORIGINS` del backend y como URL de retorno del cliente de Cognito.
+- El contrato pasó a 0.2.0 (seguridad, 401, 422, 429, `Idempotency-Key`); la copia local ya está sincronizada.
 
 ## Bitácora
 
 - 2026-12-12: estructura documental SDD, ADR-0001 y spec 001 creadas. Remote `origin` alineado.
 - 2026-12-12: ADR-0002 de Clean Architecture; plan y tareas de la spec 001 reorganizados por capas.
+- 2026-12-12: ADR-0003 (BFF, seguridad y caché) y ADR-0004 (pruebas); principios P12 a P14.

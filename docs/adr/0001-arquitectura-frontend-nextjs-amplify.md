@@ -1,6 +1,6 @@
 # ADR-0001: Frontend Next.js con Tailwind en Amplify Hosting
 
-- **Estado:** Aceptado
+- **Estado:** Aceptado, parcialmente reemplazado por [ADR-0003](0003-bff-seguridad-y-cache.md) (el navegador ya no llama al API directo ni usa `NEXT_PUBLIC_API_BASE_URL`)
 - **Fecha:** 2026-12-12
 
 ## Contexto

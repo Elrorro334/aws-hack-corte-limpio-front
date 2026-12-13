@@ -4,13 +4,17 @@ Copiloto inteligente de cotización para talleres de vidriería y cancelería. P
 
 ## Rol de este repositorio
 
-Interfaz web donde el taller describe el trabajo en lenguaje natural, revisa el borrador que arma el copiloto, responde preguntas aclaratorias, corrige partidas y ve los totales. Consume el API del backend por la variable de entorno `NEXT_PUBLIC_API_BASE_URL`.
+Interfaz web donde el taller describe el trabajo en lenguaje natural, revisa el borrador que arma el copiloto, responde preguntas aclaratorias, corrige partidas y ve los totales. Usa un BFF propio (route handlers de Next.js) que maneja la sesión de Cognito en cookies httpOnly y llama al API del backend; el navegador nunca ve tokens.
 
 Repositorio hermano (backend .NET 10 + AWS CDK): https://github.com/Elrorro334/aws-hack-corte-limpio-back
 
 ## Arquitectura
 
 Clean Architecture por módulo ([ADR-0002](docs/adr/0002-clean-architecture-frontend.md)): `src/app` compone las rutas, y cada módulo en `src/modules/<modulo>/` tiene `domain`, `application`, `infrastructure` y `ui`. La regla de dependencia se verifica con `npm run lint`.
+
+## Calidad y seguridad
+
+Cobertura y mutación ≥ 90 % ([ADR-0004](docs/adr/0004-estrategia-de-pruebas.md)); seguridad nivel fintech con BFF, CSP y OWASP Top 10:2025 ([ADR-0003](docs/adr/0003-bff-seguridad-y-cache.md)).
 
 ## Stack
 
@@ -31,10 +35,6 @@ Clean Architecture por módulo ([ADR-0002](docs/adr/0002-clean-architecture-fron
 
 ## Configuración
 
-Crea un `.env.local` (no se versiona) con:
-
-```
-NEXT_PUBLIC_API_BASE_URL=
-```
+Crea un `.env.local` (no se versiona) con las variables de servidor que lista `.env.example` (URL del API y datos públicos del cliente de Cognito). En Amplify se configuran como variables de entorno; la llave de cifrado de cookies se guarda como secreto del entorno.
 
 No hay secretos en este repositorio.

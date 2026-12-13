@@ -48,7 +48,7 @@ src/
     core/
     infrastructure/
       api/tipos.ts        generado desde specs/.../contracts/openapi.yaml
-      config.ts           lectura validada de NEXT_PUBLIC_API_BASE_URL
+      config.ts           lectura validada de variables públicas (ADR-0003 movió la URL del API al servidor)
     ui/
 ```
 

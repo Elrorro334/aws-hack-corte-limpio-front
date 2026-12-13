@@ -29,7 +29,9 @@ No se escribe código sin haber leído la spec activa y su plan.
 | Framework | Next.js (App Router) con TypeScript |
 | Arquitectura | Clean Architecture por módulo (ADR-0002) |
 | Estilos | Tailwind CSS, solo modo claro |
-| Conexión al API | `NEXT_PUBLIC_API_BASE_URL` |
+| Conexión al API | BFF en `src/server` y `/api/*`; URL del backend en `API_BASE_URL` (solo servidor) |
+| Autenticación | Cognito managed login, Authorization Code + PKCE, sesión en cookies `__Host-` httpOnly |
+| Pruebas | Vitest, Testing Library, MSW, StrykerJS, Playwright (ADR-0004) |
 | Contrato | `specs/001-cotizacion-copiloto/contracts/openapi.yaml` (copia del backend) |
 | Hosting | AWS Amplify Hosting en `us-east-2` |
 
@@ -43,19 +45,38 @@ src/modules/<modulo>/infrastructure/  Gateways HTTP y mapeo de DTOs
 src/modules/<modulo>/ui/          Componentes y hooks de React
 src/modules/<modulo>/index.ts     Composición y API pública del módulo
 src/shared/core|infrastructure|ui Piezas compartidas
+src/server/                       BFF: auth, cliente al backend, caché y seguridad (server-only)
+src/app/api/                      Route handlers delgados del BFF
 ```
 
 - `domain` no importa React, Next.js ni HTTP.
 - `application` importa solo `domain` y `shared/core`.
-- `infrastructure` implementa los puertos de `application`; es el único lugar con `fetch` y con los tipos generados del contrato.
+- `infrastructure` implementa los puertos de `application` llamando a `/api/*` del mismo origen; es el único lugar del cliente con `fetch`.
+- Solo `src/server` habla con el backend, maneja tokens y usa los tipos generados del contrato; nunca se importa desde componentes cliente.
 - `ui` usa casos de uso a través del `index.ts` del módulo, nunca `infrastructure`.
 - `app/` no contiene lógica: compone la UI de los módulos.
 - Un módulo nuevo es una carpeta nueva en `src/modules/`. Los módulos se comunican solo por su `index.ts`.
 - `npm run lint` (con `eslint-plugin-boundaries`) debe pasar siempre.
 
-## 5. Restricciones
+## 5. Umbrales de calidad (P12, ADR-0004)
 
-- Prohibido versionar `.env*`, llaves, tokens o credenciales. Solo se versiona `.env.example` con nombres de variables y valores vacíos o de ejemplo local.
+- Cobertura ≥ 90 % de líneas, ramas, funciones y sentencias, y puntaje de mutación ≥ 90 %.
+- Toda tarea incluye pruebas unitarias; todo route handler y gateway, pruebas de integración con MSW; toda ruta crítica, smoke con Playwright.
+- `npm run calidad` en verde antes de integrar. No se baja un umbral sin ADR.
+
+## 6. Reglas de seguridad (P13, ADR-0003)
+
+- Revisa la matriz OWASP Top 10:2025 del plan antes de implementar.
+- Nunca guardes tokens en `localStorage`, `sessionStorage` ni en estado de React. Solo cookies `__Host-` httpOnly gestionadas por el BFF.
+- Nunca uses `dangerouslySetInnerHTML` ni renderices HTML del modelo.
+- Nada sensible con prefijo `NEXT_PUBLIC_`.
+- CSP con nonce y encabezados de seguridad en todas las respuestas.
+- Métodos que cambian estado validan `Origin` en el BFF.
+- Dependencias nuevas sin vulnerabilidades altas o críticas (`npm audit`).
+
+## 7. Restricciones
+
+- Prohibido versionar `.env*`, llaves, tokens o credenciales. Solo se versiona `.env.example` con nombres de variables y valores vacíos.
 - El frontend no llama a Bedrock ni a DynamoDB directamente: todo pasa por el API del backend.
 - No se calcula ningún precio ni total en el cliente; se muestran los que devuelve el API.
 - Modo claro únicamente: no se agregan variantes `dark:` ni detección de tema del sistema.
@@ -63,7 +84,7 @@ src/shared/core|infrastructure|ui Piezas compartidas
 - No se agregan comentarios innecesarios en el código.
 - No hacer `push --force` ni reescribir historia en `main`.
 
-## 6. Comandos de referencia
+## 8. Comandos de referencia
 
 ```powershell
 npm install
@@ -78,9 +99,13 @@ npm run lint
 ```
 
 ```powershell
+npm run calidad
+```
+
+```powershell
 npm run build
 ```
 
-## 7. Repositorio hermano
+## 9. Repositorio hermano
 
 Backend: https://github.com/Elrorro334/aws-hack-corte-limpio-back
