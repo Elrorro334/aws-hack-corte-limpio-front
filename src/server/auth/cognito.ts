@@ -1,0 +1,156 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import type { ConfigAuth } from "@/shared/infrastructure/config";
+
+export interface DatosPkce {
+  state: string;
+  nonce: string;
+  codeVerifier: string;
+  codeChallenge: string;
+}
+
+export interface TokensCognito {
+  accessToken: string;
+  refreshToken?: string;
+  expiresIn: number;
+}
+
+type ConfigCognito = Extract<ConfigAuth, { modo: "cognito" }>;
+
+export function generarPkce(): DatosPkce {
+  const codeVerifier = randomBytes(32).toString("base64url");
+  const codeChallenge = createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
+  const state = randomBytes(24).toString("base64url");
+  const nonce = randomBytes(24).toString("base64url");
+  return { state, nonce, codeVerifier, codeChallenge };
+}
+
+export function sanitizarReturnTo(valor: string | null | undefined): string {
+  if (!valor) return "/cotizar";
+  const limpio = valor.trim();
+  if (!limpio.startsWith("/") || limpio.startsWith("//") || limpio.startsWith("/\\")) {
+    return "/cotizar";
+  }
+  return limpio;
+}
+
+export function construirUrlAuthorize(
+  config: ConfigCognito,
+  redirectUri: string,
+  pkce: DatosPkce,
+): string {
+  const params = new URLSearchParams({
+    client_id: config.cognitoClientId,
+    response_type: "code",
+    scope: "openid",
+    redirect_uri: redirectUri,
+    state: pkce.state,
+    nonce: pkce.nonce,
+    code_challenge_method: "S256",
+    code_challenge: pkce.codeChallenge,
+  });
+
+  return `${config.cognitoDomain}/oauth2/authorize?${params.toString()}`;
+}
+
+export async function intercambiarCodigoCognito(
+  config: ConfigCognito,
+  code: string,
+  redirectUri: string,
+  codeVerifier: string,
+): Promise<TokensCognito | null> {
+  const body = new URLSearchParams({
+    grant_type: "authorization_code",
+    client_id: config.cognitoClientId,
+    code,
+    redirect_uri: redirectUri,
+    code_verifier: codeVerifier,
+  });
+
+  const respuesta = await fetch(`${config.cognitoDomain}/oauth2/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+
+  if (!respuesta.ok) {
+    return null;
+  }
+
+  const json = (await respuesta.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+
+  if (!json.access_token) {
+    return null;
+  }
+
+  return {
+    accessToken: json.access_token,
+    refreshToken: json.refresh_token,
+    expiresIn: typeof json.expires_in === "number" ? json.expires_in : 3600,
+  };
+}
+
+export async function renovarTokensCognito(
+  config: ConfigCognito,
+  refreshToken: string,
+): Promise<TokensCognito | null> {
+  const body = new URLSearchParams({
+    grant_type: "refresh_token",
+    client_id: config.cognitoClientId,
+    refresh_token: refreshToken,
+  });
+
+  const respuesta = await fetch(`${config.cognitoDomain}/oauth2/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+
+  if (!respuesta.ok) {
+    return null;
+  }
+
+  const json = (await respuesta.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+
+  if (!json.access_token) {
+    return null;
+  }
+
+  return {
+    accessToken: json.access_token,
+    refreshToken: json.refresh_token ?? refreshToken,
+    expiresIn: typeof json.expires_in === "number" ? json.expires_in : 3600,
+  };
+}
+
+export async function revocarTokenCognito(
+  config: ConfigCognito,
+  refreshToken: string,
+): Promise<void> {
+  const body = new URLSearchParams({
+    client_id: config.cognitoClientId,
+    token: refreshToken,
+  });
+
+  await fetch(`${config.cognitoDomain}/oauth2/revoke`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  }).catch(() => undefined);
+}
+
+export function construirUrlLogoutCognito(config: ConfigCognito, logoutUri: string): string {
+  const params = new URLSearchParams({
+    client_id: config.cognitoClientId,
+    logout_uri: logoutUri,
+  });
+  return `${config.cognitoDomain}/logout?${params.toString()}`;
+}
