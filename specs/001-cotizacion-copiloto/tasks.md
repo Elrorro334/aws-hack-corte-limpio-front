@@ -38,7 +38,7 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 | T-023 | `src/server/auth`: OIDC con PKCE contra Cognito, sesión en cookies `__Host-` cifradas, renovación y revocación; route handlers `api/auth/*`. | FR-001-13, 14, 15, NFR-001-09 | CA-001-12, 13, 14, 17. | ✅ |
 | T-024 | `src/server/api/clienteBackend.ts` con Bearer, `X-Request-Id` y tipos generados. | NFR-001-01 | Pruebas con MSW. | ✅ |
 | T-025 | Route handlers `api/catalogo` y `api/cotizaciones/**` con validación de `Origin` y `no-store`. | NFR-001-11, 12 | CA-001-19, CA-001-20. | ☐ |
-| T-026 | `src/server/cache/catalogo.ts` con revalidación de 5 minutos. | NFR-001-12 | CA-001-20. | ☐ |
+| T-026 | `src/server/cache/catalogo.ts` con revalidación de 5 minutos. | NFR-001-12 | CA-001-20. | ✅ |
 | T-027 | `eslint-plugin-security` y regla que impide importar `src/server` desde el cliente. | NFR-T-06, NFR-T-10 | `npm run lint` falla con una importación prohibida. | ✅ |
 
 ## Fase 3: UI y rutas
