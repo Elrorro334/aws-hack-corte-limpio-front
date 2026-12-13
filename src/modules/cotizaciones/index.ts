@@ -1,13 +1,24 @@
 "use client";
 
+import { createElement } from "react";
 import { crearCasosUsoCotizaciones } from "./application/casosUso";
 import { HttpCotizacionesGateway } from "./infrastructure/HttpCotizacionesGateway";
+import { CotizacionNoEncontrada } from "./ui/CotizacionNoEncontrada";
 import { FormularioDescripcion } from "./ui/FormularioDescripcion";
+import { VistaCotizacion } from "./ui/VistaCotizacion";
 
 export const casosUsoCotizaciones = crearCasosUsoCotizaciones(new HttpCotizacionesGateway());
 
 export function PantallaCotizar() {
-  return <FormularioDescripcion casosUso={casosUsoCotizaciones} />;
+  return createElement(FormularioDescripcion, { casosUso: casosUsoCotizaciones });
+}
+
+export function PantallaCotizacion({ id }: { id: string }) {
+  return createElement(VistaCotizacion, { id, casosUso: casosUsoCotizaciones });
+}
+
+export function PantallaNoEncontrada() {
+  return createElement(CotizacionNoEncontrada);
 }
 
 export type {

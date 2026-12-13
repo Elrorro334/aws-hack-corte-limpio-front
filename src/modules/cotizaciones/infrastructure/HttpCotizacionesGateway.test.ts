@@ -218,6 +218,80 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       const plano = await gateway.obtenerCotizacion("texto-plano");
       expect(plano.ok).toBe(false);
       if (!plano.ok) expect(plano.error.codigo).toBe("ERROR_INTERNO");
+
+      server.use(
+        http.put(`http://localhost/api/cotizaciones/${COTIZACION_EJEMPLO.id}/partidas`, () =>
+          HttpResponse.json({ codigo: "DESCONOCIDO", mensaje: "" }, { status: 409 }),
+        ),
+      );
+      const r409 = await gateway.actualizarPartidas(COTIZACION_EJEMPLO.id, [
+        {
+          tipoPieza: "ventana_fija",
+          anchoMm: null,
+          altoMm: null,
+          cantidad: 1,
+          lineaAluminio: null,
+          acabado: null,
+          vidrio: null,
+          notas: null,
+        },
+      ]);
+      expect(r409.ok).toBe(false);
+      if (!r409.ok) expect(r409.error.codigo).toBe("COTIZACION_NO_EDITABLE");
+
+      server.use(
+        http.get("http://localhost/api/cotizaciones/red-caida", () => HttpResponse.error()),
+      );
+      const redCaida = await gateway.obtenerCotizacion("red-caida");
+      expect(redCaida.ok).toBe(false);
+      if (!redCaida.ok) expect(redCaida.error.codigo).toBe("RED_NO_DISPONIBLE");
+
+      server.use(
+        http.get("http://localhost/api/catalogo", () =>
+          HttpResponse.json({
+            materiales: [
+              {
+                clave: "claro_6mm",
+                nombre: "Vidrio claro 6 mm",
+                categoria: "vidrio",
+                unidad: "m2",
+                precioUnitario: 350,
+                moneda: "MXN",
+              },
+            ],
+          }),
+        ),
+        http.get("http://localhost/api/cotizaciones/minima", () =>
+          HttpResponse.json({
+            id: "01MIN",
+            estado: "borrador",
+            descripcion: "min",
+            partidas: [
+              {
+                id: "p0",
+                tipoPieza: "vitrina",
+                cantidad: 1,
+                estado: "incompleta",
+                preguntas: ["¿Medidas?"],
+                materialesFaltantes: [],
+              },
+            ],
+            totales: { subtotal: 0, ivaTasa: 0.16, iva: 0, total: 0, moneda: "MXN" },
+            creadaEn: "2026-12-12T10:00:00Z",
+          }),
+        ),
+      );
+      const catReal = await gateway.obtenerCatalogo();
+      expect(catReal.ok).toBe(true);
+      if (catReal.ok) expect(catReal.valor).toHaveLength(1);
+
+      const minima = await gateway.obtenerCotizacion("minima");
+      expect(minima.ok).toBe(true);
+      if (minima.ok) {
+        expect(minima.valor.cliente).toBeNull();
+        expect(minima.valor.partidas[0].anchoMm).toBeNull();
+        expect(minima.valor.partidas[0].importe).toBeNull();
+      }
     } finally {
       globalThis.fetch = originalFetch;
     }

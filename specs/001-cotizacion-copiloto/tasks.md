@@ -48,12 +48,12 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 | T-012 | Layout base con encabezado y contenedor responsivo. | NFR-001-03 | CA-001-09. | ✅ |
 | T-013 | `FormularioDescripcion`, hook `useGenerarBorrador` y página `/cotizar`. | FR-001-01, 02, 03, NFR-001-04 | CA-001-01, CA-001-10. | ✅ |
 | T-014 | Manejo de errores 400 y 503 con reintento conservando el texto. | FR-001-11, 12 | CA-001-06. | ✅ |
-| T-015 | `TablaPartidas`, `ResumenTotales`, hook `useCotizacion` y página `/cotizaciones/[id]`. | FR-001-04, 08, 09 | CA-001-02. | ☐ |
-| T-016 | Página de cotización no encontrada. | FR-001-10 | CA-001-05. | ☐ |
-| T-017 | Resaltado de partidas `incompleta` y `sin_precio` con `PreguntasAclaratorias`. | FR-001-05, 06 | CA-001-04. | ☐ |
-| T-018 | `PartidaEditable` y hook `useActualizarPartidas`. | FR-001-05, 07 | CA-001-03. | ☐ |
+| T-015 | `TablaPartidas`, `ResumenTotales`, hook `useCotizacion` y página `/cotizaciones/[id]`. | FR-001-04, 08, 09 | CA-001-02. | ✅ |
+| T-016 | Página de cotización no encontrada. | FR-001-10 | CA-001-05. | ✅ |
+| T-017 | Resaltado de partidas `incompleta` y `sin_precio` con `PreguntasAclaratorias`. | FR-001-05, 06 | CA-001-04. | ✅ |
+| T-018 | `PartidaEditable` y hook `useActualizarPartidas`. | FR-001-05, 07 | CA-001-03. | ✅ |
 | T-019 | Revisión de accesibilidad: etiquetas y contraste. | NFR-001-06 | axe con Playwright sin violaciones. | ☐ |
-| T-028 | Manejo de 401 con renovación, 422 y 429 con `Retry-After`, y botón de cerrar sesión. | FR-001-14, 15, 16, 17 | CA-001-14, CA-001-15. | ☐ |
+| T-028 | Manejo de 401 con renovación, 422 y 429 con `Retry-After`, y botón de cerrar sesión. | FR-001-14, 15, 16, 17 | CA-001-14, CA-001-15. | ✅ |
 
 ## Fase 4: Despliegue
 

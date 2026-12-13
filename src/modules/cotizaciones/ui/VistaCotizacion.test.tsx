@@ -1,0 +1,243 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { exito, fallo } from "@/shared/core/result";
+import type { CasosUsoCotizaciones } from "../application/casosUso";
+import type { Cotizacion } from "../domain/modelos";
+import { VistaCotizacion } from "./VistaCotizacion";
+
+function crearCotizacionCompleta(): Cotizacion {
+  return {
+    id: "01JFA1234567890ABCDEFGHJKM",
+    estado: "borrador",
+    cliente: "Sra. López",
+    descripcion: "2 ventanas corredizas 1.50 x 1.20",
+    partidas: [
+      {
+        id: "p1",
+        tipoPieza: "ventana_corrediza",
+        anchoMm: 1500,
+        altoMm: 1200,
+        cantidad: 2,
+        lineaAluminio: "linea_2",
+        acabado: "natural",
+        vidrio: "claro_6mm",
+        notas: "Entrega urgente",
+        estado: "completa",
+        preguntas: [],
+        materialesFaltantes: [],
+        areaVidrioM2: 3.6,
+        metrosLinealesPerfil: 10.8,
+        importe: 1000,
+      },
+      {
+        id: "p2",
+        tipoPieza: "ventana_fija",
+        anchoMm: 1000,
+        altoMm: 1000,
+        cantidad: 1,
+        lineaAluminio: "linea_2",
+        acabado: "natural",
+        vidrio: "claro_6mm",
+        notas: null,
+        estado: "completa",
+        preguntas: [],
+        materialesFaltantes: [],
+        areaVidrioM2: 1,
+        metrosLinealesPerfil: 4,
+        importe: 500,
+      },
+    ],
+    totales: { subtotal: 1500, ivaTasa: 0.16, iva: 240, total: 1740, moneda: "MXN" },
+    creadaEn: "2026-12-12T10:00:00Z",
+    actualizadaEn: null,
+  };
+}
+
+function crearCasos(overrides?: Partial<CasosUsoCotizaciones>): CasosUsoCotizaciones {
+  const base = crearCotizacionCompleta();
+  return {
+    generarBorrador: vi.fn(async () => exito(base)),
+    obtenerCotizacion: vi.fn(async () => exito(base)),
+    actualizarPartidas: vi.fn(async () => exito(base)),
+    obtenerCatalogo: vi.fn(async () => exito([])),
+    ...overrides,
+  };
+}
+
+describe("VistaCotizacion (/cotizaciones/[id])", () => {
+  it("CA_001_02_MuestraPartidasCompletasYTotalesDelApiSinRecalcular", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    const casos = crearCasos();
+
+    render(<VistaCotizacion id="01JFA1234567890ABCDEFGHJKM" casosUso={casos} />);
+
+    expect(await screen.findByText("Cotización en borrador")).toBeInTheDocument();
+    expect(screen.getByText("Ventana corrediza")).toBeInTheDocument();
+    expect(screen.getByText("Ventana fija")).toBeInTheDocument();
+    expect(screen.getByText("1.50 m × 1.20 m")).toBeInTheDocument();
+    expect(screen.getByText("IVA (16%)")).toBeInTheDocument();
+    expect(screen.getByText(/1,740\.00/)).toBeInTheDocument();
+    expect(screen.getByText("Notas: Entrega urgente")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Copiar enlace" }));
+    expect(await screen.findByRole("button", { name: "Enlace copiado" })).toBeInTheDocument();
+  });
+
+  it("CA_001_05_Ante404MuestraNoEncontradaConEnlaceACotizar", async () => {
+    const casos = crearCasos({
+      obtenerCotizacion: vi.fn(async () =>
+        fallo({ codigo: "COTIZACION_NO_ENCONTRADA", mensaje: "No existe." }),
+      ),
+    });
+
+    render(<VistaCotizacion id="inexistente" casosUso={casos} />);
+
+    expect(await screen.findByRole("heading", { name: "Cotización no encontrada" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver a cotizar" })).toHaveAttribute("href", "/cotizar");
+  });
+
+  it("CA_001_03_y_CA_001_04_ResaltaIncompletaYSinPrecioYRecalculaAlGuardar", async () => {
+    const user = userEvent.setup();
+    const inicial: Cotizacion = {
+      id: "01JFA1234567890ABCDEFGHJKM",
+      estado: "borrador",
+      cliente: null,
+      descripcion: "Cancel de baño y ventana templada",
+      partidas: [
+        {
+          id: "p-inc",
+          tipoPieza: "cancel_bano",
+          anchoMm: 1200,
+          altoMm: null,
+          cantidad: 1,
+          lineaAluminio: "linea_2",
+          acabado: "negro",
+          vidrio: "claro_6mm",
+          notas: null,
+          estado: "incompleta",
+          preguntas: ["¿Cuál es el alto del cancel de baño?"],
+          materialesFaltantes: [],
+          areaVidrioM2: null,
+          metrosLinealesPerfil: null,
+          importe: null,
+        },
+        {
+          id: "p-sin",
+          tipoPieza: "vitrina",
+          anchoMm: 1000,
+          altoMm: 1000,
+          cantidad: 1,
+          lineaAluminio: "linea_3",
+          acabado: "natural",
+          vidrio: "templado_10mm",
+          notas: null,
+          estado: "sin_precio",
+          preguntas: [],
+          materialesFaltantes: ["vidrio:templado_10mm"],
+          areaVidrioM2: 1,
+          metrosLinealesPerfil: 4,
+          importe: null,
+        },
+      ],
+      totales: { subtotal: 0, ivaTasa: 0.16, iva: 0, total: 0, moneda: "MXN" },
+      creadaEn: "2026-12-12T10:00:00Z",
+      actualizadaEn: null,
+    };
+
+    const recalculada: Cotizacion = {
+      ...inicial,
+      partidas: [
+        {
+          ...inicial.partidas[0],
+          altoMm: 1900,
+          estado: "completa",
+          preguntas: [],
+          areaVidrioM2: 2.28,
+          metrosLinealesPerfil: 6.2,
+          importe: 2500,
+        },
+        inicial.partidas[1],
+      ],
+      totales: { subtotal: 2500, ivaTasa: 0.16, iva: 400, total: 2900, moneda: "MXN" },
+    };
+
+    const actualizarPartidas = vi.fn(async () => exito(recalculada));
+    const casos = crearCasos({
+      obtenerCotizacion: vi.fn(async () => exito(inicial)),
+      actualizarPartidas,
+    });
+
+    render(<VistaCotizacion id={inicial.id} casosUso={casos} />);
+
+    expect(await screen.findByText("¿Cuál es el alto del cancel de baño?")).toBeInTheDocument();
+    expect(screen.getByText("vidrio:templado_10mm")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Completar" }));
+    await user.selectOptions(screen.getByLabelText("Tipo de pieza"), "puerta_abatible");
+    fireEvent.change(screen.getByLabelText("Ancho (m)"), { target: { value: "1.20" } });
+    fireEvent.change(screen.getByLabelText("Alto (m)"), { target: { value: "1.90" } });
+    fireEvent.change(screen.getByLabelText("Línea de aluminio"), { target: { value: "linea_2" } });
+    fireEvent.change(screen.getByLabelText("Acabado"), { target: { value: "negro" } });
+    fireEvent.change(screen.getByLabelText("Vidrio"), { target: { value: "claro_6mm" } });
+    fireEvent.change(screen.getByLabelText("Notas"), { target: { value: "Con chapa" } });
+    await user.click(screen.getByRole("button", { name: "Guardar y recalcular" }));
+
+    await waitFor(() => {
+      expect(actualizarPartidas).toHaveBeenCalledWith(
+        inicial.id,
+        expect.arrayContaining([
+          expect.objectContaining({ id: "p-inc", altoMm: 1900 }),
+        ]),
+      );
+    });
+
+    expect(await screen.findByText(/2,900\.00/)).toBeInTheDocument();
+  });
+
+  it("manejaErrorDeCargaYErrorAlGuardar429", async () => {
+    const user = userEvent.setup();
+    const inicial = crearCotizacionCompleta();
+
+    const obtenerCotizacion = vi
+      .fn()
+      .mockResolvedValueOnce(
+        fallo({ codigo: "COPILOTO_NO_DISPONIBLE", mensaje: "Servicio no disponible" }),
+      )
+      .mockResolvedValueOnce(exito(inicial));
+
+    const actualizarPartidas = vi.fn(async () =>
+      fallo({
+        codigo: "LIMITE_EXCEDIDO",
+        mensaje: "Demasiadas solicitudes.",
+        reintentarEnSegundos: 8,
+      }),
+    );
+
+    const casos = crearCasos({ obtenerCotizacion, actualizarPartidas });
+    render(<VistaCotizacion id={inicial.id} casosUso={casos} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Servicio no disponible");
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    expect(await screen.findByText("Cotización en borrador")).toBeInTheDocument();
+
+    const botonesEditar = screen.getAllByRole("button", { name: "Editar" });
+    await user.click(botonesEditar[0]);
+
+    const cantInput = screen.getByLabelText("Cantidad");
+    await user.clear(cantInput);
+    await user.type(cantInput, "0");
+    await user.click(screen.getByRole("button", { name: "Guardar y recalcular" }));
+    expect(screen.getByText("La cantidad debe ser al menos 1.")).toBeInTheDocument();
+
+    await user.clear(cantInput);
+    await user.type(cantInput, "3");
+    await user.click(screen.getByRole("button", { name: "Guardar y recalcular" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("8 segundos");
+
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("button", { name: "Guardar y recalcular" })).not.toBeInTheDocument();
+  });
+});
