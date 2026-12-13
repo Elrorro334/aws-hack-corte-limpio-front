@@ -21,12 +21,14 @@ export type ConfigAuth =
       appBaseUrl?: string;
     };
 
-function leerNoVacio(env: NodeJS.ProcessEnv, clave: string): string | undefined {
+export type EntornoConfig = Record<string, string | undefined>;
+
+function leerNoVacio(env: EntornoConfig, clave: string): string | undefined {
   const valor = env[clave]?.trim();
   return valor && valor.length > 0 ? valor : undefined;
 }
 
-export function obtenerConfigBackend(env: NodeJS.ProcessEnv = process.env): ConfigBackend {
+export function obtenerConfigBackend(env: EntornoConfig = process.env): ConfigBackend {
   const raw = leerNoVacio(env, "API_BASE_URL");
   if (!raw) {
     throw new Error("Falta la variable de entorno del servidor API_BASE_URL.");
@@ -42,7 +44,7 @@ export function obtenerConfigBackend(env: NodeJS.ProcessEnv = process.env): Conf
   };
 }
 
-export function obtenerConfigAuth(env: NodeJS.ProcessEnv = process.env): ConfigAuth {
+export function obtenerConfigAuth(env: EntornoConfig = process.env): ConfigAuth {
   const cognitoDomain = leerNoVacio(env, "COGNITO_DOMAIN");
   const cognitoClientId = leerNoVacio(env, "COGNITO_CLIENT_ID");
   const cognitoIssuer = leerNoVacio(env, "COGNITO_ISSUER");
