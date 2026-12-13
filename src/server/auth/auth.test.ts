@@ -327,6 +327,8 @@ describe("server/auth y rutas /api/auth/*", () => {
       }),
     );
     expect(sesionRotada?.refreshToken).toBe("ref-rotado");
+    expect(sesionRotada?.modo).toBe("cognito");
+    expect(sesionRotada!.expiresAt).toBeLessThan(Date.now() + 400_000);
 
     let cuerpoRevocacion = "";
     let revokeContentType = "";
@@ -426,7 +428,7 @@ describe("server/auth y rutas /api/auth/*", () => {
 
     server.use(
       http.post("https://auth.ejemplo.com/oauth2/token", () =>
-        HttpResponse.json({ error: "invalid_grant" }, { status: 400 }),
+        HttpResponse.json({ access_token: "no-debe-aceptarse-en-400" }, { status: 400 }),
       ),
     );
     const cbFalloToken = new NextRequest("https://app.ejemplo.com/api/auth/callback?code=c&state=esperado", {
@@ -485,7 +487,14 @@ describe("server/auth y rutas /api/auth/*", () => {
     expect(resSinSes.status).toBe(401);
     expect(await resSinSes.json()).toEqual({ renovada: false });
 
-    // Sesión sin refreshToken
+    // Sesión sin refreshToken no debe invocar /oauth2/token y no marca cookie logout local
+    let llamadasSinRefresh = 0;
+    server.use(
+      http.post("https://auth.ejemplo.com/oauth2/token", () => {
+        llamadasSinRefresh += 1;
+        return HttpResponse.json({ access_token: "inesperado" }, { status: 200 });
+      }),
+    );
     const cookieSinRefresh = cifrarValor(
       { accessToken: "acc-sin-ref", expiresAt: Date.now() + 60_000, modo: "cognito" },
       "12345678901234567890123456789012",
@@ -499,18 +508,20 @@ describe("server/auth y rutas /api/auth/*", () => {
         },
       }),
     );
+    expect(llamadasSinRefresh).toBe(0);
     expect(resSinRefresh.status).toBe(401);
     expect(await resSinRefresh.json()).toEqual({ renovada: false });
     expect(resSinRefresh.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.maxAge).toBe(0);
+    expect(resSinRefresh.cookies.get(NOMBRE_COOKIE_LOGOUT)).toBeUndefined();
 
-    // Refresh falla en Cognito (error o sin access_token)
+    // Refresh falla en Cognito (error 400 incluso con access_token en JSON)
     const cookieConRefresh = cifrarValor(
       { accessToken: "acc", refreshToken: "ref-bad", expiresAt: Date.now() + 60_000, modo: "cognito" },
       "12345678901234567890123456789012",
     );
     server.use(
       http.post("https://auth.ejemplo.com/oauth2/token", () =>
-        HttpResponse.json({ error: "invalid_token" }, { status: 400 }),
+        HttpResponse.json({ access_token: "no-valido-por-400" }, { status: 400 }),
       ),
     );
     const resRefFalla = await refreshPost(
@@ -525,6 +536,7 @@ describe("server/auth y rutas /api/auth/*", () => {
     expect(resRefFalla.status).toBe(401);
     expect(await resRefFalla.json()).toEqual({ renovada: false });
     expect(resRefFalla.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.maxAge).toBe(0);
+    expect(resRefFalla.cookies.get(NOMBRE_COOKIE_LOGOUT)).toBeUndefined();
 
     // Refresh 200 sin access_token también invalida y limpia cookies
     server.use(
@@ -568,6 +580,7 @@ describe("server/auth y rutas /api/auth/*", () => {
       }),
     );
     expect(sesRef?.accessToken).toBe("acc-ok-sin-exp");
+    expect(sesRef?.modo).toBe("cognito");
     expect(sesRef?.expiresAt).toBeGreaterThan(Date.now() + 3_500_000);
 
     // Revoke tolera error de red sin lanzar excepción

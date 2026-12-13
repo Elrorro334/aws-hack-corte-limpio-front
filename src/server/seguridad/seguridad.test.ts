@@ -20,8 +20,13 @@ describe("server/seguridad y middleware", () => {
     const nonce2 = generarNonce();
     expect(nonce1).not.toBe(nonce2);
     expect(nonce1.length).toBeGreaterThanOrEqual(20);
+    expect(Buffer.from(nonce1, "base64")).toHaveLength(16);
 
+    vi.stubEnv("NODE_ENV", "production");
+    const cspProdPorDefecto = construirCsp(nonce1);
     const cspProd = construirCsp(nonce1, true);
+    expect(cspProdPorDefecto).toBe(cspProd);
+    expect(cspProd.split("; ")).toHaveLength(10);
     expect(cspProd).toContain("default-src 'self'");
     expect(cspProd).toContain(`script-src 'self' 'nonce-${nonce1}' 'strict-dynamic'`);
     expect(cspProd).not.toContain("'unsafe-eval'");
@@ -34,8 +39,19 @@ describe("server/seguridad y middleware", () => {
     expect(cspProd).toContain("base-uri 'self'");
     expect(cspProd).toContain("form-action 'self'");
 
+    const headersProdDefecto = new Headers();
+    aplicarEncabezadosSeguridad(headersProdDefecto, nonce1);
+    expect(headersProdDefecto.get("Content-Security-Policy")).toBe(cspProd);
+
+    vi.stubEnv("NODE_ENV", "test");
+    const cspDevPorDefecto = construirCsp(nonce1);
     const cspDev = construirCsp(nonce1, false);
+    expect(cspDevPorDefecto).toBe(cspDev);
     expect(cspDev).toContain(`script-src 'self' 'nonce-${nonce1}' 'unsafe-eval' 'unsafe-inline'`);
+
+    const headersDevDefecto = new Headers();
+    aplicarEncabezadosSeguridad(headersDevDefecto, nonce1);
+    expect(headersDevDefecto.get("Content-Security-Policy")).toBe(cspDev);
 
     const headers = new Headers();
     aplicarEncabezadosSeguridad(headers, nonce1, true);

@@ -307,6 +307,30 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
     expect(keyRecibida).toBe("idem-1");
     expect(cuerpoRecibido).toEqual({ descripcion: "2 ventanas" });
     expect(ok.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(ok.headers.get("Retry-After")).toBeNull();
+
+    server.use(
+      http.post("https://api.ejemplo.com/v1/v1/cotizaciones/borradores", () =>
+        HttpResponse.json(
+          { codigo: "LIMITE_EXCEDIDO", mensaje: "Cuota excedida." },
+          { status: 429, headers: { "Retry-After": "15" } },
+        ),
+      ),
+    );
+    const r429 = await generarBorradorPost(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+          "Idempotency-Key": "idem-429",
+        },
+        body: JSON.stringify({ descripcion: "2 ventanas" }),
+      }),
+    );
+    expect(r429.status).toBe(429);
+    expect(r429.headers.get("Retry-After")).toBe("15");
+    expect(r429.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("obtenerYActualizarCotizacion_Maneja401_400_y_NoStore", async () => {

@@ -147,7 +147,10 @@ describe("FormularioDescripcion (/cotizar)", () => {
   it("useGenerarBorrador_TemporizadorCuentaRegresivaYRespaldoUuidSinRandomUUID", async () => {
     vi.useFakeTimers();
     try {
-      const randomUUIDMock = vi.fn(() => "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+      let consecutivo = 0;
+      const randomUUIDMock = vi.fn(
+        () => `aaaaaaaa-bbbb-4ccc-8ddd-00000000000${++consecutivo}`,
+      );
       vi.stubGlobal("crypto", { randomUUID: randomUUIDMock });
 
       const claves: string[] = [];
@@ -163,6 +166,14 @@ describe("FormularioDescripcion (/cotizar)", () => {
         })
         .mockImplementationOnce(async (e: { idempotencyKey: string }) => {
           claves.push(e.idempotencyKey);
+          return fallo({ codigo: "COPILOTO_NO_DISPONIBLE", mensaje: "Ocupado." });
+        })
+        .mockImplementationOnce(async (e: { idempotencyKey: string }) => {
+          claves.push(e.idempotencyKey);
+          return fallo({ codigo: "COPILOTO_NO_DISPONIBLE", mensaje: "Ocupado." });
+        })
+        .mockImplementationOnce(async (e: { idempotencyKey: string }) => {
+          claves.push(e.idempotencyKey);
           return fallo({ codigo: "CONTENIDO_NO_PERMITIDO", mensaje: "Bloqueado." });
         })
         .mockImplementation(async (e: { idempotencyKey: string }) => {
@@ -174,24 +185,40 @@ describe("FormularioDescripcion (/cotizar)", () => {
       const { result, unmount } = renderHook(() => useGenerarBorrador(casos));
       expect(vi.getTimerCount()).toBe(0);
 
-      // TIEMPO_AGOTADO y RED_NO_DISPONIBLE reusan la misma clave incluso sin esReintento y con espacios extra
+      // 1) TIEMPO_AGOTADO -> siguiente envío sin esReintento pero con espacios extra reusa clave #1
       await act(async () => {
         await result.current.enviar("1 ventana", "Ana");
       });
-      expect(claves[0]).toBe("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+      expect(claves[0]).toBe("aaaaaaaa-bbbb-4ccc-8ddd-000000000001");
       expect(randomUUIDMock).toHaveBeenCalledTimes(1);
 
+      // 2) Tras TIEMPO_AGOTADO, misma firma con espacios -> reusa #1, responde RED_NO_DISPONIBLE
       await act(async () => {
         await result.current.enviar("  1 ventana  ", "  Ana  ");
       });
       expect(claves[1]).toBe(claves[0]);
+      expect(randomUUIDMock).toHaveBeenCalledTimes(1);
 
-      // Cambiar solo el cliente (con espacios vs sin cliente) invalida firma y usa clave nueva
+      // 3) Tras RED_NO_DISPONIBLE, misma firma sin esReintento -> reusa #1, responde COPILOTO_NO_DISPONIBLE
       await act(async () => {
-        await result.current.enviar("1 ventana");
+        await result.current.enviar("1 ventana", "Ana");
       });
-      expect(claves).toHaveLength(3);
-      expect(claves[2]).toBe("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+      expect(claves[2]).toBe(claves[0]);
+      expect(randomUUIDMock).toHaveBeenCalledTimes(1);
+
+      // 4) Cambiar solo la descripción genera clave nueva (#2)
+      await act(async () => {
+        await result.current.enviar("2 ventanas", "Ana");
+      });
+      expect(claves[3]).toBe("aaaaaaaa-bbbb-4ccc-8ddd-000000000002");
+      expect(randomUUIDMock).toHaveBeenCalledTimes(2);
+
+      // 5) Cambiar solo el cliente (undefined) genera clave nueva (#3) y responde CONTENIDO_NO_PERMITIDO
+      await act(async () => {
+        await result.current.enviar("2 ventanas");
+      });
+      expect(claves[4]).toBe("aaaaaaaa-bbbb-4ccc-8ddd-000000000003");
+      expect(randomUUIDMock).toHaveBeenCalledTimes(3);
 
       // Ahora con fallback manual (sin crypto.randomUUID): verifica octetos 0x00 y 0xff
       const getRandomValues = vi
@@ -211,9 +238,9 @@ describe("FormularioDescripcion (/cotizar)", () => {
 
       // Tras CONTENIDO_NO_PERMITIDO (no reintentable), incluso esReintento=true genera clave nueva porque se invalidó
       await act(async () => {
-        await result.current.enviar("1 ventana", undefined, true);
+        await result.current.enviar("2 ventanas", undefined, true);
       });
-      expect(claves[3]).toBe("ffffffff-ffff-4fff-bfff-ffffffffffff");
+      expect(claves[5]).toBe("ffffffff-ffff-4fff-bfff-ffffffffffff");
       expect(result.current.esperaSegundos).toBe(5);
       expect(result.current.error?.mensaje).toBe("Límite alcanzado.");
       expect(vi.getTimerCount()).toBeGreaterThan(0);
@@ -236,9 +263,9 @@ describe("FormularioDescripcion (/cotizar)", () => {
       expect(result.current.error).toBeNull();
 
       await act(async () => {
-        await result.current.enviar("1 ventana");
+        await result.current.enviar("2 ventanas");
       });
-      expect(claves[4]).toBe("00000000-0000-4000-8000-000000000000");
+      expect(claves[6]).toBe("00000000-0000-4000-8000-000000000000");
       expect(result.current.esperaSegundos).toBe(5);
       expect(vi.getTimerCount()).toBeGreaterThan(0);
 

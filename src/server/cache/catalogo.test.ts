@@ -19,11 +19,14 @@ afterAll(() => server.close());
 
 describe("server/cache/catalogo", () => {
   it("obtenerCatalogoCacheado_Reutiliza5MinutosYExpiraDespues", async () => {
+    expect(TTL_CATALOGO_MS).toBe(300_000);
     vi.stubEnv("API_BASE_URL", "http://localhost:5078");
     let llamadas = 0;
+    let metodoUsado = "";
 
     server.use(
-      http.get("http://localhost:5078/v1/catalogo", () => {
+      http.get("http://localhost:5078/v1/catalogo", ({ request }) => {
+        metodoUsado = request.method;
         llamadas += 1;
         return HttpResponse.json({ materiales: [] }, { status: 200 });
       }),
@@ -37,13 +40,14 @@ describe("server/cache/catalogo", () => {
     expect(r1.status).toBe(200);
     expect(r2.status).toBe(200);
     expect(llamadas).toBe(1);
+    expect(metodoUsado).toBe("GET");
 
-    const r3 = await obtenerCatalogoCacheado(sesion, t0 + TTL_CATALOGO_MS + 1);
-    expect(r3.status).toBe(200);
+    const rExacto = await obtenerCatalogoCacheado(sesion, t0 + TTL_CATALOGO_MS);
+    expect(rExacto.status).toBe(200);
     expect(llamadas).toBe(2);
   });
 
-  it("obtenerCatalogoCacheado_NoCacheaErrores", async () => {
+  it("obtenerCatalogoCacheado_NoCacheaErroresNiRespuestasSinMateriales", async () => {
     vi.stubEnv("API_BASE_URL", "http://localhost:5078");
     let llamadas = 0;
 
@@ -58,5 +62,15 @@ describe("server/cache/catalogo", () => {
     await obtenerCatalogoCacheado(sesion, 1000);
     await obtenerCatalogoCacheado(sesion, 2000);
     expect(llamadas).toBe(2);
+
+    server.use(
+      http.get("http://localhost:5078/v1/catalogo", () => {
+        llamadas += 1;
+        return HttpResponse.json({ otro: [] }, { status: 200 });
+      }),
+    );
+    await obtenerCatalogoCacheado(sesion, 3000);
+    await obtenerCatalogoCacheado(sesion, 4000);
+    expect(llamadas).toBe(4);
   });
 });

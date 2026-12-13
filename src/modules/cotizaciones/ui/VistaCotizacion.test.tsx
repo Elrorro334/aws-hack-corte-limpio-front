@@ -411,6 +411,51 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     });
     unmount();
 
+    // Verifica recarga, cambio de id y cancelación en desmontaje de useCotizacion
+    let resolverPendiente!: (val: ReturnType<typeof exito<Cotizacion>>) => void;
+    const obtenerMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<ReturnType<typeof exito<Cotizacion>>>((res) => {
+            resolverPendiente = res;
+          }),
+      )
+      .mockResolvedValueOnce(exito(crearCotizacionCompleta()))
+      .mockResolvedValueOnce(fallo({ codigo: "NO_AUTENTICADO", mensaje: "Reauth" }));
+    const casosCot = crearCasos({ obtenerCotizacion: obtenerMock });
+    const {
+      result: resDesmontado,
+      unmount: unmountPendiente,
+    } = renderHook(({ idCot }) => useCotizacion(casosCot, idCot), {
+      initialProps: { idCot: "id-pendiente" },
+    });
+    expect(resDesmontado.current.cargando).toBe(true);
+    unmountPendiente();
+    await act(async () => {
+      resolverPendiente(exito(crearCotizacionCompleta()));
+      await Promise.resolve();
+    });
+
+    const {
+      result: resCot,
+      rerender: rerenderCot,
+      unmount: unmountCot,
+    } = renderHook(({ idCot }) => useCotizacion(casosCot, idCot), {
+      initialProps: { idCot: "id-uno" },
+    });
+    await waitFor(() => expect(resCot.current.cargando).toBe(false));
+    expect(resCot.current.cotizacion?.id).toBe("01JFA1234567890ABCDEFGHJKM");
+
+    assignMock.mockClear();
+    rerenderCot({ idCot: "id-dos" });
+    await waitFor(() => {
+      expect(assignMock).toHaveBeenCalledWith(
+        "http://localhost:3000/api/auth/login?returnTo=%2Fcotizaciones%2Fid-dos",
+      );
+    });
+    unmountCot();
+
     vi.useFakeTimers();
     try {
       let resolverGuardar!: (val: ReturnType<typeof exito<Cotizacion>>) => void;
@@ -484,10 +529,12 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
       unmountAct();
       expect(vi.getTimerCount()).toBe(0);
 
+      assignMock.mockClear();
       const { result: result401, unmount: unmount401 } = renderHook(() => useActualizarPartidas(casosHook));
       await act(async () => {
         await result401.current.guardar("01XYZ", []);
       });
+      expect(assignMock).toHaveBeenCalledTimes(1);
       expect(assignMock).toHaveBeenLastCalledWith(
         "http://localhost:3000/api/auth/login?returnTo=%2Fcotizaciones%2F01XYZ",
       );
