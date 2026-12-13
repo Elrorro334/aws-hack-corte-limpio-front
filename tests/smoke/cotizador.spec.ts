@@ -6,16 +6,27 @@ const smokeUrl = process.env.SMOKE_BASE_URL;
 test.describe("Smoke post-despliegue", () => {
   test.skip(!smokeUrl, "SMOKE_BASE_URL no está definida; las pruebas de smoke corren tras el despliegue.");
 
-  test("carga /cotizar con encabezados de seguridad, sin scroll horizontal y sin violaciones axe", async ({
+  test("verifica encabezados de seguridad, redirección de /cotizar y accesibilidad en /sesion-cerrada", async ({
     page,
   }) => {
-    const respuesta = await page.goto("/cotizar");
+    // /cotizar sin sesión en producción redirige a /api/auth/login conservando los encabezados del middleware
+    const respCotizar = await page.request.get("/cotizar", { maxRedirects: 0 });
+    expect([200, 307]).toContain(respCotizar.status());
+    const headersCotizar = respCotizar.headers();
+    expect(headersCotizar["x-content-type-options"]).toBe("nosniff");
+    expect(headersCotizar["referrer-policy"]).toBeDefined();
+    if (respCotizar.status() === 307) {
+      expect(headersCotizar["location"]).toContain("/api/auth/login");
+    }
+
+    const respuesta = await page.goto("/sesion-cerrada");
     expect(respuesta).not.toBeNull();
     expect(respuesta?.status()).toBeLessThan(400);
 
     const headers = respuesta?.headers() ?? {};
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBeDefined();
+    expect(headers["content-security-policy"]).toBeDefined();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

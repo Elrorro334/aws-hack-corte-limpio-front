@@ -1,0 +1,77 @@
+name: Despliegue
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: despliegue-front-produccion
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI completo antes de desplegar
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  desplegar:
+    name: Despliegue en Amplify Hosting (main) y smoke
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: produccion
+      url: ${{ vars.SMOKE_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Disparar despliegue en Amplify Hosting por webhook
+        env:
+          AMPLIFY_DEPLOY_WEBHOOK: ${{ secrets.AMPLIFY_DEPLOY_WEBHOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "$AMPLIFY_DEPLOY_WEBHOOK" ]; then
+            echo "Falta el secret AMPLIFY_DEPLOY_WEBHOOK en el entorno 'produccion' de GitHub."
+            exit 1
+          fi
+          curl -fsS -X POST -H "Content-Type: application/json" -d '{}' "$AMPLIFY_DEPLOY_WEBHOOK"
+
+      - name: Esperar publicación de Amplify antes del smoke
+        if: vars.SMOKE_BASE_URL != ''
+        env:
+          DEPLOY_WAIT_SECONDS: ${{ vars.DEPLOY_WAIT_SECONDS || '180' }}
+        run: |
+          echo "Esperando ${DEPLOY_WAIT_SECONDS}s a que Amplify complete el build y publique main..."
+          sleep "$DEPLOY_WAIT_SECONDS"
+
+      - uses: actions/setup-node@v4
+        if: vars.SMOKE_BASE_URL != ''
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias y Chromium para Playwright
+        if: vars.SMOKE_BASE_URL != ''
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Smoke y accesibilidad (axe) contra Amplify
+        if: vars.SMOKE_BASE_URL != ''
+        env:
+          SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL }}
+        run: npm run test:smoke
+
+      - name: Subir reporte Playwright si falla
+        if: failure() && vars.SMOKE_BASE_URL != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore

@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  calidad:
+    name: Lint, tipos, pruebas y build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint y fronteras de arquitectura
+        run: npm run lint
+
+      - name: Generar tipos OpenAPI y validar TypeScript
+        run: |
+          npm run tipos
+          npx tsc --noEmit
+
+      - name: Pruebas unitarias, MSW y cobertura (>= 90 %)
+        run: npm run test:cobertura
+
+      - name: Auditoría de dependencias de producción
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Compilar aplicación Next.js
+        run: npm run build
+
+      - name: Generar SBOM CycloneDX
+        run: npx --yes @cyclonedx/cyclonedx-npm --output-file sbom-front.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sbom-front
+          path: sbom-front.json
+          if-no-files-found: ignore
+
+  mutacion:
+    name: Mutación (StrykerJS >= 90 %)
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar pruebas de mutación
+        run: npm run test:mutacion
+
+      - name: Subir reporte de mutación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutacion-front
+          path: reports/mutation
+          if-no-files-found: ignore
+
+  secretos:
+    name: Escaneo de secretos (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  infraestructura:
+    name: Infraestructura CDK (frontend)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Pruebas del stack CDK
+        run: dotnet test --project tests/CorteLimpio.Front.Infra.Tests/CorteLimpio.Front.Infra.Tests.csproj
+
+      - name: Síntesis CDK (cdk synth)
+        run: npx --yes aws-cdk@2.1149.0 synth --quiet
