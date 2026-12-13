@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { Encabezado } from "@/shared/ui/Encabezado";
 import "./globals.css";
 
 const inter = Inter({
@@ -26,8 +27,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className={inter.variable}>
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
-        {children}
+      <body className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 antialiased">
+        <Encabezado />
+        <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+          {children}
+        </div>
       </body>
     </html>
   );

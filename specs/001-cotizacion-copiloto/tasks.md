@@ -45,7 +45,7 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 
 | ID | Tarea | Requisitos | Verificación | Estado |
 |----|-------|------------|--------------|--------|
-| T-012 | Layout base con encabezado y contenedor responsivo. | NFR-001-03 | CA-001-09. | ☐ |
+| T-012 | Layout base con encabezado y contenedor responsivo. | NFR-001-03 | CA-001-09. | ✅ |
 | T-013 | `FormularioDescripcion`, hook `useGenerarBorrador` y página `/cotizar`. | FR-001-01, 02, 03, NFR-001-04 | CA-001-01, CA-001-10. | ☐ |
 | T-014 | Manejo de errores 400 y 503 con reintento conservando el texto. | FR-001-11, 12 | CA-001-06. | ☐ |
 | T-015 | `TablaPartidas`, `ResumenTotales`, hook `useCotizacion` y página `/cotizaciones/[id]`. | FR-001-04, 08, 09 | CA-001-02. | ☐ |
