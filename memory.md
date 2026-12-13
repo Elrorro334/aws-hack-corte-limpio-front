@@ -45,6 +45,10 @@ Next.js (App Router, TypeScript) · Tailwind CSS en modo claro · AWS Amplify Ho
 | D12 | Umbrales: cobertura ≥ 90 % (Vitest v8), mutación ≥ 90 % (StrykerJS), integración con MSW y smoke con Playwright. | ADR-0004, constitución P12 |
 | D13 | Todo cambio va en ramas `tipo/NNN-descripcion` con PR a `main`; Amplify conectado solo a `main` sin vistas previas; smoke tras cada despliegue. La estructura inicial vive en `chore/estructura-base`; `main` local quedó en el commit remoto `4e4f215`. | ADR-0005, constitución P15 |
 
+## Próximas specs
+
+- 002 RAG sobre manuales técnicos (backend en borrador, ADR-0008 del backend). La interfaz mostrará advertencias técnicas con citas por partida y una consulta técnica.
+
 ## Bloqueos y riesgos abiertos
 
 - Falta la URL del API desplegado para conectar la app.

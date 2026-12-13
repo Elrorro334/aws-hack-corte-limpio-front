@@ -13,7 +13,8 @@ Desarrollo guiado por especificaciones (SDD). Cada funcionalidad vive en `specs/
 
 | ID | Spec | Estado | Contrato |
 |----|------|--------|----------|
-| 001 | [Copiloto de cotización (interfaz)](001-cotizacion-copiloto/spec.md) | Borrador | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (copia v0.1.0) |
+| 001 | [Copiloto de cotización (interfaz)](001-cotizacion-copiloto/spec.md) | Borrador | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (copia v0.2.0) |
+| 002 | Base de conocimiento de manuales técnicos (RAG) | Pendiente: la spec del backend está en borrador; la de interfaz se crea al aprobarla | Contrato 0.3.0 pendiente |
 
 ## Candidatas futuras (sin spec todavía)
 
