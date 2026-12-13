@@ -1,0 +1,225 @@
+// @vitest-environment node
+import { http, HttpResponse, delay } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { HttpCotizacionesGateway } from "./HttpCotizacionesGateway";
+
+const COTIZACION_EJEMPLO = {
+  id: "01JFA1234567890ABCDEFGHJKM",
+  estado: "borrador" as const,
+  cliente: "Sra. López",
+  descripcion: "2 ventanas corredizas 1.50 x 1.20",
+  partidas: [
+    {
+      id: "part-1",
+      tipoPieza: "ventana_corrediza" as const,
+      anchoMm: 1500,
+      altoMm: 1200,
+      cantidad: 2,
+      lineaAluminio: "linea_2",
+      acabado: "natural",
+      vidrio: "claro_6mm",
+      notas: null,
+      estado: "completa" as const,
+      preguntas: [],
+      materialesFaltantes: [],
+      areaVidrioM2: 3.6,
+      metrosLinealesPerfil: 10.8,
+      importe: 4500,
+    },
+  ],
+  totales: {
+    subtotal: 4500,
+    ivaTasa: 0.16,
+    iva: 720,
+    total: 5220,
+    moneda: "MXN" as const,
+  },
+  creadaEn: "2026-12-12T10:00:00Z",
+  actualizadaEn: null,
+};
+
+const server = setupServer();
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+});
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+describe("HttpCotizacionesGateway (MSW)", () => {
+  it("generarBorrador_201_EnviaIdempotencyKeyYMapeaCotizacion", async () => {
+    let headerIdemp: string | null = null;
+    server.use(
+      http.post("http://localhost/api/cotizaciones/borradores", async ({ request }) => {
+        headerIdemp = request.headers.get("Idempotency-Key");
+        return HttpResponse.json(COTIZACION_EJEMPLO, { status: 201 });
+      }),
+    );
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" && input.startsWith("/") ? `http://localhost${input}` : input;
+      return originalFetch(url, init);
+    }) as typeof fetch;
+
+    try {
+      const gateway = new HttpCotizacionesGateway(5000);
+      const res = await gateway.generarBorrador({
+        descripcion: "2 ventanas",
+        cliente: "Sra. López",
+        idempotencyKey: "key-123",
+      });
+
+      expect(headerIdemp).toBe("key-123");
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        expect(res.valor.id).toBe(COTIZACION_EJEMPLO.id);
+        expect(res.valor.partidas).toHaveLength(1);
+      }
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("manejaCodigosError_400_404_422_429_503_y_Renovacion401", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" && input.startsWith("/") ? `http://localhost${input}` : input;
+      return originalFetch(url, init);
+    }) as typeof fetch;
+
+    try {
+      const gateway = new HttpCotizacionesGateway(5000);
+
+      server.use(
+        http.post("http://localhost/api/cotizaciones/borradores", () =>
+          HttpResponse.json({ codigo: "DESCRIPCION_INVALIDA", mensaje: "Texto inválido" }, { status: 400 }),
+        ),
+      );
+      const r400 = await gateway.generarBorrador({ descripcion: "x", idempotencyKey: "k1" });
+      expect(r400).toEqual({ ok: false, error: { codigo: "DESCRIPCION_INVALIDA", mensaje: "Texto inválido" } });
+
+      server.use(
+        http.get("http://localhost/api/cotizaciones/no-existe", () =>
+          HttpResponse.json({ codigo: "COTIZACION_NO_ENCONTRADA", mensaje: "No existe" }, { status: 404 }),
+        ),
+      );
+      const r404 = await gateway.obtenerCotizacion("no-existe");
+      expect(r404.ok).toBe(false);
+      if (!r404.ok) expect(r404.error.codigo).toBe("COTIZACION_NO_ENCONTRADA");
+
+      server.use(
+        http.post("http://localhost/api/cotizaciones/borradores", () =>
+          HttpResponse.json({ codigo: "CONTENIDO_NO_PERMITIDO", mensaje: "Bloqueado" }, { status: 422 }),
+        ),
+      );
+      const r422 = await gateway.generarBorrador({ descripcion: "x", idempotencyKey: "k2" });
+      if (!r422.ok) expect(r422.error.codigo).toBe("CONTENIDO_NO_PERMITIDO");
+
+      server.use(
+        http.post("http://localhost/api/cotizaciones/borradores", () =>
+          HttpResponse.json(
+            { codigo: "LIMITE_EXCEDIDO", mensaje: "Espera" },
+            { status: 429, headers: { "Retry-After": "12" } },
+          ),
+        ),
+      );
+      const r429 = await gateway.generarBorrador({ descripcion: "x", idempotencyKey: "k3" });
+      if (!r429.ok) {
+        expect(r429.error.codigo).toBe("LIMITE_EXCEDIDO");
+        expect(r429.error.reintentarEnSegundos).toBe(12);
+      }
+
+      server.use(
+        http.post("http://localhost/api/cotizaciones/borradores", () =>
+          HttpResponse.json({ codigo: "COPILOTO_NO_DISPONIBLE", mensaje: "Caído" }, { status: 503 }),
+        ),
+      );
+      const r503 = await gateway.generarBorrador({ descripcion: "x", idempotencyKey: "k4" });
+      if (!r503.ok) expect(r503.error.codigo).toBe("COPILOTO_NO_DISPONIBLE");
+
+      let intentos = 0;
+      server.use(
+        http.get("http://localhost/api/catalogo", () => {
+          intentos += 1;
+          if (intentos === 1) {
+            return HttpResponse.json({ codigo: "NO_AUTENTICADO", mensaje: "Expirado" }, { status: 401 });
+          }
+          return HttpResponse.json({ materiales: [] }, { status: 200 });
+        }),
+        http.post("http://localhost/api/auth/refresh", () => HttpResponse.json({ renovada: true })),
+      );
+      const cat = await gateway.obtenerCatalogo();
+      expect(cat).toEqual({ ok: true, valor: [] });
+
+      server.use(
+        http.get("http://localhost/api/catalogo", () =>
+          HttpResponse.json({ codigo: "NO_AUTENTICADO", mensaje: "Inicia sesión" }, { status: 401 }),
+        ),
+        http.post("http://localhost/api/auth/refresh", () => HttpResponse.json({ renovada: false }, { status: 401 })),
+      );
+      const catFallo = await gateway.obtenerCatalogo();
+      expect(catFallo.ok).toBe(false);
+      if (!catFallo.ok) expect(catFallo.error.codigo).toBe("NO_AUTENTICADO");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("actualizarPartidas_200_y_Timeout20s", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" && input.startsWith("/") ? `http://localhost${input}` : input;
+      return originalFetch(url, init);
+    }) as typeof fetch;
+
+    try {
+      server.use(
+        http.put(`http://localhost/api/cotizaciones/${COTIZACION_EJEMPLO.id}/partidas`, () =>
+          HttpResponse.json(COTIZACION_EJEMPLO, { status: 200 }),
+        ),
+      );
+
+      const gateway = new HttpCotizacionesGateway(5000);
+      const ok = await gateway.actualizarPartidas(COTIZACION_EJEMPLO.id, [
+        {
+          id: "part-1",
+          tipoPieza: "ventana_corrediza",
+          anchoMm: 1500,
+          altoMm: 1200,
+          cantidad: 2,
+          lineaAluminio: "linea_2",
+          acabado: "natural",
+          vidrio: "claro_6mm",
+          notas: null,
+        },
+      ]);
+      expect(ok.ok).toBe(true);
+
+      server.use(
+        http.get("http://localhost/api/cotizaciones/lenta", async () => {
+          await delay(200);
+          return HttpResponse.json(COTIZACION_EJEMPLO);
+        }),
+      );
+      const gatewayCorto = new HttpCotizacionesGateway(30);
+      const timeoutRes = await gatewayCorto.obtenerCotizacion("lenta");
+      expect(timeoutRes.ok).toBe(false);
+      if (!timeoutRes.ok) {
+        expect(timeoutRes.error.codigo).toBe("TIEMPO_AGOTADO");
+      }
+
+      server.use(
+        http.get("http://localhost/api/cotizaciones/texto-plano", () =>
+          new HttpResponse("Error interno", { status: 500 }),
+        ),
+      );
+      const plano = await gateway.obtenerCotizacion("texto-plano");
+      expect(plano.ok).toBe(false);
+      if (!plano.ok) expect(plano.error.codigo).toBe("ERROR_INTERNO");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

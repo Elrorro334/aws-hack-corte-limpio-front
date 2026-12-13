@@ -27,7 +27,7 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 
 | ID | Tarea | Requisitos | Verificación | Estado |
 |----|-------|------------|--------------|--------|
-| T-010 | `HttpCotizacionesGateway` hacia `/api/*` con timeout de 20 s, `Idempotency-Key`, traducción de `Error` y mapeadores DTO ↔ dominio. | FR-001-02, 07, 09, 18, NFR-001-08 | Pruebas con MSW (201, 400, 401, 404, 422, 429, 503, timeout). | ☐ |
+| T-010 | `HttpCotizacionesGateway` hacia `/api/*` con timeout de 20 s, `Idempotency-Key`, traducción de `Error` y mapeadores DTO ↔ dominio. | FR-001-02, 07, 09, 18, NFR-001-08 | Pruebas con MSW (201, 400, 401, 404, 422, 429, 503, timeout). | ✅ |
 | T-011 | Composición del módulo en `index.ts`. | P11 | `npm run lint` en verde. | ☐ |
 
 ## Fase 2b: BFF y seguridad
