@@ -19,6 +19,7 @@ vi.mock("next/server", () => ({
 vi.mock("next/navigation", () => ({
   redirect: (destino: string) => redirectMock(destino),
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/cotizaciones",
 }));
 
 vi.mock("next/font/google", () => ({
@@ -26,9 +27,9 @@ vi.mock("next/font/google", () => ({
 }));
 
 describe("Rutas de App Router", () => {
-  it("HomePage_RedirigeACotizar", () => {
+  it("HomePage_RedirigeACotizaciones", () => {
     HomePage();
-    expect(redirectMock).toHaveBeenCalledWith("/cotizar");
+    expect(redirectMock).toHaveBeenCalledWith("/cotizaciones");
   });
 
   it("CotizarPage_RenderizaFormulario", () => {

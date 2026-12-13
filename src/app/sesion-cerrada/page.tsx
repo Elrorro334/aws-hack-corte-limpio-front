@@ -19,7 +19,7 @@ export default function SesionCerradaPage() {
         </p>
         <div className="pt-2">
           <a
-            href="/api/auth/login?returnTo=/cotizar"
+            href="/api/auth/login?returnTo=/cotizaciones"
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-marca-azul px-5 py-2.5 text-sm font-semibold text-superficie transition-colors duration-200 hover:bg-marca-azul-oscuro focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul focus-visible:ring-offset-2 focus-visible:ring-offset-fondo"
           >
             <LogIn className="h-4 w-4" aria-hidden="true" />

@@ -37,17 +37,19 @@ function tieneCaracterInvalido(valor: string): boolean {
   return false;
 }
 
+const RUTA_INICIO_POR_DEFECTO = "/cotizaciones";
+
 export function sanitizarReturnTo(valor: string | null | undefined): string {
   if (!valor || tieneCaracterInvalido(valor)) {
-    return "/cotizar";
+    return RUTA_INICIO_POR_DEFECTO;
   }
   const limpio = valor.trim();
   if (!limpio.startsWith("/") || limpio.startsWith("//")) {
-    return "/cotizar";
+    return RUTA_INICIO_POR_DEFECTO;
   }
   const url = new URL(limpio, ORIGEN_INTERNO);
   if (url.origin !== ORIGEN_INTERNO) {
-    return "/cotizar";
+    return RUTA_INICIO_POR_DEFECTO;
   }
   return `${url.pathname}${url.search}${url.hash}`;
 }

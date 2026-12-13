@@ -1,28 +1,22 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import { Encabezado } from "./Encabezado";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Encabezado, EncabezadoApp } from "./Encabezado";
 
-describe("shared/ui/Encabezado", () => {
-  it("renderizaMarcaNavegacionYCierraSesion", async () => {
-    const user = userEvent.setup();
-    const assignMock = vi.fn();
-    Object.defineProperty(window, "location", {
-      writable: true,
-      value: {
-        href: "http://localhost:3000/cotizar",
-        origin: "http://localhost:3000",
-        assign: assignMock,
-      },
-    });
+const { pathnameMock } = vi.hoisted(() => ({
+  pathnameMock: vi.fn<() => string | null>(() => "/cotizaciones"),
+}));
 
-    let resolver!: (resp: Response) => void;
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(
-      () =>
-        new Promise<Response>((res) => {
-          resolver = res;
-        }),
-    );
+vi.mock("next/navigation", () => ({
+  usePathname: () => pathnameMock(),
+}));
+
+describe("shared/ui/Encabezado (EncabezadoApp)", () => {
+  beforeEach(() => {
+    pathnameMock.mockReturnValue("/cotizaciones");
+  });
+
+  it("CA_004_07_y_CA_004_18_RenderizaMarcaIsotipoNavegacionYAriaCurrentEnCotizaciones", () => {
+    expect(EncabezadoApp).toBe(Encabezado);
 
     const { container } = render(<Encabezado />);
 
@@ -37,71 +31,52 @@ describe("shared/ui/Encabezado", () => {
     expect(tituloMarca).toBeInTheDocument();
     expect(tituloMarca.className).toContain("text-marca-marino");
     expect(screen.getByText("Copiloto de vidriería y aluminio")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Nueva cotización" })).toHaveAttribute("href", "/cotizar");
 
-    const boton = screen.getByRole("button", { name: "Cerrar sesión" });
-    await user.click(boton);
-    expect(screen.getByRole("button", { name: "Saliendo..." })).toBeDisabled();
+    const enlaceLista = screen.getByRole("link", { name: "Mis cotizaciones" });
+    const enlaceNueva = screen.getByRole("link", { name: "Nueva cotización" });
+    const enlaceSalir = screen.getByRole("link", { name: "Cerrar sesión" });
 
-    resolver(
-      new Response(JSON.stringify({ ok: true, redirectTo: "/sesion-cerrada" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
+    expect(enlaceLista).toHaveAttribute("href", "/cotizaciones");
+    expect(enlaceLista).toHaveAttribute("aria-current", "page");
+    expect(enlaceNueva).toHaveAttribute("href", "/cotizar");
+    expect(enlaceNueva).not.toHaveAttribute("aria-current");
 
-    await vi.waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST" });
-      expect(assignMock).toHaveBeenCalledWith("http://localhost:3000/sesion-cerrada");
-    });
-
-    // URL absoluta externa (Cognito logout) se asigna sin prefijo de origin
-    fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ ok: true, redirectTo: "https://auth.ejemplo.com/logout?x=1" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-    render(<Encabezado />);
-    await user.click(screen.getAllByRole("button", { name: "Cerrar sesión" })[0]);
-    expect(assignMock).toHaveBeenLastCalledWith("https://auth.ejemplo.com/logout?x=1");
-
-    // Respuesta no-OK (500) también redirige a /sesion-cerrada
-    fetchMock.mockResolvedValueOnce(new Response("Error", { status: 500 }));
-    render(<Encabezado />);
-    await user.click(screen.getAllByRole("button", { name: "Cerrar sesión" })[0]);
-    expect(assignMock).toHaveBeenLastCalledWith("http://localhost:3000/sesion-cerrada");
-
-    // Sin redirectTo explícito usa /sesion-cerrada por defecto
-    fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-    render(<Encabezado />);
-    await user.click(screen.getAllByRole("button", { name: "Cerrar sesión" })[0]);
-    expect(assignMock).toHaveBeenLastCalledWith("http://localhost:3000/sesion-cerrada");
-    fetchMock.mockRestore();
+    // NFR-004-06 y CA-004-07: "Cerrar sesión" debe ser un <a> común hacia /api/auth/logout
+    expect(enlaceSalir.tagName).toBe("A");
+    expect(enlaceSalir).toHaveAttribute("href", "/api/auth/logout");
+    expect(screen.queryByRole("button", { name: "Cerrar sesión" })).not.toBeInTheDocument();
   });
 
-  it("cerrarSesion_AnteFalloDeRed_RedirigeASesionCerrada", async () => {
-    const user = userEvent.setup();
-    const assignMock = vi.fn();
-    Object.defineProperty(window, "location", {
-      writable: true,
-      value: {
-        href: "http://localhost:3000/cotizar",
-        origin: "http://localhost:3000",
-        assign: assignMock,
-      },
-    });
+  it("CA_004_07_MarcaAriaCurrentEnCotizarYDetalleDeCotizacion", () => {
+    pathnameMock.mockReturnValue("/cotizar");
+    const { rerender } = render(<Encabezado />);
 
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("red"));
+    expect(screen.getByRole("link", { name: "Nueva cotización" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Mis cotizaciones" })).not.toHaveAttribute(
+      "aria-current",
+    );
+
+    pathnameMock.mockReturnValue("/cotizaciones/01JFA1234567890ABCDEFGHJKM");
+    rerender(<Encabezado />);
+
+    expect(screen.getByRole("link", { name: "Mis cotizaciones" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Nueva cotización" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("ocultaNavegacionPrivadaEnSesionCerrada", () => {
+    pathnameMock.mockReturnValue("/sesion-cerrada");
     render(<Encabezado />);
-    await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
 
-    expect(assignMock).toHaveBeenCalledWith("http://localhost:3000/sesion-cerrada");
-    fetchMock.mockRestore();
+    expect(screen.getByText("Corte Limpio")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Navegación principal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Cerrar sesión" })).not.toBeInTheDocument();
   });
 });

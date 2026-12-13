@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
   const baseUrl = obtenerUrlBase(request, authConfig.appBaseUrl);
 
   if (authConfig.modo !== "cognito") {
-    return NextResponse.redirect(new URL("/cotizar", baseUrl));
+    return NextResponse.redirect(new URL("/cotizaciones", baseUrl));
   }
 
   const code = request.nextUrl.searchParams.get("code");
