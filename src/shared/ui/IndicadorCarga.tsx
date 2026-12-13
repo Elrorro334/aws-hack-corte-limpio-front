@@ -4,7 +4,7 @@ export interface IndicadorCargaProps {
   mensaje?: string;
 }
 
-export function IndicadorCarga({ mensaje = "Cargando..." }: IndicadorCargaProps) {
+export function IndicadorCarga({ mensaje = "Cargando..." }: Readonly<IndicadorCargaProps>) {
   return (
     <div
       role="status"

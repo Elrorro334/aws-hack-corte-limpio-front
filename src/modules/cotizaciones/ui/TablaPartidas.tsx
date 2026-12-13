@@ -59,7 +59,7 @@ export function TablaPartidas({
   guardando,
   deshabilitarGuardar = false,
   onActualizarPartidas,
-}: TablaPartidasProps) {
+}: Readonly<TablaPartidasProps>) {
   const [editandoId, setEditandoId] = useState<string | null>(null);
 
   async function manejarGuardarPartida(partidaId: string, modificada: PartidaEntrada) {

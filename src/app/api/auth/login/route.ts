@@ -13,7 +13,7 @@ import {
 } from "@/server/auth/cookies";
 import { escribirCookieSesion, obtenerUrlBase } from "@/server/auth/sesion";
 
-export async function GET(request: NextRequest) {
+export function GET(request: NextRequest) {
   const authConfig = obtenerConfigAuth();
   const returnTo = sanitizarReturnTo(request.nextUrl.searchParams.get("returnTo"));
   const baseUrl = obtenerUrlBase(request, authConfig.appBaseUrl);

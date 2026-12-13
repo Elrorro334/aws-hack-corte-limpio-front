@@ -28,6 +28,14 @@ function leerNoVacio(env: EntornoConfig, clave: string): string | undefined {
   return valor && valor.length > 0 ? valor : undefined;
 }
 
+function quitarBarrasFinales(valor: string): string {
+  let fin = valor.length;
+  while (fin > 0 && valor.codePointAt(fin - 1) === 47) {
+    fin -= 1;
+  }
+  return valor.slice(0, fin);
+}
+
 export function obtenerConfigBackend(env: EntornoConfig = process.env): ConfigBackend {
   const raw = leerNoVacio(env, "API_BASE_URL");
   if (!raw) {
@@ -40,7 +48,7 @@ export function obtenerConfigBackend(env: EntornoConfig = process.env): ConfigBa
   }
 
   return {
-    apiBaseUrl: parsed.data.replace(/\/+$/, ""),
+    apiBaseUrl: quitarBarrasFinales(parsed.data),
   };
 }
 
@@ -84,11 +92,11 @@ export function obtenerConfigAuth(env: EntornoConfig = process.env): ConfigAuth 
 
     return {
       modo: "cognito",
-      cognitoDomain: cognitoDomain!.replace(/\/+$/, ""),
+      cognitoDomain: quitarBarrasFinales(cognitoDomain!),
       cognitoClientId: cognitoClientId!,
-      cognitoIssuer: cognitoIssuer!.replace(/\/+$/, ""),
+      cognitoIssuer: quitarBarrasFinales(cognitoIssuer!),
       sessionSecret,
-      appBaseUrl: appBaseUrl?.replace(/\/+$/, ""),
+      appBaseUrl: appBaseUrl ? quitarBarrasFinales(appBaseUrl) : undefined,
     };
   }
 
@@ -101,6 +109,6 @@ export function obtenerConfigAuth(env: EntornoConfig = process.env): ConfigAuth 
   return {
     modo: "local",
     sessionSecret: sessionSecret ?? obtenerSecretoEfimeroDev(),
-    appBaseUrl: appBaseUrl?.replace(/\/+$/, ""),
+    appBaseUrl: appBaseUrl ? quitarBarrasFinales(appBaseUrl) : undefined,
   };
 }

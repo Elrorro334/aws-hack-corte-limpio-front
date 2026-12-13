@@ -9,7 +9,7 @@ export interface CampoProps {
   children: ReactNode;
 }
 
-export function Campo({ id, etiqueta, opcional = false, ayuda, error, children }: CampoProps) {
+export function Campo({ id, etiqueta, opcional = false, ayuda, error, children }: Readonly<CampoProps>) {
   const errorId = error ? `${id}-error` : undefined;
   const ayudaId = ayuda ? `${id}-ayuda` : undefined;
 

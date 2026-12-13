@@ -29,7 +29,7 @@ const EJEMPLOS_RAPIDOS = [
   },
 ] as const;
 
-export function FormularioDescripcion({ casosUso }: FormularioDescripcionProps) {
+export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripcionProps>) {
   const router = useRouter();
   const [descripcion, setDescripcion] = useState("");
   const [cliente, setCliente] = useState("");
@@ -39,11 +39,10 @@ export function FormularioDescripcion({ casosUso }: FormularioDescripcionProps) 
 
   const longitud = descripcion.trim().length;
   const excedeLimite = descripcion.length > LONGITUD_MAXIMA_DESCRIPCION;
-  const errorCampo =
-    excedeLimite
-      ? `Superaste el límite de ${LONGITUD_MAXIMA_DESCRIPCION} caracteres.`
-      : errorLocal ??
-        (error?.codigo === "DESCRIPCION_INVALIDA" ? error.mensaje : null);
+  const errorApiCampo = error?.codigo === "DESCRIPCION_INVALIDA" ? error.mensaje : null;
+  const errorCampo = excedeLimite
+    ? `Superaste el límite de ${LONGITUD_MAXIMA_DESCRIPCION} caracteres.`
+    : errorLocal ?? errorApiCampo;
 
   async function manejarEnvio(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();

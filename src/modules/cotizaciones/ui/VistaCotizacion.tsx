@@ -18,7 +18,7 @@ export interface VistaCotizacionProps {
   casosUso: CasosUsoCotizaciones;
 }
 
-export function VistaCotizacion({ id, casosUso }: VistaCotizacionProps) {
+export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>) {
   const { cargando, cotizacion, noEncontrada, error, recargar, actualizarLocal } =
     useCotizacion(casosUso, id);
   const {

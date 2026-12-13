@@ -16,7 +16,7 @@ const ERRORES_REINTENTABLES = new Set([
   "RED_NO_DISPONIBLE",
 ]);
 
-export function AvisoError({ error, esperaSegundos = 0, onReintentar }: AvisoErrorProps) {
+export function AvisoError({ error, esperaSegundos = 0, onReintentar }: Readonly<AvisoErrorProps>) {
   const puedeReintentar = Boolean(onReintentar && ERRORES_REINTENTABLES.has(error.codigo));
 
   return (

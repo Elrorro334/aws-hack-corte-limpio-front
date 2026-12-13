@@ -3,7 +3,7 @@ export function generarNonce(): string {
   globalThis.crypto.getRandomValues(bytes);
   let binario = "";
   for (const b of bytes) {
-    binario += String.fromCharCode(b);
+    binario += String.fromCodePoint(b);
   }
   return btoa(binario);
 }

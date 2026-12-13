@@ -14,7 +14,7 @@ const ESTILOS_TONO: Record<TonoInsignia, string> = {
   neutro: "border-slate-200 bg-slate-100 text-slate-800",
 };
 
-export function Insignia({ tono, texto }: InsigniaProps) {
+export function Insignia({ tono, texto }: Readonly<InsigniaProps>) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${ESTILOS_TONO[tono]}`}

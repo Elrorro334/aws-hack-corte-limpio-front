@@ -31,7 +31,7 @@ export function PartidaEditable({
   deshabilitarGuardar = false,
   onGuardar,
   onCancelar,
-}: PartidaEditableProps) {
+}: Readonly<PartidaEditableProps>) {
   const [tipoPieza, setTipoPieza] = useState<TipoPieza>(partida.tipoPieza);
   const [anchoMetros, setAnchoMetros] = useState(() => milimetrosAMetrosTexto(partida.anchoMm));
   const [altoMetros, setAltoMetros] = useState(() => milimetrosAMetrosTexto(partida.altoMm));

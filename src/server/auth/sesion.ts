@@ -35,8 +35,7 @@ export function leerSesion(
   if (cookieRaw) {
     const sesion = descifrarValor<SesionUsuario>(cookieRaw, authConfig.sessionSecret);
     if (
-      sesion &&
-      sesion.accessToken &&
+      sesion?.accessToken &&
       (opciones.permitirExpirada || sesion.expiresAt > Date.now())
     ) {
       return sesion;

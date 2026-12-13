@@ -11,7 +11,7 @@ export function PreguntasAclaratorias({
   estado,
   preguntas,
   materialesFaltantes,
-}: PreguntasAclaratoriasProps) {
+}: Readonly<PreguntasAclaratoriasProps>) {
   if (estado === "completa" || (preguntas.length === 0 && materialesFaltantes.length === 0)) {
     return null;
   }

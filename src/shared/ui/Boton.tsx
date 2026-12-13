@@ -28,7 +28,7 @@ export function Boton({
   type = "button",
   children,
   ...resto
-}: BotonProps) {
+}: Readonly<BotonProps>) {
   const deshabilitado = Boolean(disabled || cargando);
 
   return (

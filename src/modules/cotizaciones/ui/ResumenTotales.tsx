@@ -6,7 +6,7 @@ export interface ResumenTotalesProps {
   totales: Totales;
 }
 
-export function ResumenTotales({ totales }: ResumenTotalesProps) {
+export function ResumenTotales({ totales }: Readonly<ResumenTotalesProps>) {
   return (
     <Tarjeta>
       <h2 className="text-base font-semibold text-slate-900">Resumen de importes</h2>

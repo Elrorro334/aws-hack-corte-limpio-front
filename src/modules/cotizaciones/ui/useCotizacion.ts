@@ -25,10 +25,8 @@ export function useCotizacion(casosUso: CasosUsoCotizaciones, id: string): Estad
       if (res.ok) {
         setCotizacion(res.valor);
       } else if (res.error.codigo === "NO_AUTENTICADO") {
-        const destino = new URL(
-          `/api/auth/login?returnTo=${encodeURIComponent(`/cotizaciones/${id}`)}`,
-          window.location.origin,
-        ).toString();
+        const returnTo = encodeURIComponent(`/cotizaciones/${id}`);
+        const destino = new URL(`/api/auth/login?returnTo=${returnTo}`, window.location.origin).toString();
         window.location.assign(destino);
       } else if (res.error.codigo === "COTIZACION_NO_ENCONTRADA") {
         setNoEncontrada(true);

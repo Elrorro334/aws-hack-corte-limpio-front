@@ -23,16 +23,19 @@ const ERRORES_REINTENTABLES_MISMA_CLAVE = new Set([
   "RED_NO_DISPONIBLE",
 ]);
 
+function ajustarOctetoUuid(octeto: number, indice: number): number {
+  if (indice === 6) return (octeto & 0x0f) | 0x40;
+  if (indice === 8) return (octeto & 0x3f) | 0x80;
+  return octeto;
+}
+
 function crearClaveIdempotencia(): string {
   if (typeof globalThis.crypto?.randomUUID === "function") {
     return globalThis.crypto.randomUUID();
   }
   const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
-  const hex = Array.from(bytes, (b, i) => {
-    const val = i === 6 ? (b & 0x0f) | 0x40 : i === 8 ? (b & 0x3f) | 0x80 : b;
-    return val.toString(16).padStart(2, "0");
-  }).join("");
+  const hex = Array.from(bytes, (b, i) => ajustarOctetoUuid(b, i).toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
