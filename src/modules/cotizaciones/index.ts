@@ -25,8 +25,10 @@ export type {
   Cotizacion,
   EstadoPartida,
   MaterialCatalogo,
+  PaginaCotizaciones,
   Partida,
   PartidaEntrada,
+  ResumenCotizacion,
   TipoPieza,
   Totales,
 } from "./domain/modelos";
@@ -34,9 +36,13 @@ export { ETIQUETAS_TIPO_PIEZA, TIPOS_PIEZA } from "./domain/modelos";
 export {
   LONGITUD_MAXIMA_CLIENTE,
   LONGITUD_MAXIMA_DESCRIPCION,
+  ZONA_HORARIA_MX,
+  formatearFechaAbsoluta,
+  formatearFechaRelativa,
   formatearMedida,
   formatearMxn,
   formatearPorcentajeIva,
   metrosAMilimetros,
   milimetrosAMetrosTexto,
+  textoPendientes,
 } from "./domain/reglas";

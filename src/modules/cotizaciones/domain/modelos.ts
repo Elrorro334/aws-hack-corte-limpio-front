@@ -54,6 +54,27 @@ export interface Cotizacion {
   totales: Totales;
   creadaEn: string;
   actualizadaEn: string | null;
+  archivada?: boolean;
+  archivadaEn?: string | null;
+}
+
+export interface ResumenCotizacion {
+  id: string;
+  cliente: string | null;
+  descripcionCorta: string;
+  estado: "borrador";
+  archivada: boolean;
+  numeroPartidas: number;
+  partidasPendientes: number;
+  total: number;
+  moneda: "MXN";
+  creadaEn: string;
+  actualizadaEn: string | null;
+}
+
+export interface PaginaCotizaciones {
+  cotizaciones: ResumenCotizacion[];
+  siguienteCursor?: string;
 }
 
 export interface MaterialCatalogo {
