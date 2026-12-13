@@ -1,0 +1,8 @@
+title = "Configuracion de Gitleaks"
+
+[allowlist]
+description = "Valores sintéticos utilizados en pruebas"
+regexTarget = "secret"
+regexes = [
+  '''no-debe-aceptarse-en-400''',
+]

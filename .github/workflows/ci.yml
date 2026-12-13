@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  calidad:
+    name: Lint, tipos, pruebas y build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci --ignore-scripts
+
+      - name: Lint y fronteras de arquitectura
+        run: npm run lint --ignore-scripts
+
+      - name: Generar tipos OpenAPI y validar TypeScript
+        run: |
+          npm run tipos --ignore-scripts
+          npm run typecheck --ignore-scripts
+
+      - name: Pruebas unitarias, MSW y cobertura (>= 90 %)
+        run: npm run test:cobertura --ignore-scripts
+
+      - name: Auditoría de dependencias de producción
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Compilar aplicación Next.js
+        run: npm run build --ignore-scripts
+
+      - name: Generar SBOM CycloneDX
+        run: |
+          npm install --prefix "${{ runner.temp }}/sbom" --no-save --ignore-scripts @cyclonedx/cyclonedx-npm@7.0.1
+          "${{ runner.temp }}/sbom/node_modules/.bin/cyclonedx-npm" --output-file sbom-front.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sbom-front
+          path: sbom-front.json
+          if-no-files-found: ignore
+
+  mutacion:
+    name: Mutación (StrykerJS >= 90 %)
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci --ignore-scripts
+
+      - name: Ejecutar pruebas de mutación
+        run: npm run test:mutacion --ignore-scripts
+
+      - name: Subir reporte de mutación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutacion-front
+          path: reports/mutation
+          if-no-files-found: ignore
+
+  secretos:
+    name: Escaneo de secretos (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  infraestructura:
+    name: Infraestructura CDK (frontend)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Pruebas del stack CDK
+        run: dotnet test --project tests/CorteLimpio.Front.Infra.Tests/CorteLimpio.Front.Infra.Tests.csproj
+
+      - name: Síntesis CDK (cdk synth)
+        run: |
+          npm install --prefix "${{ runner.temp }}/cdk" --no-save --ignore-scripts aws-cdk@2.1149.0
+          "${{ runner.temp }}/cdk/node_modules/.bin/cdk" synth --quiet

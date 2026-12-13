@@ -1,0 +1,27 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm install 22
+        - nvm use 22
+        - npm ci
+        - |
+          rm -f .env.production
+          for var in API_BASE_URL APP_BASE_URL AUTH_SESSION_SECRET COGNITO_DOMAIN COGNITO_CLIENT_ID COGNITO_ISSUER; do
+            val=$(printenv "$var" || true)
+            if [ -n "$val" ]; then
+              printf '%s=%s\n' "$var" "$val" >> .env.production
+            fi
+          done
+    build:
+      commands:
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - "**/*"
+  cache:
+    paths:
+      - node_modules/**/*
+      - .next/cache/**/*
