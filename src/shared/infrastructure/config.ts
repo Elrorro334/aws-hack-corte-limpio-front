@@ -44,6 +44,16 @@ export function obtenerConfigBackend(env: EntornoConfig = process.env): ConfigBa
   };
 }
 
+function obtenerSecretoEfimeroDev(): string {
+  const globalStore = globalThis as { __clDevSessionKey?: string };
+  if (!globalStore.__clDevSessionKey) {
+    const bytes = new Uint8Array(32);
+    globalThis.crypto.getRandomValues(bytes);
+    globalStore.__clDevSessionKey = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return globalStore.__clDevSessionKey;
+}
+
 export function obtenerConfigAuth(env: EntornoConfig = process.env): ConfigAuth {
   const cognitoDomain = leerNoVacio(env, "COGNITO_DOMAIN");
   const cognitoClientId = leerNoVacio(env, "COGNITO_CLIENT_ID");
@@ -90,7 +100,7 @@ export function obtenerConfigAuth(env: EntornoConfig = process.env): ConfigAuth 
 
   return {
     modo: "local",
-    sessionSecret: sessionSecret ?? "dev-corte-limpio-session-secret-no-usar-en-produccion",
+    sessionSecret: sessionSecret ?? obtenerSecretoEfimeroDev(),
     appBaseUrl: appBaseUrl?.replace(/\/+$/, ""),
   };
 }
