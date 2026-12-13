@@ -1,12 +1,13 @@
 # memory.md — Estado vivo del proyecto (frontend)
 
-Última actualización: 2026-12-12
+Última actualización: 2026-12-13
 
 ## Estado actual
 
-- Fase: arranque. Estructura documental SDD creada y spec `001-cotizacion-copiloto` activa en estado Borrador.
-- Código: aún no existe la aplicación Next.js. Se crea en la tarea T-001 directamente con la estructura de Clean Architecture.
-- Siguiente paso: ejecutar `specs/001-cotizacion-copiloto/tasks.md` desde T-001.
+- Fase: implementación de la spec `001-cotizacion-copiloto` en `chore/estructura-base`.
+- Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE con cookies cifradas, `api/clienteBackend.ts`, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, rutas `/cotizar`, `/cotizaciones/[id]`, `/sesion-cerrada` y `/api/*`, más workflow `.github/workflows/calidad.yml`.
+- Calidad verificada: `npm run lint` (0 errores/advertencias), `npm run build` (11 rutas), `npm audit --omit=dev` (0 vulnerabilidades altas/críticas) y `npm run test:cobertura` (63/63 pruebas en verde; 98.03 % líneas, 91.90 % ramas, 96.09 % funciones).
+- Pendiente: corrida completa de StrykerJS en CI Linux, `npx playwright install chromium` para correr `tests/smoke/cotizador.spec.ts` en local, y despliegue en AWS Amplify Hosting (`T-020`, `T-029`) cuando el backend publique su URL y Cognito.
 
 ## Entorno
 
@@ -21,11 +22,11 @@
 | Rama de trabajo actual | `chore/estructura-base` |
 | Región AWS | `us-east-2` (US East, Ohio) |
 | Fecha de entrega | 2026-12-14 |
-| URL del API | Pendiente hasta el primer `cdk deploy` del backend |
+| URL del API | Pendiente hasta el primer `cdk deploy` del backend (`API_BASE_URL` en servidor) |
 
 ## Stack
 
-Next.js (App Router, TypeScript) · Tailwind CSS en modo claro · AWS Amplify Hosting. Backend: .NET 10 en Lambda, API Gateway HTTP API, Bedrock, DynamoDB, CDK C#.
+Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Architecture (`eslint-plugin-boundaries`) · BFF en `src/server` · Vitest + MSW + Testing Library + StrykerJS + Playwright · AWS Amplify Hosting.
 
 ## Decisiones
 
@@ -44,6 +45,7 @@ Next.js (App Router, TypeScript) · Tailwind CSS en modo claro · AWS Amplify Ho
 | D11 | Caché en servidor: catálogo cacheado en el BFF 5 minutos; datos de usuario con `no-store` y caché por usuario solo en el backend. | ADR-0003, constitución P14 |
 | D12 | Umbrales: cobertura ≥ 90 % (Vitest v8), mutación ≥ 90 % (StrykerJS), integración con MSW y smoke con Playwright. | ADR-0004, constitución P12 |
 | D13 | Todo cambio va en ramas `tipo/NNN-descripcion` con PR a `main`; Amplify conectado solo a `main` sin vistas previas; smoke tras cada despliegue. La estructura inicial vive en `chore/estructura-base`; `main` local quedó en el commit remoto `4e4f215`. | ADR-0005, constitución P15 |
+| D14 | Modo local de autenticación en desarrollo: cuando no están configuradas las variables de Cognito fuera de producción, el BFF usa sesión local efímera para probar contra el backend local; en producción falla cerrado si falta Cognito o `AUTH_SESSION_SECRET`. | Sesión 2026-12-13 |
 
 ## Próximas specs
 
@@ -51,12 +53,14 @@ Next.js (App Router, TypeScript) · Tailwind CSS en modo claro · AWS Amplify Ho
 
 ## Bloqueos y riesgos abiertos
 
-- Falta la URL del API desplegado para conectar la app.
-- El dominio de Amplify debe registrarse en `CORS_ORIGINS` del backend y como URL de retorno del cliente de Cognito.
-- El contrato pasó a 0.2.0 (seguridad, 401, 422, 429, `Idempotency-Key`); la copia local ya está sincronizada.
+- Falta la URL del API desplegado (`API_BASE_URL`) y las variables de Cognito (`COGNITO_DOMAIN`, `COGNITO_CLIENT_ID`, `COGNITO_ISSUER`, `AUTH_SESSION_SECRET`) para conectar la app en Amplify.
+- El dominio de Amplify debe registrarse en `CORS_ORIGINS` del backend y como URL de retorno (`/api/auth/callback` y `/sesion-cerrada`) del cliente de Cognito.
+- Para correr `tests/smoke/cotizador.spec.ts` en local falta instalar Chromium (`npx playwright install chromium`).
+- Falta completar la corrida de StrykerJS en CI Linux (se canceló localmente tras validar `22/243` mutantes por tiempo en Windows).
 
 ## Bitácora
 
+- 2026-12-13: implementada la spec 001 en `chore/estructura-base` (`T-001` a `T-018`, `T-021` a `T-028`, más `.github/workflows/calidad.yml` para `T-030`). `npm run lint`, `npm run build`, `npm audit --omit=dev` y `npm run test:cobertura` (63 pruebas; 98.03 % líneas, 91.90 % ramas) en verde.
 - 2026-12-12: estructura documental SDD, ADR-0001 y spec 001 creadas. Remote `origin` alineado.
-- 2026-12-12: ADR-0002 de Clean Architecture; plan y tareas de la spec 001 reorganizados por capas.
-- 2026-12-12: ADR-0003 (BFF, seguridad y caché) y ADR-0004 (pruebas); principios P12 a P14.
+- 2026-12-12: reestructura a Clean Architecture (ADR-0002) con proyecto CDK y pruebas de arquitectura.
+- 2026-12-12: ADR-0003 (seguridad, BFF y caché) y ADR-0004 (pruebas); principios P12 a P14.

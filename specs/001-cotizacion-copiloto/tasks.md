@@ -2,6 +2,8 @@
 
 - **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md)
 
+Estados: ✅ hecha · 🟡 parcial (ver notas al final) · ☐ pendiente.
+
 Reglas: cada tarea cabe en un commit, referencia requisitos y define su verificación. `[P]` indica que puede hacerse en paralelo con la anterior. El orden va de adentro hacia afuera (shared → domain → application → infrastructure → ui → rutas), siguiendo ADR-0002. Cada tarea de código incluye sus pruebas en el mismo commit y no se cierra si baja la cobertura o el puntaje de mutación de 90 % (ADR-0004).
 
 ## Fase 0: Base
@@ -52,7 +54,7 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 | T-016 | Página de cotización no encontrada. | FR-001-10 | CA-001-05. | ✅ |
 | T-017 | Resaltado de partidas `incompleta` y `sin_precio` con `PreguntasAclaratorias`. | FR-001-05, 06 | CA-001-04. | ✅ |
 | T-018 | `PartidaEditable` y hook `useActualizarPartidas`. | FR-001-05, 07 | CA-001-03. | ✅ |
-| T-019 | Revisión de accesibilidad: etiquetas y contraste. | NFR-001-06 | axe con Playwright sin violaciones. | ☐ |
+| T-019 | Revisión de accesibilidad: etiquetas y contraste. | NFR-001-06 | axe con Playwright sin violaciones. | 🟡 |
 | T-028 | Manejo de 401 con renovación, 422 y 429 con `Retry-After`, y botón de cerrar sesión. | FR-001-14, 15, 16, 17 | CA-001-14, CA-001-15. | ✅ |
 
 ## Fase 4: Despliegue
@@ -62,5 +64,12 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 | T-020 | Configurar Amplify Hosting en `us-east-2` conectado solo a `main` (sin auto-detección de ramas ni vistas previas), con las variables de servidor, y registrar el dominio en el backend. | NFR-001-07 | CA-001-11. | ☐ |
 | T-021 | Escaneo de secretos y URLs fijas. | NFR-001-01 | CA-001-07. | ✅ |
 | T-029 | Pruebas de smoke con Playwright contra Amplify: carga, redirección a inicio de sesión y encabezados. | NFR-T-03 | Smoke en verde tras el despliegue. | ☐ |
-| T-030 | `npm audit`, SBOM, gitleaks y CodeQL en CI. | NFR-T-09, NFR-T-10 | Pipeline en verde. | ☐ |
-| T-031 | Ejecutar `npm run calidad` completo y registrar cobertura y mutación en `checklist.md`. | NFR-T-01, NFR-T-02 | CA-001-21. | ☐ |
+| T-030 | `npm audit`, SBOM, gitleaks y CodeQL en CI. | NFR-T-09, NFR-T-10 | Pipeline en verde. | 🟡 |
+| T-031 | Ejecutar `npm run calidad` completo y registrar cobertura y mutación en `checklist.md`. | NFR-T-01, NFR-T-02 | CA-001-21. | 🟡 |
+
+## Notas de avance (2026-12-13)
+
+- T-019: etiquetas HTML, contraste claro WCAG AA, botones ≥ 44 px y spec axe en `tests/smoke/cotizador.spec.ts` listos; falta instalar navegador Chromium (`npx playwright install chromium`) y correr contra el servidor levantado.
+- T-020 y T-029: requieren desplegar el backend en `us-east-2` para conectar `API_BASE_URL`, Cognito y Amplify Hosting.
+- T-030: workflow creado en `.github/workflows/calidad.yml`; pendiente ejecutarlo en GitHub Actions al abrir PR.
+- T-031: `npm run lint` (0 errores), `npm run tipos`, `npm run build` y `npm run test:cobertura` (63/63 pruebas; 98.03 % líneas, 91.90 % ramas, 96.09 % funciones) en verde. StrykerJS quedó configurado (`stryker.config.json`) pero su corrida completa se canceló por duración prolongada en Windows (queda pendiente en CI Linux).
