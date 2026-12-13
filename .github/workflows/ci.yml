@@ -29,27 +29,29 @@ jobs:
           cache: "npm"
 
       - name: Instalar dependencias
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Lint y fronteras de arquitectura
-        run: npm run lint
+        run: npm run lint --ignore-scripts
 
       - name: Generar tipos OpenAPI y validar TypeScript
         run: |
-          npm run tipos
-          npx tsc --noEmit
+          npm run tipos --ignore-scripts
+          npm run typecheck --ignore-scripts
 
       - name: Pruebas unitarias, MSW y cobertura (>= 90 %)
-        run: npm run test:cobertura
+        run: npm run test:cobertura --ignore-scripts
 
       - name: Auditoría de dependencias de producción
         run: npm audit --omit=dev --audit-level=high
 
       - name: Compilar aplicación Next.js
-        run: npm run build
+        run: npm run build --ignore-scripts
 
       - name: Generar SBOM CycloneDX
-        run: npx --yes @cyclonedx/cyclonedx-npm --output-file sbom-front.json
+        run: |
+          npm install --prefix "${{ runner.temp }}/sbom" --no-save --ignore-scripts @cyclonedx/cyclonedx-npm@7.0.1
+          "${{ runner.temp }}/sbom/node_modules/.bin/cyclonedx-npm" --output-file sbom-front.json
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -72,10 +74,10 @@ jobs:
           cache: "npm"
 
       - name: Instalar dependencias
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Ejecutar pruebas de mutación
-        run: npm run test:mutacion
+        run: npm run test:mutacion --ignore-scripts
 
       - name: Subir reporte de mutación
         if: always()
@@ -94,7 +96,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -117,4 +119,6 @@ jobs:
         run: dotnet test --project tests/CorteLimpio.Front.Infra.Tests/CorteLimpio.Front.Infra.Tests.csproj
 
       - name: Síntesis CDK (cdk synth)
-        run: npx --yes aws-cdk@2.1149.0 synth --quiet
+        run: |
+          npm install --prefix "${{ runner.temp }}/cdk" --no-save --ignore-scripts aws-cdk@2.1149.0
+          "${{ runner.temp }}/cdk/node_modules/.bin/cdk" synth --quiet

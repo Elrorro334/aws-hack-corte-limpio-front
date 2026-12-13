@@ -59,14 +59,14 @@ jobs:
       - name: Instalar dependencias y Chromium para Playwright
         if: vars.SMOKE_BASE_URL != ''
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps chromium
 
       - name: Smoke y accesibilidad (axe) contra Amplify
         if: vars.SMOKE_BASE_URL != ''
         env:
           SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL }}
-        run: npm run test:smoke
+        run: npm run test:smoke --ignore-scripts
 
       - name: Subir reporte Playwright si falla
         if: failure() && vars.SMOKE_BASE_URL != ''
