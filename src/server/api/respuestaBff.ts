@@ -1,9 +1,17 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { obtenerConfigAuth } from "@/shared/infrastructure/config";
-import { leerSesion, type SesionUsuario } from "../auth/sesion";
+import { renovarTokensCognito } from "../auth/cognito";
+import {
+  borrarCookiesSesion,
+  escribirCookieSesion,
+  leerSesion,
+  type SesionUsuario,
+} from "../auth/sesion";
 import { validarOrigenMutacion } from "../seguridad/origen";
-import type { RespuestaBackend } from "./clienteBackend";
+import { llamarBackend, type PeticionBackend, type RespuestaBackend } from "./clienteBackend";
+
+const HEADERS_SIN_CACHE = { "Cache-Control": "private, no-store" };
 
 export function verificarAccesoBff(
   request: NextRequest,
@@ -16,7 +24,7 @@ export function verificarAccesoBff(
       ok: false,
       respuesta: NextResponse.json(
         { codigo: "NO_AUTENTICADO", mensaje: "Origen de solicitud no permitido." },
-        { status: 403 },
+        { status: 403, headers: HEADERS_SIN_CACHE },
       ),
     };
   }
@@ -27,7 +35,7 @@ export function verificarAccesoBff(
       ok: false,
       respuesta: NextResponse.json(
         { codigo: "NO_AUTENTICADO", mensaje: "Inicia sesión para continuar." },
-        { status: 401 },
+        { status: 401, headers: HEADERS_SIN_CACHE },
       ),
     };
   }
@@ -36,19 +44,21 @@ export function verificarAccesoBff(
 }
 
 export const MAX_CUERPO_BYTES = 16 * 1024;
+export const MAX_CUERPO_ARCHIVO_BYTES = 1024;
 
 export async function leerJsonConLimite<T>(
   request: NextRequest,
-  codigoError: "DESCRIPCION_INVALIDA" | "PARTIDAS_INVALIDAS",
+  codigoError: "DESCRIPCION_INVALIDA" | "PARTIDAS_INVALIDAS" | "PARAMETROS_INVALIDOS",
+  maxBytes = MAX_CUERPO_BYTES,
 ): Promise<{ ok: true; datos: T } | { ok: false; respuesta: NextResponse }> {
-  const headers = { "Cache-Control": "private, no-store" };
+  const etiquetaLimite = maxBytes === MAX_CUERPO_ARCHIVO_BYTES ? "1 KB" : "16 KB";
   const contentLength = Number.parseInt(request.headers.get("content-length") ?? "", 10);
-  if (Number.isFinite(contentLength) && contentLength > MAX_CUERPO_BYTES) {
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
     return {
       ok: false,
       respuesta: NextResponse.json(
-        { codigo: codigoError, mensaje: "La solicitud excede el límite permitido de 16 KB." },
-        { status: 400, headers },
+        { codigo: codigoError, mensaje: `La solicitud excede el límite permitido de ${etiquetaLimite}.` },
+        { status: 400, headers: HEADERS_SIN_CACHE },
       ),
     };
   }
@@ -61,17 +71,17 @@ export async function leerJsonConLimite<T>(
       ok: false,
       respuesta: NextResponse.json(
         { codigo: codigoError, mensaje: "El cuerpo de la solicitud no es JSON válido." },
-        { status: 400, headers },
+        { status: 400, headers: HEADERS_SIN_CACHE },
       ),
     };
   }
 
-  if (Buffer.byteLength(rawText, "utf8") > MAX_CUERPO_BYTES) {
+  if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
     return {
       ok: false,
       respuesta: NextResponse.json(
-        { codigo: codigoError, mensaje: "La solicitud excede el límite permitido de 16 KB." },
-        { status: 400, headers },
+        { codigo: codigoError, mensaje: `La solicitud excede el límite permitido de ${etiquetaLimite}.` },
+        { status: 400, headers: HEADERS_SIN_CACHE },
       ),
     };
   }
@@ -83,7 +93,7 @@ export async function leerJsonConLimite<T>(
       ok: false,
       respuesta: NextResponse.json(
         { codigo: codigoError, mensaje: "El cuerpo de la solicitud no es JSON válido." },
-        { status: 400, headers },
+        { status: 400, headers: HEADERS_SIN_CACHE },
       ),
     };
   }
@@ -96,4 +106,53 @@ export function respuestaSinCache<T>(resultado: RespuestaBackend<T>): NextRespon
     headers.set("Retry-After", resultado.retryAfter);
   }
   return NextResponse.json(resultado.datos, { status: resultado.status, headers });
+}
+
+export async function llamarBackendConRenovacion<T>(
+  peticion: PeticionBackend,
+): Promise<{
+  resultado: RespuestaBackend<T>;
+  sesionRenovada: SesionUsuario | null;
+  limpiarSesion: boolean;
+}> {
+  const primero = await llamarBackend<T>(peticion);
+  if (primero.status !== 401) {
+    return { resultado: primero, sesionRenovada: null, limpiarSesion: false };
+  }
+
+  if (peticion.sesion.modo === "cognito" && peticion.sesion.refreshToken) {
+    const authConfig = obtenerConfigAuth();
+    const nuevos = await renovarTokensCognito(authConfig, peticion.sesion.refreshToken);
+    if (nuevos) {
+      const sesionRenovada: SesionUsuario = {
+        accessToken: nuevos.accessToken,
+        refreshToken: nuevos.refreshToken,
+        expiresAt: Date.now() + nuevos.expiresIn * 1000,
+        modo: "cognito",
+      };
+      const reintento = await llamarBackend<T>({ ...peticion, sesion: sesionRenovada });
+      return { resultado: reintento, sesionRenovada, limpiarSesion: false };
+    }
+  }
+
+  return {
+    resultado: primero,
+    sesionRenovada: null,
+    limpiarSesion: peticion.sesion.modo === "cognito",
+  };
+}
+
+export async function responderConRenovacion<T>(
+  request: NextRequest,
+  peticion: PeticionBackend,
+): Promise<NextResponse> {
+  const { resultado, sesionRenovada, limpiarSesion } = await llamarBackendConRenovacion<T>(peticion);
+  const res = respuestaSinCache(resultado);
+  if (sesionRenovada) {
+    const authConfig = obtenerConfigAuth();
+    escribirCookieSesion(res, request, sesionRenovada, authConfig.sessionSecret);
+  } else if (limpiarSesion) {
+    borrarCookiesSesion(res, request, false);
+  }
+  return res;
 }
