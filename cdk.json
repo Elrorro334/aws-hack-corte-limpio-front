@@ -1,0 +1,15 @@
+{
+  "app": "dotnet run --project infra/CorteLimpio.Front.Infra/CorteLimpio.Front.Infra.csproj",
+  "watch": {
+    "include": [
+      "infra/**"
+    ],
+    "exclude": [
+      "**/bin",
+      "**/obj"
+    ]
+  },
+  "context": {
+    "githubRepoUrl": "https://github.com/Elrorro334/aws-hack-corte-limpio-front"
+  }
+}
