@@ -136,13 +136,55 @@ describe("server/auth y rutas /api/auth/*", () => {
     });
   });
 
-  it("sanitizarReturnTo_PrevieneOpenRedirect", () => {
-    expect(sanitizarReturnTo(" /cotizaciones/123 ")).toBe("/cotizaciones/123");
-    expect(sanitizarReturnTo("//evil.com")).toBe("/cotizar");
-    expect(sanitizarReturnTo("/\\evil.com")).toBe("/cotizar");
-    expect(sanitizarReturnTo("https://evil.com")).toBe("/cotizar");
-    expect(sanitizarReturnTo("   ")).toBe("/cotizar");
-    expect(sanitizarReturnTo(null)).toBe("/cotizar");
+  it.each([
+    [null],
+    [undefined],
+    [""],
+    ["   "],
+    ["/\t/evil.com"],
+    ["/\n/evil.com"],
+    ["/\r/evil.com"],
+    ["\t/cotizar"],
+    ["/\\evil.com"],
+    ["\\\\evil.com"],
+    ["/cotizar\\x"],
+    ["//"],
+    ["//:"],
+    ["//evil.com"],
+    ["https://evil.com"],
+    ["javascript:alert(1)"],
+    ["evil.com"],
+    ["/\u0000/evil.com"],
+    ["/\u001f/evil.com"],
+    ["/\u007f/evil.com"],
+  ])("sanitizarReturnTo_RechazaEntradaInvalida(%j)", (entrada) => {
+    expect(sanitizarReturnTo(entrada)).toBe("/cotizar");
+  });
+
+  it.each([
+    ["/cotizar", "/cotizar"],
+    [" /cotizar ", "/cotizar"],
+    [" /cotizaciones/123 ", "/cotizaciones/123"],
+    ["/cotizaciones/01A?x=1#y", "/cotizaciones/01A?x=1#y"],
+    ["/a/../cotizaciones/01A", "/cotizaciones/01A"],
+    ["/cotizar//", "/cotizar//"],
+    ["/cotizar?q=\u0080", "/cotizar?q=%C2%80"],
+  ])("sanitizarReturnTo_ConservaRutaInternaValida(%j)", (entrada, esperado) => {
+    expect(sanitizarReturnTo(entrada)).toBe(esperado);
+  });
+
+  it("login_SanitizaOpenRedirectConTabEnCookiePkce", async () => {
+    stubCognito();
+    const loginRes = await loginGet(
+      new NextRequest("https://app.ejemplo.com/api/auth/login?returnTo=%2F%09%2Fevil.com"),
+    );
+    expect(loginRes.status).toBe(307);
+    const pkceCookie = loginRes.cookies.get(NOMBRE_COOKIE_PKCE_SEGURA)?.value ?? "";
+    const pkce = descifrarValor<{ state: string; codeVerifier: string; returnTo: string }>(
+      pkceCookie,
+      "12345678901234567890123456789012",
+    );
+    expect(pkce?.returnTo).toBe("/cotizar");
   });
 
   it("obtenerUrlBase_UsaAppBaseUrlOHeadersReenviados", () => {
@@ -472,7 +514,7 @@ describe("server/auth y rutas /api/auth/*", () => {
     );
     expect(cbCorto.status).toBe(200);
     expect(await cbCorto.text()).toContain(
-      'content="0;url=/cotizar?a=1&amp;b=&quot;x&quot;&lt;y&gt;"',
+      'content="0;url=/cotizar?a=1&amp;b=%22x%22%3Cy%3E"',
     );
     expect(cbCorto.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.maxAge).toBe(60);
 
