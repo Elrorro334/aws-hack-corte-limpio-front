@@ -80,7 +80,7 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       expect(cuerpoEnviado).toEqual({ descripcion: "2 ventanas", cliente: "Sra. López" });
       expect(res.ok).toBe(true);
       if (res.ok) {
-        expect(res.valor).toEqual(COTIZACION_EJEMPLO);
+        expect(res.valor).toEqual({ ...COTIZACION_EJEMPLO, archivada: false, archivadaEn: null });
         expect(res.valor.partidas[0]).not.toBe(COTIZACION_EJEMPLO.partidas[0]);
       }
 
@@ -443,8 +443,113 @@ describe("HttpCotizacionesGateway (MSW)", () => {
           totales: { subtotal: 0, ivaTasa: 0.16, iva: 0, total: 0, moneda: "MXN" },
           creadaEn: "2026-12-12T10:00:00Z",
           actualizadaEn: null,
+          archivada: false,
+          archivadaEn: null,
         },
       });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("listarCotizaciones_ArmaUrlConLimite20YSoloParametrosPresentesYMapeaResumen", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" && input.startsWith("/") ? `http://localhost${input}` : input;
+      return originalFetch(url, init);
+    }) as typeof fetch;
+
+    try {
+      const urls: string[] = [];
+      server.use(
+        http.get("http://localhost/api/cotizaciones", ({ request }) => {
+          urls.push(new URL(request.url).search);
+          return HttpResponse.json({
+            cotizaciones: [
+              {
+                id: "01JF0000000000000000000001",
+                cliente: null,
+                descripcionCorta: "2 ventanas",
+                estado: "borrador",
+                archivada: false,
+                numeroPartidas: 2,
+                partidasPendientes: 1,
+                total: 3656.32,
+                moneda: "MXN",
+                creadaEn: "2026-12-13T10:00:00Z",
+                actualizadaEn: null,
+              },
+            ],
+            siguienteCursor: "eyJ2IjoxfQ",
+          });
+        }),
+      );
+
+      const gateway = new HttpCotizacionesGateway(5000);
+      const r1 = await gateway.listarCotizaciones();
+      expect(r1.ok).toBe(true);
+      if (r1.ok) {
+        expect(r1.valor.cotizaciones).toHaveLength(1);
+        expect(r1.valor.cotizaciones[0]?.total).toBe(3656.32);
+        expect(r1.valor.siguienteCursor).toBe("eyJ2IjoxfQ");
+      }
+
+      await gateway.listarCotizaciones({ archivadas: true, cursor: "cur_1", limite: 15 });
+      await gateway.listarCotizaciones({ archivadas: false });
+
+      expect(urls).toEqual([
+        "?limite=20",
+        "?limite=15&archivadas=true&cursor=cur_1",
+        "?limite=20&archivadas=false",
+      ]);
+
+      server.use(
+        http.get("http://localhost/api/cotizaciones", () =>
+          HttpResponse.json(
+            { codigo: "PARAMETROS_INVALIDOS", mensaje: "Parámetros inválidos.", solicitudId: "req-400" },
+            { status: 400 },
+          ),
+        ),
+      );
+      const rErr = await gateway.listarCotizaciones({ cursor: "malo" });
+      expect(rErr).toEqual({
+        ok: false,
+        error: { codigo: "PARAMETROS_INVALIDOS", mensaje: "Parámetros inválidos.", solicitudId: "req-400" },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("cambiarArchivo_EnviaPutYMapeaArchivadaYArchivadaEn", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" && input.startsWith("/") ? `http://localhost${input}` : input;
+      return originalFetch(url, init);
+    }) as typeof fetch;
+
+    try {
+      let cuerpoEnviado: unknown = null;
+      server.use(
+        http.put(`http://localhost/api/cotizaciones/${COTIZACION_EJEMPLO.id}/archivo`, async ({ request }) => {
+          cuerpoEnviado = await request.json();
+          return HttpResponse.json({
+            ...COTIZACION_EJEMPLO,
+            archivada: true,
+            archivadaEn: "2026-12-13T18:00:00Z",
+          });
+        }),
+      );
+
+      const gateway = new HttpCotizacionesGateway(5000);
+      const res = await gateway.cambiarArchivo(COTIZACION_EJEMPLO.id, true);
+
+      expect(cuerpoEnviado).toEqual({ archivada: true });
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        expect(res.valor.archivada).toBe(true);
+        expect(res.valor.archivadaEn).toBe("2026-12-13T18:00:00Z");
+      }
     } finally {
       globalThis.fetch = originalFetch;
     }

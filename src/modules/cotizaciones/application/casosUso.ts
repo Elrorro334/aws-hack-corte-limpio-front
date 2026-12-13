@@ -1,7 +1,12 @@
 import { fallo, type Result } from "@/shared/core/result";
-import type { Cotizacion, MaterialCatalogo, PartidaEntrada } from "../domain/modelos";
+import type {
+  Cotizacion,
+  MaterialCatalogo,
+  PaginaCotizaciones,
+  PartidaEntrada,
+} from "../domain/modelos";
 import { validarCliente, validarDescripcion } from "../domain/reglas";
-import type { CotizacionesGateway } from "./puertos";
+import type { ConsultaListado, CotizacionesGateway } from "./puertos";
 
 export interface EntradaGenerarBorrador {
   descripcion: string;
@@ -14,6 +19,8 @@ export interface CasosUsoCotizaciones {
   obtenerCotizacion(id: string): Promise<Result<Cotizacion>>;
   actualizarPartidas(id: string, partidas: PartidaEntrada[]): Promise<Result<Cotizacion>>;
   obtenerCatalogo(): Promise<Result<MaterialCatalogo[]>>;
+  listarCotizaciones(consulta?: ConsultaListado): Promise<Result<PaginaCotizaciones>>;
+  cambiarArchivo(id: string, archivada: boolean): Promise<Result<Cotizacion>>;
 }
 
 export function crearCasosUsoCotizaciones(gateway: CotizacionesGateway): CasosUsoCotizaciones {
@@ -78,6 +85,22 @@ export function crearCasosUsoCotizaciones(gateway: CotizacionesGateway): CasosUs
 
     async obtenerCatalogo() {
       return gateway.obtenerCatalogo();
+    },
+
+    async listarCotizaciones(consulta) {
+      return gateway.listarCotizaciones(consulta);
+    },
+
+    async cambiarArchivo(id, archivada) {
+      const limpio = id.trim();
+      if (limpio.length === 0) {
+        return fallo({
+          codigo: "COTIZACION_NO_ENCONTRADA",
+          mensaje: "No existe una cotización con ese identificador.",
+        });
+      }
+
+      return gateway.cambiarArchivo(limpio, archivada);
     },
   };
 }
