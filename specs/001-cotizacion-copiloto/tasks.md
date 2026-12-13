@@ -59,7 +59,7 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 
 | ID | Tarea | Requisitos | Verificación | Estado |
 |----|-------|------------|--------------|--------|
-| T-020 | Configurar Amplify Hosting en `us-east-2` con la variable del API y registrar el dominio en el backend. | NFR-001-07 | CA-001-11. | ☐ |
+| T-020 | Configurar Amplify Hosting en `us-east-2` conectado solo a `main` (sin auto-detección de ramas ni vistas previas), con las variables de servidor, y registrar el dominio en el backend. | NFR-001-07 | CA-001-11. | ☐ |
 | T-021 | Escaneo de secretos y URLs fijas. | NFR-001-01 | CA-001-07. | ☐ |
 | T-029 | Pruebas de smoke con Playwright contra Amplify: carga, redirección a inicio de sesión y encabezados. | NFR-T-03 | Smoke en verde tras el despliegue. | ☐ |
 | T-030 | `npm audit`, SBOM, gitleaks y CodeQL en CI. | NFR-T-09, NFR-T-10 | Pipeline en verde. | ☐ |

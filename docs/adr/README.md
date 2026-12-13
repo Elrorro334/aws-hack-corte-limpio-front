@@ -22,5 +22,6 @@ Reglas:
 | [0002](0002-clean-architecture-frontend.md) | Clean Architecture en el frontend | Aceptado, ampliado por 0003 | 2026-12-12 |
 | [0003](0003-bff-seguridad-y-cache.md) | BFF, seguridad nivel fintech y caché en servidor | Aceptado | 2026-12-12 |
 | [0004](0004-estrategia-de-pruebas.md) | Estrategia de pruebas y umbrales de calidad | Aceptado | 2026-12-12 |
+| [0005](0005-flujo-de-ramas-y-despliegue.md) | Flujo de ramas y despliegue solo desde `main` | Aceptado | 2026-12-12 |
 
 Referencia: [ADR-0001 del backend](https://github.com/Elrorro334/aws-hack-corte-limpio-back/blob/main/docs/adr/0001-arquitectura-serverless-aws-cdk.md) (arquitectura serverless del API).
