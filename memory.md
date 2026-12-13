@@ -64,6 +64,7 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 
 ## Bitácora
 
+- 2026-12-13: `feature/001-combos-catalogo-partida`: al editar una partida, línea, acabado y vidrio son combos construidos desde `/api/catalogo` (acabados filtrados por línea; valores fuera del catálogo se conservan marcados). Si la línea llega con el acabado pegado (`linea_2_natural`), se muestra y guarda como `linea_2`. Sin catálogo se vuelve a campos de texto.
 - 2026-12-13: `fix/001-csp-nonce-render-dinamico`: producción bloqueaba todo el JavaScript por la CSP (páginas prerenderizadas sin nonce), así que la app no hidrataba ni llamaba al BFF. Corregido con D15 y smoke que exige nonce en todos los `<script>` y cero violaciones de CSP.
 - 2026-12-13: creada IaC en AWS CDK C# (`infra/CorteLimpio.Front.Infra`, `3/3` pruebas xUnit + `cdk synth`), bootstrap de CDK en `us-east-2` (`158868409863`) y primer despliegue de `CorteLimpioFrontStack` con `AmplifyAppId = d1de0zouhttl5x` (`https://main.d1de0zouhttl5x.amplifyapp.com`), `EnableAutoBuild = false` y webhook para `main`.
 - 2026-12-13: alineación del frontend al backend v0.2.1 (pendiente de commit): OpenAPI 0.2.1 y `tipos.ts`, `Idempotency-Key` UUID regenerado al editar descripción o cliente y ante `409 IDEMPOTENCIA_EN_CONFLICTO`, rechazo en BFF si falta `Idempotency-Key` o cuerpo > 16 KB, `429` sin `Retry-After` usando `5` s, scopes `openid email profile` y cookie de sesión de 7 días para renovar `access_token` expirados. Verificado con `lint`, `tsc --noEmit`, `build` y `test:cobertura` (66/66 pruebas).

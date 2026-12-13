@@ -11,6 +11,7 @@ import { CotizacionNoEncontrada } from "./CotizacionNoEncontrada";
 import { ResumenTotales } from "./ResumenTotales";
 import { TablaPartidas } from "./TablaPartidas";
 import { useActualizarPartidas } from "./useActualizarPartidas";
+import { useCatalogo } from "./useCatalogo";
 import { useCotizacion } from "./useCotizacion";
 
 export interface VistaCotizacionProps {
@@ -27,6 +28,7 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
     esperaSegundos,
     guardar,
   } = useActualizarPartidas(casosUso);
+  const catalogo = useCatalogo(casosUso);
   const [copiado, setCopiado] = useState(false);
 
   if (cargando) {
@@ -140,6 +142,7 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
             guardando={guardando}
             deshabilitarGuardar={esperaSegundos > 0}
             onActualizarPartidas={manejarActualizarPartidas}
+            catalogo={catalogo}
           />
         </div>
         <div className="lg:col-span-1">
