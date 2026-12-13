@@ -200,8 +200,11 @@ describe("server/auth y rutas /api/auth/*", () => {
     expect(authUrl.searchParams.get("response_type")).toBe("code");
     expect(authUrl.searchParams.get("redirect_uri")).toBe("https://app.ejemplo.com/api/auth/callback");
     expect(authUrl.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(authUrl.searchParams.get("code_challenge")?.length).toBeGreaterThan(20);
     expect(authUrl.searchParams.get("scope")).toBe("openid email profile");
+    expect(authUrl.searchParams.get("state")?.length).toBeGreaterThan(10);
     expect(authUrl.searchParams.get("nonce")?.length).toBeGreaterThan(10);
+    expect(authUrl.searchParams.get("lang")).toBe("es");
 
     const pkceCookieObj = loginRes.cookies.get(NOMBRE_COOKIE_PKCE_SEGURA);
     const pkceCookie = pkceCookieObj?.value ?? "";
