@@ -3,6 +3,7 @@
 import { Save, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Boton, Campo } from "@/shared/ui";
+import { lineaSinAcabado, type OpcionCatalogo, type OpcionesCatalogo } from "../domain/catalogo";
 import {
   ETIQUETAS_TIPO_PIEZA,
   TIPOS_PIEZA,
@@ -18,6 +19,46 @@ export interface PartidaEditableProps {
   deshabilitarGuardar?: boolean;
   onGuardar: (entrada: PartidaEntrada) => Promise<void>;
   onCancelar: () => void;
+  catalogo?: OpcionesCatalogo;
+}
+
+const CATALOGO_VACIO: OpcionesCatalogo = { lineas: [], acabadosPorLinea: {}, vidrios: [] };
+
+const CLASE_CONTROL =
+  "min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20";
+
+function conValorActual(opciones: OpcionCatalogo[], valor: string): OpcionCatalogo[] {
+  if (valor === "" || opciones.some((o) => o.valor === valor)) {
+    return opciones;
+  }
+  return [...opciones, { valor, etiqueta: `${valor} (fuera del catálogo)` }];
+}
+
+interface SelectorCatalogoProps {
+  id: string;
+  valor: string;
+  opciones: OpcionCatalogo[];
+  deshabilitado: boolean;
+  onCambiar: (valor: string) => void;
+}
+
+function SelectorCatalogo({ id, valor, opciones, deshabilitado, onCambiar }: Readonly<SelectorCatalogoProps>) {
+  return (
+    <select
+      id={id}
+      value={valor}
+      disabled={deshabilitado}
+      onChange={(e) => onCambiar(e.target.value)}
+      className={CLASE_CONTROL}
+    >
+      <option value="">Sin especificar</option>
+      {conValorActual(opciones, valor).map((opcion) => (
+        <option key={opcion.valor} value={opcion.valor}>
+          {opcion.etiqueta}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 function opcionalTexto(valor: string): string | null {
@@ -31,16 +72,30 @@ export function PartidaEditable({
   deshabilitarGuardar = false,
   onGuardar,
   onCancelar,
+  catalogo = CATALOGO_VACIO,
 }: Readonly<PartidaEditableProps>) {
   const [tipoPieza, setTipoPieza] = useState<TipoPieza>(partida.tipoPieza);
   const [anchoMetros, setAnchoMetros] = useState(() => milimetrosAMetrosTexto(partida.anchoMm));
   const [altoMetros, setAltoMetros] = useState(() => milimetrosAMetrosTexto(partida.altoMm));
   const [cantidad, setCantidad] = useState(() => String(partida.cantidad));
-  const [lineaAluminio, setLineaAluminio] = useState(partida.lineaAluminio ?? "");
+  const [lineaAluminio, setLineaAluminio] = useState(() =>
+    catalogo.lineas.length > 0 ? lineaSinAcabado(partida.lineaAluminio, partida.acabado) : (partida.lineaAluminio ?? ""),
+  );
   const [acabado, setAcabado] = useState(partida.acabado ?? "");
   const [vidrio, setVidrio] = useState(partida.vidrio ?? "");
   const [notas, setNotas] = useState(partida.notas ?? "");
   const [errorCantidad, setErrorCantidad] = useState<string | null>(null);
+  const usarCombosPerfil = catalogo.lineas.length > 0;
+  const usarComboVidrio = catalogo.vidrios.length > 0;
+  const acabadosDeLinea = catalogo.acabadosPorLinea[lineaAluminio] ?? [];
+
+  function cambiarLinea(nueva: string) {
+    setLineaAluminio(nueva);
+    const disponibles = catalogo.acabadosPorLinea[nueva] ?? [];
+    if (!disponibles.some((o) => o.valor === acabado)) {
+      setAcabado(disponibles.length === 1 ? disponibles[0].valor : "");
+    }
+  }
 
   async function manejarSubmit(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -129,39 +184,69 @@ export function PartidaEditable({
         </Campo>
 
         <Campo id={`linea-${partida.id}`} etiqueta="Línea de aluminio">
-          <input
-            id={`linea-${partida.id}`}
-            type="text"
-            value={lineaAluminio}
-            disabled={guardando}
-            onChange={(e) => setLineaAluminio(e.target.value)}
-            placeholder="Ej. linea_2"
-            className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-          />
+          {usarCombosPerfil ? (
+            <SelectorCatalogo
+              id={`linea-${partida.id}`}
+              valor={lineaAluminio}
+              opciones={catalogo.lineas}
+              deshabilitado={guardando}
+              onCambiar={cambiarLinea}
+            />
+          ) : (
+            <input
+              id={`linea-${partida.id}`}
+              type="text"
+              value={lineaAluminio}
+              disabled={guardando}
+              onChange={(e) => setLineaAluminio(e.target.value)}
+              placeholder="Ej. linea_2"
+              className={CLASE_CONTROL}
+            />
+          )}
         </Campo>
 
         <Campo id={`acabado-${partida.id}`} etiqueta="Acabado">
-          <input
-            id={`acabado-${partida.id}`}
-            type="text"
-            value={acabado}
-            disabled={guardando}
-            onChange={(e) => setAcabado(e.target.value)}
-            placeholder="Ej. natural"
-            className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-          />
+          {usarCombosPerfil ? (
+            <SelectorCatalogo
+              id={`acabado-${partida.id}`}
+              valor={acabado}
+              opciones={acabadosDeLinea}
+              deshabilitado={guardando}
+              onCambiar={setAcabado}
+            />
+          ) : (
+            <input
+              id={`acabado-${partida.id}`}
+              type="text"
+              value={acabado}
+              disabled={guardando}
+              onChange={(e) => setAcabado(e.target.value)}
+              placeholder="Ej. natural"
+              className={CLASE_CONTROL}
+            />
+          )}
         </Campo>
 
         <Campo id={`vidrio-${partida.id}`} etiqueta="Vidrio">
-          <input
-            id={`vidrio-${partida.id}`}
-            type="text"
-            value={vidrio}
-            disabled={guardando}
-            onChange={(e) => setVidrio(e.target.value)}
-            placeholder="Ej. claro_6mm"
-            className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-          />
+          {usarComboVidrio ? (
+            <SelectorCatalogo
+              id={`vidrio-${partida.id}`}
+              valor={vidrio}
+              opciones={catalogo.vidrios}
+              deshabilitado={guardando}
+              onCambiar={setVidrio}
+            />
+          ) : (
+            <input
+              id={`vidrio-${partida.id}`}
+              type="text"
+              value={vidrio}
+              disabled={guardando}
+              onChange={(e) => setVidrio(e.target.value)}
+              placeholder="Ej. claro_6mm"
+              className={CLASE_CONTROL}
+            />
+          )}
         </Campo>
 
         <Campo id={`notas-${partida.id}`} etiqueta="Notas" opcional>

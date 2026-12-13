@@ -9,6 +9,7 @@ import {
   type Partida,
   type PartidaEntrada,
 } from "../domain/modelos";
+import type { OpcionesCatalogo } from "../domain/catalogo";
 import { formatearMedida, formatearMxn } from "../domain/reglas";
 import { PartidaEditable } from "./PartidaEditable";
 import { PreguntasAclaratorias } from "./PreguntasAclaratorias";
@@ -18,6 +19,7 @@ export interface TablaPartidasProps {
   guardando: boolean;
   deshabilitarGuardar?: boolean;
   onActualizarPartidas: (partidas: PartidaEntrada[]) => Promise<boolean>;
+  catalogo?: OpcionesCatalogo;
 }
 
 function insigniaPorEstado(estado: EstadoPartida) {
@@ -59,6 +61,7 @@ export function TablaPartidas({
   guardando,
   deshabilitarGuardar = false,
   onActualizarPartidas,
+  catalogo,
 }: Readonly<TablaPartidasProps>) {
   const [editandoId, setEditandoId] = useState<string | null>(null);
 
@@ -179,6 +182,7 @@ export function TablaPartidas({
                   deshabilitarGuardar={deshabilitarGuardar}
                   onGuardar={(entrada) => manejarGuardarPartida(partida.id, entrada)}
                   onCancelar={() => setEditandoId(null)}
+                  catalogo={catalogo}
                 />
               ) : null}
             </li>
