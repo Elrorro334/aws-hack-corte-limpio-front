@@ -1,7 +1,14 @@
+"use client";
+
 import { crearCasosUsoCotizaciones } from "./application/casosUso";
 import { HttpCotizacionesGateway } from "./infrastructure/HttpCotizacionesGateway";
+import { FormularioDescripcion } from "./ui/FormularioDescripcion";
 
 export const casosUsoCotizaciones = crearCasosUsoCotizaciones(new HttpCotizacionesGateway());
+
+export function PantallaCotizar() {
+  return <FormularioDescripcion casosUso={casosUsoCotizaciones} />;
+}
 
 export type {
   Cotizacion,

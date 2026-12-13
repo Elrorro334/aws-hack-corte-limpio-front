@@ -1,0 +1,178 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { Sparkles } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Boton, Campo, IndicadorCarga, Tarjeta } from "@/shared/ui";
+import type { CasosUsoCotizaciones } from "../application/casosUso";
+import { LONGITUD_MAXIMA_CLIENTE, LONGITUD_MAXIMA_DESCRIPCION } from "../domain/reglas";
+import { AvisoError } from "./AvisoError";
+import { useGenerarBorrador } from "./useGenerarBorrador";
+
+export interface FormularioDescripcionProps {
+  casosUso: CasosUsoCotizaciones;
+}
+
+const EJEMPLOS_RAPIDOS = [
+  {
+    etiqueta: "Ventanas completas",
+    texto: "2 ventanas corredizas de 1.50 x 1.20 aluminio natural línea 2 vidrio claro 6mm",
+  },
+  {
+    etiqueta: "Con dato faltante",
+    texto: "Un cancel de baño de 1.20 de ancho en aluminio negro con vidrio templado 10mm",
+  },
+  {
+    etiqueta: "Puerta + fijas",
+    texto:
+      "Una puerta abatible de 0.90 x 2.10 línea 3 blanco vidrio claro 6mm y 2 ventanas fijas de 1.00 x 1.00 natural línea 2 claro 6mm",
+  },
+] as const;
+
+export function FormularioDescripcion({ casosUso }: FormularioDescripcionProps) {
+  const router = useRouter();
+  const [descripcion, setDescripcion] = useState("");
+  const [cliente, setCliente] = useState("");
+  const [errorLocal, setErrorLocal] = useState<string | null>(null);
+  const { cargando, error, esperaSegundos, enviar, limpiarError } = useGenerarBorrador(casosUso);
+
+  const longitud = descripcion.trim().length;
+  const excedeLimite = descripcion.length > LONGITUD_MAXIMA_DESCRIPCION;
+  const errorCampo =
+    excedeLimite
+      ? `Superaste el límite de ${LONGITUD_MAXIMA_DESCRIPCION} caracteres.`
+      : errorLocal ??
+        (error?.codigo === "DESCRIPCION_INVALIDA" ? error.mensaje : null);
+
+  async function manejarEnvio(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    setErrorLocal(null);
+
+    if (excedeLimite) {
+      return;
+    }
+
+    if (longitud === 0) {
+      setErrorLocal("Describe el trabajo que deseas cotizar antes de enviar.");
+      return;
+    }
+
+    const cotizacion = await enviar(descripcion, cliente);
+    if (cotizacion) {
+      router.push(`/cotizaciones/${cotizacion.id}`);
+    }
+  }
+
+  async function manejarReintento() {
+    const cotizacion = await enviar(descripcion, cliente, true);
+    if (cotizacion) {
+      router.push(`/cotizaciones/${cotizacion.id}`);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          Generar cotización asistida
+        </h1>
+        <p className="max-w-2xl text-base text-slate-600">
+          Describe las ventanas, puertas o canceles en tus propias palabras. El copiloto estructura
+          las partidas, señala datos faltantes y calcula precios con el catálogo vigente.
+        </p>
+      </div>
+
+      <Tarjeta>
+        <form onSubmit={manejarEnvio} noValidate className="space-y-5">
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Ejemplos rápidos
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {EJEMPLOS_RAPIDOS.map((ej) => (
+                <button
+                  key={ej.etiqueta}
+                  type="button"
+                  disabled={cargando}
+                  onClick={() => {
+                    setDescripcion(ej.texto);
+                    setErrorLocal(null);
+                    limpiarError();
+                  }}
+                  className="min-h-[36px] cursor-pointer rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-800 transition-colors duration-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {ej.etiqueta}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Campo
+            id="descripcion"
+            etiqueta="Descripción del trabajo"
+            ayuda={`Incluye tipo de pieza, medidas, línea de aluminio, acabado y vidrio (${descripcion.length}/${LONGITUD_MAXIMA_DESCRIPCION} caracteres).`}
+            error={errorCampo}
+          >
+            <textarea
+              id="descripcion"
+              name="descripcion"
+              rows={5}
+              value={descripcion}
+              disabled={cargando}
+              onChange={(e) => {
+                setDescripcion(e.target.value);
+                if (errorLocal) setErrorLocal(null);
+                if (error) limpiarError();
+              }}
+              placeholder="Ej. 2 ventanas corredizas de 1.50 x 1.20 aluminio natural línea 2 vidrio claro 6mm"
+              aria-invalid={Boolean(errorCampo)}
+              aria-describedby="descripcion-ayuda"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-100"
+            />
+          </Campo>
+
+          <Campo id="cliente" etiqueta="Cliente" opcional>
+            <input
+              id="cliente"
+              name="cliente"
+              type="text"
+              maxLength={LONGITUD_MAXIMA_CLIENTE}
+              value={cliente}
+              disabled={cargando}
+              onChange={(e) => setCliente(e.target.value)}
+              placeholder="Nombre del cliente o referencia"
+              className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-100"
+            />
+          </Campo>
+
+          {error && error.codigo !== "DESCRIPCION_INVALIDA" ? (
+            <AvisoError
+              error={error}
+              esperaSegundos={esperaSegundos}
+              onReintentar={manejarReintento}
+            />
+          ) : null}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            {cargando ? (
+              <IndicadorCarga mensaje="Interpretando trabajo y calculando importes..." />
+            ) : (
+              <span className="text-xs text-slate-600">
+                Los importes y el IVA se calculan siempre en el servidor.
+              </span>
+            )}
+
+            <Boton
+              type="submit"
+              cargando={cargando}
+              disabled={excedeLimite || esperaSegundos > 0}
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>Generar cotización</span>
+            </Boton>
+          </div>
+        </form>
+      </Tarjeta>
+    </div>
+  );
+}
