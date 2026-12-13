@@ -25,13 +25,31 @@ export function generarPkce(): DatosPkce {
   return { state, nonce, codeVerifier, codeChallenge };
 }
 
+const ORIGEN_INTERNO = "https://interno.invalid";
+
+function tieneCaracterInvalido(valor: string): boolean {
+  for (const caracter of valor) {
+    const codigo = caracter.charCodeAt(0);
+    if (codigo <= 0x1f || codigo === 0x7f || codigo === 0x5c) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function sanitizarReturnTo(valor: string | null | undefined): string {
-  if (!valor) return "/cotizar";
-  const limpio = valor.trim();
-  if (!limpio.startsWith("/") || limpio.startsWith("//") || limpio.startsWith("/\\")) {
+  if (!valor || tieneCaracterInvalido(valor)) {
     return "/cotizar";
   }
-  return limpio;
+  const limpio = valor.trim();
+  if (!limpio.startsWith("/") || limpio.startsWith("//")) {
+    return "/cotizar";
+  }
+  const url = new URL(limpio, ORIGEN_INTERNO);
+  if (url.origin !== ORIGEN_INTERNO) {
+    return "/cotizar";
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 export function construirUrlAuthorize(
