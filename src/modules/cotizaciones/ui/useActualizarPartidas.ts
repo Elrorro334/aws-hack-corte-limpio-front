@@ -41,7 +41,11 @@ export function useActualizarPartidas(casosUso: CasosUsoCotizaciones): EstadoAct
       }
 
       if (res.error.codigo === "NO_AUTENTICADO") {
-        window.location.assign(`/api/auth/login?returnTo=${encodeURIComponent(`/cotizaciones/${id}`)}`);
+        const destino = new URL(
+          `/api/auth/login?returnTo=${encodeURIComponent(`/cotizaciones/${id}`)}`,
+          window.location.origin,
+        ).toString();
+        window.location.assign(destino);
         return null;
       }
 

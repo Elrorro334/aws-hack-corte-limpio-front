@@ -9,17 +9,21 @@ export function Encabezado() {
 
   async function manejarCerrarSesion() {
     setCerrando(true);
+    let destino = new URL("/sesion-cerrada", window.location.origin).toString();
     try {
       const res = await fetch("/api/auth/logout", { method: "POST" });
       if (res.ok) {
         const datos = (await res.json()) as { redirectTo?: string };
-        window.location.assign(datos.redirectTo || "/sesion-cerrada");
-        return;
+        if (datos.redirectTo) {
+          destino = datos.redirectTo.startsWith("http")
+            ? datos.redirectTo
+            : new URL(datos.redirectTo, window.location.origin).toString();
+        }
       }
     } catch {
       // Si falla la red, redirigimos al cierre local
     }
-    window.location.assign("/sesion-cerrada");
+    window.location.assign(destino);
   }
 
   return (

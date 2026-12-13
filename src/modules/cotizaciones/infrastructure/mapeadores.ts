@@ -14,7 +14,7 @@ export type MaterialDto = components["schemas"]["Material"];
 
 export function mapearPartida(dto: PartidaDto): Partida {
   return {
-    id: dto.id,
+    id: dto.id ?? "",
     tipoPieza: dto.tipoPieza,
     anchoMm: dto.anchoMm ?? null,
     altoMm: dto.altoMm ?? null,

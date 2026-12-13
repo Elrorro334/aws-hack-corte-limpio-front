@@ -20,34 +20,52 @@ export function useCotizacion(casosUso: CasosUsoCotizaciones, id: string): Estad
   const [noEncontrada, setNoEncontrada] = useState(false);
   const [error, setError] = useState<ErrorAplicacion | null>(null);
 
-  const cargar = useCallback(async () => {
+  const aplicarResultado = useCallback(
+    (res: Awaited<ReturnType<CasosUsoCotizaciones["obtenerCotizacion"]>>) => {
+      if (res.ok) {
+        setCotizacion(res.valor);
+      } else if (res.error.codigo === "NO_AUTENTICADO") {
+        const destino = new URL(
+          `/api/auth/login?returnTo=${encodeURIComponent(`/cotizaciones/${id}`)}`,
+          window.location.origin,
+        ).toString();
+        window.location.assign(destino);
+      } else if (res.error.codigo === "COTIZACION_NO_ENCONTRADA") {
+        setNoEncontrada(true);
+      } else {
+        setError(res.error);
+      }
+      setCargando(false);
+    },
+    [id],
+  );
+
+  useEffect(() => {
+    let activo = true;
+    void casosUso.obtenerCotizacion(id).then((res) => {
+      if (activo) {
+        aplicarResultado(res);
+      }
+    });
+    return () => {
+      activo = false;
+    };
+  }, [casosUso, id, aplicarResultado]);
+
+  const recargar = useCallback(async () => {
     setCargando(true);
     setError(null);
     setNoEncontrada(false);
-
     const res = await casosUso.obtenerCotizacion(id);
-    if (res.ok) {
-      setCotizacion(res.valor);
-    } else if (res.error.codigo === "NO_AUTENTICADO") {
-      window.location.assign(`/api/auth/login?returnTo=${encodeURIComponent(`/cotizaciones/${id}`)}`);
-    } else if (res.error.codigo === "COTIZACION_NO_ENCONTRADA") {
-      setNoEncontrada(true);
-    } else {
-      setError(res.error);
-    }
-    setCargando(false);
-  }, [casosUso, id]);
-
-  useEffect(() => {
-    void cargar();
-  }, [cargar]);
+    aplicarResultado(res);
+  }, [casosUso, id, aplicarResultado]);
 
   return {
     cargando,
     cotizacion,
     noEncontrada,
     error,
-    recargar: cargar,
+    recargar,
     actualizarLocal: setCotizacion,
   };
 }

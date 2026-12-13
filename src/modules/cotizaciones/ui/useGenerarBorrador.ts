@@ -63,7 +63,8 @@ export function useGenerarBorrador(casosUso: CasosUsoCotizaciones): EstadoGenera
       }
 
       if (resultado.error.codigo === "NO_AUTENTICADO") {
-        window.location.assign("/api/auth/login?returnTo=/cotizar");
+        const destino = new URL("/api/auth/login?returnTo=/cotizar", window.location.origin).toString();
+        window.location.assign(destino);
         return null;
       }
 

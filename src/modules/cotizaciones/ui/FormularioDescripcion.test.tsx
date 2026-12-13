@@ -125,7 +125,10 @@ describe("FormularioDescripcion (/cotizar)", () => {
   it("maneja400_422_429ConRetryAfterYRedireccion401", async () => {
     const user = userEvent.setup();
     const assignMock = vi.fn();
-    Object.defineProperty(window, "location", { writable: true, value: { assign: assignMock } });
+    Object.defineProperty(window, "location", {
+      writable: true,
+      value: { origin: "http://localhost:3000", assign: assignMock },
+    });
 
     const generarBorrador = vi
       .fn()
@@ -165,7 +168,10 @@ describe("FormularioDescripcion (/cotizar)", () => {
   it("ante401_RedirigeALoginConservandoFlujo", async () => {
     const user = userEvent.setup();
     const assignMock = vi.fn();
-    Object.defineProperty(window, "location", { writable: true, value: { assign: assignMock } });
+    Object.defineProperty(window, "location", {
+      writable: true,
+      value: { origin: "http://localhost:3000", assign: assignMock },
+    });
 
     const casos401 = crearCasosFalsos({
       generarBorrador: vi.fn(async () =>
@@ -176,7 +182,7 @@ describe("FormularioDescripcion (/cotizar)", () => {
     await user.type(screen.getByLabelText("Descripción del trabajo"), "otra");
     await user.click(screen.getByRole("button", { name: "Generar cotización" }));
     await waitFor(() => {
-      expect(assignMock).toHaveBeenCalledWith("/api/auth/login?returnTo=/cotizar");
+      expect(assignMock).toHaveBeenCalledWith("http://localhost:3000/api/auth/login?returnTo=/cotizar");
     });
   });
 });

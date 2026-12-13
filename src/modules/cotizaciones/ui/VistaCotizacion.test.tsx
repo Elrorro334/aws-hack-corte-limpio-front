@@ -82,6 +82,7 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     expect(screen.getByText("Notas: Entrega urgente")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Copiar enlace" }));
+    expect(writeText).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole("button", { name: "Enlace copiado" })).toBeInTheDocument();
   });
 
