@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { connection } from "next/server";
 import { Encabezado } from "@/shared/ui/Encabezado";
 import "./globals.css";
 
@@ -20,11 +21,12 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  await connection();
   return (
     <html lang="es" className={inter.variable}>
       <body className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 antialiased">

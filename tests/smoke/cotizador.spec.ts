@@ -36,4 +36,30 @@ test.describe("Smoke post-despliegue", () => {
     const axe = await new AxeBuilder({ page }).analyze();
     expect(axe.violations).toEqual([]);
   });
+
+  test("los scripts de Next.js llevan el nonce de la CSP y la página hidrata sin violaciones", async ({
+    page,
+  }) => {
+    const violaciones: string[] = [];
+    page.on("console", (mensaje) => {
+      if (mensaje.type() === "error" && mensaje.text().includes("Content Security Policy")) {
+        violaciones.push(mensaje.text());
+      }
+    });
+
+    const respuesta = await page.goto("/sesion-cerrada");
+    await page.waitForLoadState("load");
+    await page.waitForTimeout(1500);
+
+    const csp = respuesta?.headers()["content-security-policy"] ?? "";
+    const nonceCsp = /'nonce-([^']+)'/.exec(csp)?.[1];
+    expect(nonceCsp).toBeTruthy();
+
+    const noncesScripts = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("script"), (script) => script.nonce),
+    );
+    expect(noncesScripts.length).toBeGreaterThan(0);
+    expect(noncesScripts.every((nonce) => nonce === nonceCsp)).toBe(true);
+    expect(violaciones).toEqual([]);
+  });
 });

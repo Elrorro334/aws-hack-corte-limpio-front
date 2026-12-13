@@ -6,9 +6,14 @@ import CotizacionDetallePage from "./cotizaciones/[id]/page";
 import RootLayout, { metadata, viewport } from "./layout";
 import HomePage from "./page";
 
-const { redirectMock, interMock } = vi.hoisted(() => ({
+const { redirectMock, interMock, connectionMock } = vi.hoisted(() => ({
   redirectMock: vi.fn(),
   interMock: vi.fn(() => ({ variable: "--font-inter" })),
+  connectionMock: vi.fn(() => Promise.resolve()),
+}));
+
+vi.mock("next/server", () => ({
+  connection: connectionMock,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -42,7 +47,7 @@ describe("Rutas de App Router", () => {
     expect(screen.getByRole("heading", { name: "Cotización no encontrada" })).toBeInTheDocument();
   });
 
-  it("RootLayout_RenderizaContenidoConEncabezado", () => {
+  it("RootLayout_RenderizaContenidoConEncabezado", async () => {
     expect(interMock).toHaveBeenCalledWith({
       subsets: ["latin"],
       display: "swap",
@@ -55,7 +60,8 @@ describe("Rutas de App Router", () => {
     });
     expect(viewport).toEqual({ width: "device-width", initialScale: 1 });
 
-    const layoutTree = RootLayout({ children: <p>Contenido principal</p> });
+    const layoutTree = await RootLayout({ children: <p>Contenido principal</p> });
+    expect(connectionMock).toHaveBeenCalledTimes(1);
     expect(layoutTree.props.lang).toBe("es");
     expect(layoutTree.props.children.props.className).toContain("overflow-x-hidden");
 
