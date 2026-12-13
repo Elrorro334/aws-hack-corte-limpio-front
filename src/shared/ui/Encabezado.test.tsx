@@ -9,7 +9,11 @@ describe("shared/ui/Encabezado", () => {
     const assignMock = vi.fn();
     Object.defineProperty(window, "location", {
       writable: true,
-      value: { origin: "http://localhost:3000", assign: assignMock },
+      value: {
+        href: "http://localhost:3000/cotizar",
+        origin: "http://localhost:3000",
+        assign: assignMock,
+      },
     });
 
     let resolver!: (resp: Response) => void;
@@ -20,7 +24,14 @@ describe("shared/ui/Encabezado", () => {
         }),
     );
 
-    render(<Encabezado />);
+    const { container } = render(<Encabezado />);
+
+    const logo = container.querySelector("img");
+    expect(logo).not.toBeNull();
+    expect(logo).toHaveAttribute("alt", "");
+    expect(logo?.getAttribute("src")).toContain("isotipo-corte-limpio.png");
+    expect(logo).toHaveAttribute("width", "40");
+    expect(logo).toHaveAttribute("height", "40");
 
     expect(screen.getByText("Corte Limpio")).toBeInTheDocument();
     expect(screen.getByText("Copiloto de vidriería y aluminio")).toBeInTheDocument();
@@ -77,7 +88,11 @@ describe("shared/ui/Encabezado", () => {
     const assignMock = vi.fn();
     Object.defineProperty(window, "location", {
       writable: true,
-      value: { origin: "http://localhost:3000", assign: assignMock },
+      value: {
+        href: "http://localhost:3000/cotizar",
+        origin: "http://localhost:3000",
+        assign: assignMock,
+      },
     });
 
     const fetchMock = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("red"));

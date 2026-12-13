@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { LogOut, Plus } from "lucide-react";
 import { useState } from "react";
@@ -33,16 +34,13 @@ export function Encabezado() {
           href="/cotizar"
           className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
         >
-          <svg
-            viewBox="0 0 32 32"
-            className="h-9 w-9 shrink-0 text-blue-600"
-            fill="none"
-            aria-hidden="true"
-          >
-            <rect x="3" y="4" width="26" height="24" rx="4" stroke="currentColor" strokeWidth="2.4" />
-            <line x1="16" y1="4" x2="16" y2="28" stroke="currentColor" strokeWidth="2.2" />
-            <path d="M8 10L12 14M20 18L24 22" stroke="#ea580c" strokeWidth="2.2" strokeLinecap="round" />
-          </svg>
+          <Image
+            src="/isotipo-corte-limpio.png"
+            alt=""
+            width={40}
+            height={40}
+            className="h-10 w-10 shrink-0 object-contain"
+          />
           <div>
             <span className="block text-base font-bold tracking-tight text-slate-900">
               Corte Limpio
