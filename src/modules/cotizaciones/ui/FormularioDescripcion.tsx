@@ -34,7 +34,8 @@ export function FormularioDescripcion({ casosUso }: FormularioDescripcionProps) 
   const [descripcion, setDescripcion] = useState("");
   const [cliente, setCliente] = useState("");
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
-  const { cargando, error, esperaSegundos, enviar, limpiarError } = useGenerarBorrador(casosUso);
+  const { cargando, error, esperaSegundos, enviar, invalidarClave, limpiarError } =
+    useGenerarBorrador(casosUso);
 
   const longitud = descripcion.trim().length;
   const excedeLimite = descripcion.length > LONGITUD_MAXIMA_DESCRIPCION;
@@ -97,6 +98,7 @@ export function FormularioDescripcion({ casosUso }: FormularioDescripcionProps) 
                   onClick={() => {
                     setDescripcion(ej.texto);
                     setErrorLocal(null);
+                    invalidarClave();
                     limpiarError();
                   }}
                   className="min-h-[36px] cursor-pointer rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-800 transition-colors duration-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
@@ -121,6 +123,7 @@ export function FormularioDescripcion({ casosUso }: FormularioDescripcionProps) 
               disabled={cargando}
               onChange={(e) => {
                 setDescripcion(e.target.value);
+                invalidarClave();
                 if (errorLocal) setErrorLocal(null);
                 if (error) limpiarError();
               }}
@@ -139,7 +142,11 @@ export function FormularioDescripcion({ casosUso }: FormularioDescripcionProps) 
               maxLength={LONGITUD_MAXIMA_CLIENTE}
               value={cliente}
               disabled={cargando}
-              onChange={(e) => setCliente(e.target.value)}
+              onChange={(e) => {
+                setCliente(e.target.value);
+                invalidarClave();
+                if (error) limpiarError();
+              }}
               placeholder="Nombre del cliente o referencia"
               className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-100"
             />

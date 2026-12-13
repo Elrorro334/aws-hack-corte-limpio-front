@@ -362,6 +362,21 @@ export interface operations {
             };
             400: components["responses"]["SolicitudInvalida"];
             401: components["responses"]["NoAutenticado"];
+            /** @description El Idempotency-Key ya se usó con otra descripción o la solicitud original sigue en proceso */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "codigo": "IDEMPOTENCIA_EN_CONFLICTO",
+                     *       "mensaje": "Esta clave de idempotencia ya se usó con otra solicitud o sigue en proceso."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             422: components["responses"]["ContenidoNoPermitido"];
             429: components["responses"]["LimiteExcedido"];
             500: components["responses"]["ErrorInterno"];

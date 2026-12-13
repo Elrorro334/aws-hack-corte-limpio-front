@@ -21,7 +21,12 @@ export interface SesionUsuario {
   modo: "cognito" | "local";
 }
 
-export function leerSesion(request: NextRequest): SesionUsuario | null {
+export const DURACION_REFRESH_SEGUNDOS = 7 * 24 * 60 * 60;
+
+export function leerSesion(
+  request: NextRequest,
+  opciones: { permitirExpirada?: boolean } = {},
+): SesionUsuario | null {
   const authConfig = obtenerConfigAuth();
   const cookieRaw =
     request.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.value ??
@@ -29,7 +34,11 @@ export function leerSesion(request: NextRequest): SesionUsuario | null {
 
   if (cookieRaw) {
     const sesion = descifrarValor<SesionUsuario>(cookieRaw, authConfig.sessionSecret);
-    if (sesion && sesion.accessToken && sesion.expiresAt > Date.now()) {
+    if (
+      sesion &&
+      sesion.accessToken &&
+      (opciones.permitirExpirada || sesion.expiresAt > Date.now())
+    ) {
       return sesion;
     }
     return null;
@@ -56,7 +65,10 @@ export function escribirCookieSesion(
   secret: string,
 ): void {
   const https = esPeticionHttps(request);
-  const maxAge = Math.max(60, Math.floor((sesion.expiresAt - Date.now()) / 1000));
+  const maxAge =
+    sesion.modo === "cognito" && sesion.refreshToken
+      ? DURACION_REFRESH_SEGUNDOS
+      : Math.max(60, Math.floor((sesion.expiresAt - Date.now()) / 1000));
   response.cookies.set(
     nombreCookieSesion(https),
     cifrarValor(sesion, secret),

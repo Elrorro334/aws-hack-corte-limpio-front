@@ -50,7 +50,7 @@ export function useActualizarPartidas(casosUso: CasosUsoCotizaciones): EstadoAct
       }
 
       if (res.error.codigo === "LIMITE_EXCEDIDO") {
-        setEsperaSegundos(res.error.reintentarEnSegundos ?? 10);
+        setEsperaSegundos(res.error.reintentarEnSegundos ?? 5);
       }
 
       setError(res.error);

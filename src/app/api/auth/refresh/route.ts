@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const sesion = leerSesion(request);
+  const sesion = leerSesion(request, { permitirExpirada: true });
   if (!sesion) {
     return NextResponse.json({ renovada: false }, { status: 401 });
   }

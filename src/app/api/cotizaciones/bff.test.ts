@@ -96,21 +96,49 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
     );
     expect(origenAjeno.status).toBe(403);
 
-    const jsonMalo = await generarBorradorPost(
+    const sinClave = await generarBorradorPost(
       new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
         method: "POST",
         headers: {
           origin: "https://app.ejemplo.com",
           cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
         },
+        body: JSON.stringify({ descripcion: "2 ventanas" }),
+      }),
+    );
+    expect(sinClave.status).toBe(400);
+    expect(await sinClave.json()).toMatchObject({ codigo: "DESCRIPCION_INVALIDA" });
+
+    const jsonMalo = await generarBorradorPost(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+          "Idempotency-Key": "idem-1",
+        },
         body: "{no-json",
       }),
     );
     expect(jsonMalo.status).toBe(400);
 
+    const cuerpoGrande = await generarBorradorPost(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+          "Idempotency-Key": "idem-1",
+        },
+        body: JSON.stringify({ descripcion: "x".repeat(17_000) }),
+      }),
+    );
+    expect(cuerpoGrande.status).toBe(400);
+
     let keyRecibida: string | null = null;
+    vi.stubEnv("API_BASE_URL", "https://api.ejemplo.com/v1/");
     server.use(
-      http.post("https://api.ejemplo.com/v1/cotizaciones/borradores", ({ request }) => {
+      http.post("https://api.ejemplo.com/v1/v1/cotizaciones/borradores", ({ request }) => {
         keyRecibida = request.headers.get("Idempotency-Key");
         return HttpResponse.json({ id: "01ABC" }, { status: 201 });
       }),

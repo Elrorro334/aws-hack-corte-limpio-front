@@ -42,7 +42,7 @@ export function construirUrlAuthorize(
   const params = new URLSearchParams({
     client_id: config.cognitoClientId,
     response_type: "code",
-    scope: "openid",
+    scope: "openid email profile",
     redirect_uri: redirectUri,
     state: pkce.state,
     nonce: pkce.nonce,

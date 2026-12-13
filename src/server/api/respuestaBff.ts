@@ -35,6 +35,60 @@ export function verificarAccesoBff(
   return { ok: true, sesion };
 }
 
+export const MAX_CUERPO_BYTES = 16 * 1024;
+
+export async function leerJsonConLimite<T>(
+  request: NextRequest,
+  codigoError: "DESCRIPCION_INVALIDA" | "PARTIDAS_INVALIDAS",
+): Promise<{ ok: true; datos: T } | { ok: false; respuesta: NextResponse }> {
+  const headers = { "Cache-Control": "private, no-store" };
+  const contentLength = Number.parseInt(request.headers.get("content-length") ?? "", 10);
+  if (Number.isFinite(contentLength) && contentLength > MAX_CUERPO_BYTES) {
+    return {
+      ok: false,
+      respuesta: NextResponse.json(
+        { codigo: codigoError, mensaje: "La solicitud excede el límite permitido de 16 KB." },
+        { status: 400, headers },
+      ),
+    };
+  }
+
+  let rawText: string;
+  try {
+    rawText = await request.text();
+  } catch {
+    return {
+      ok: false,
+      respuesta: NextResponse.json(
+        { codigo: codigoError, mensaje: "El cuerpo de la solicitud no es JSON válido." },
+        { status: 400, headers },
+      ),
+    };
+  }
+
+  if (Buffer.byteLength(rawText, "utf8") > MAX_CUERPO_BYTES) {
+    return {
+      ok: false,
+      respuesta: NextResponse.json(
+        { codigo: codigoError, mensaje: "La solicitud excede el límite permitido de 16 KB." },
+        { status: 400, headers },
+      ),
+    };
+  }
+
+  try {
+    return { ok: true, datos: JSON.parse(rawText) as T };
+  } catch {
+    return {
+      ok: false,
+      respuesta: NextResponse.json(
+        { codigo: codigoError, mensaje: "El cuerpo de la solicitud no es JSON válido." },
+        { status: 400, headers },
+      ),
+    };
+  }
+}
+
 export function respuestaSinCache<T>(resultado: RespuestaBackend<T>): NextResponse {
   const headers = new Headers();
   headers.set("Cache-Control", "private, no-store");

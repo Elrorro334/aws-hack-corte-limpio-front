@@ -32,8 +32,20 @@ function leerRetryAfter(header: string | null): number | undefined {
   return Number.isFinite(segundos) && segundos > 0 ? segundos : undefined;
 }
 
+function mensajePorEstado(status: number): string {
+  if (status === 401) return "Inicia sesión para continuar.";
+  if (status === 404) return "No existe una cotización con ese identificador.";
+  if (status === 422) return "La descripción contiene contenido no permitido.";
+  if (status === 429) return "Se alcanzó el límite de solicitudes. Intenta más tarde.";
+  if (status === 503) return "El copiloto no está disponible en este momento. Intenta de nuevo.";
+  return "Ocurrió un error al comunicarse con el servidor.";
+}
+
 async function parsearError(respuesta: Response): Promise<ErrorAplicacion> {
-  const reintentarEnSegundos = leerRetryAfter(respuesta.headers.get("Retry-After"));
+  const retryAfterHeader = leerRetryAfter(respuesta.headers.get("Retry-After"));
+  const reintentarEnSegundos =
+    respuesta.status === 429 ? (retryAfterHeader ?? 5) : retryAfterHeader;
+  const fallbackMensaje = mensajePorEstado(respuesta.status);
   try {
     const cuerpo = (await respuesta.json()) as Partial<ErrorAplicacion>;
     const codigo =
@@ -43,7 +55,7 @@ async function parsearError(respuesta: Response): Promise<ErrorAplicacion> {
     const mensaje =
       typeof cuerpo.mensaje === "string" && cuerpo.mensaje.trim().length > 0
         ? cuerpo.mensaje
-        : "Ocurrió un error al comunicarse con el servidor.";
+        : fallbackMensaje;
 
     return {
       codigo,
@@ -54,7 +66,7 @@ async function parsearError(respuesta: Response): Promise<ErrorAplicacion> {
   } catch {
     return {
       codigo: codigoPorEstado(respuesta.status),
-      mensaje: "Ocurrió un error al comunicarse con el servidor.",
+      mensaje: fallbackMensaje,
       reintentarEnSegundos,
     };
   }

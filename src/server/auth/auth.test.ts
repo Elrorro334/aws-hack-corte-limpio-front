@@ -70,19 +70,22 @@ describe("server/auth y rutas /api/auth/*", () => {
     const location = loginRes.headers.get("location") ?? "";
     expect(location).toContain("https://auth.ejemplo.com/oauth2/authorize");
     expect(location).toContain("code_challenge_method=S256");
+    expect(new URL(location).searchParams.get("scope")).toBe("openid email profile");
 
     const pkceCookie = loginRes.cookies.get(NOMBRE_COOKIE_PKCE_SEGURA)?.value ?? "";
     expect(pkceCookie.length).toBeGreaterThan(10);
 
     const state = new URL(location).searchParams.get("state")!;
+    let tokenBody = "";
     server.use(
-      http.post("https://auth.ejemplo.com/oauth2/token", () =>
-        HttpResponse.json({
+      http.post("https://auth.ejemplo.com/oauth2/token", async ({ request }) => {
+        tokenBody = await request.text();
+        return HttpResponse.json({
           access_token: "acc-1",
           refresh_token: "ref-1",
           expires_in: 3600,
-        }),
-      ),
+        });
+      }),
     );
 
     const cbReq = new NextRequest(`https://app.ejemplo.com/api/auth/callback?code=abc&state=${state}`, {
@@ -91,9 +94,21 @@ describe("server/auth y rutas /api/auth/*", () => {
     const cbRes = await callbackGet(cbReq);
     expect(cbRes.status).toBe(307);
     expect(cbRes.headers.get("location")).toBe("https://app.ejemplo.com/cotizaciones/01A");
+    expect(tokenBody).not.toContain("client_secret");
 
     const sesionCookie = cbRes.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.value ?? "";
     expect(sesionCookie.length).toBeGreaterThan(10);
+
+    // También debe poder renovar aunque el access_token de 1h haya expirado si hay refresh_token
+    const sesionExpiradaCookie = cifrarValor(
+      {
+        accessToken: "acc-exp",
+        refreshToken: "ref-1",
+        expiresAt: Date.now() - 10_000,
+        modo: "cognito",
+      },
+      "12345678901234567890123456789012",
+    );
 
     const reqConSesion = new NextRequest("https://app.ejemplo.com/api/auth/refresh", {
       method: "POST",
@@ -104,6 +119,15 @@ describe("server/auth y rutas /api/auth/*", () => {
     });
     expect(leerSesion(reqConSesion)?.accessToken).toBe("acc-1");
 
+    const reqExpirada = new NextRequest("https://app.ejemplo.com/api/auth/refresh", {
+      method: "POST",
+      headers: {
+        origin: "https://app.ejemplo.com",
+        cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${sesionExpiradaCookie}`,
+      },
+    });
+    expect(leerSesion(reqExpirada)).toBeNull();
+
     server.use(
       http.post("https://auth.ejemplo.com/oauth2/token", () =>
         HttpResponse.json({
@@ -112,6 +136,10 @@ describe("server/auth y rutas /api/auth/*", () => {
         }),
       ),
     );
+    const refExpiradaRes = await refreshPost(reqExpirada);
+    expect(refExpiradaRes.status).toBe(200);
+    expect(await refExpiradaRes.json()).toEqual({ renovada: true });
+
     const refRes = await refreshPost(reqConSesion);
     expect(refRes.status).toBe(200);
     expect(await refRes.json()).toEqual({ renovada: true });

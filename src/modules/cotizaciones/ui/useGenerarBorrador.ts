@@ -10,14 +10,30 @@ export interface EstadoGenerarBorrador {
   error: ErrorAplicacion | null;
   esperaSegundos: number;
   enviar: (descripcion: string, cliente?: string, esReintento?: boolean) => Promise<Cotizacion | null>;
+  invalidarClave: () => void;
   limpiarError: () => void;
 }
+
+const MENSAJE_CONFLICTO_IDEMPOTENCIA =
+  "Esta solicitud ya se está procesando o cambió; intenta de nuevo";
+
+const ERRORES_REINTENTABLES_MISMA_CLAVE = new Set([
+  "COPILOTO_NO_DISPONIBLE",
+  "TIEMPO_AGOTADO",
+  "RED_NO_DISPONIBLE",
+]);
 
 function crearClaveIdempotencia(): string {
   if (typeof globalThis.crypto?.randomUUID === "function") {
     return globalThis.crypto.randomUUID();
   }
-  return `idem-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b, i) => {
+    const val = i === 6 ? (b & 0x0f) | 0x40 : i === 8 ? (b & 0x3f) | 0x80 : b;
+    return val.toString(16).padStart(2, "0");
+  }).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export function useGenerarBorrador(casosUso: CasosUsoCotizaciones): EstadoGenerarBorrador {
@@ -25,6 +41,12 @@ export function useGenerarBorrador(casosUso: CasosUsoCotizaciones): EstadoGenera
   const [error, setError] = useState<ErrorAplicacion | null>(null);
   const [esperaSegundos, setEsperaSegundos] = useState(0);
   const claveActual = useRef<string | null>(null);
+  const firmaClave = useRef<string | null>(null);
+
+  function invalidarClave() {
+    claveActual.current = null;
+    firmaClave.current = null;
+  }
 
   useEffect(() => {
     if (esperaSegundos <= 0) {
@@ -43,8 +65,16 @@ export function useGenerarBorrador(casosUso: CasosUsoCotizaciones): EstadoGenera
     cliente?: string,
     esReintento = false,
   ): Promise<Cotizacion | null> {
-    if (!esReintento || !claveActual.current) {
+    const firma = JSON.stringify([descripcion.trim(), cliente?.trim() ?? ""]);
+    const puedeReusar = Boolean(
+      claveActual.current &&
+        firmaClave.current === firma &&
+        (esReintento || error === null || ERRORES_REINTENTABLES_MISMA_CLAVE.has(error.codigo)),
+    );
+
+    if (!puedeReusar) {
       claveActual.current = crearClaveIdempotencia();
+      firmaClave.current = firma;
     }
 
     setCargando(true);
@@ -54,22 +84,36 @@ export function useGenerarBorrador(casosUso: CasosUsoCotizaciones): EstadoGenera
       const resultado = await casosUso.generarBorrador({
         descripcion,
         cliente,
-        idempotencyKey: claveActual.current,
+        idempotencyKey: claveActual.current!,
       });
 
       if (resultado.ok) {
-        claveActual.current = null;
+        invalidarClave();
         return resultado.valor;
       }
 
       if (resultado.error.codigo === "NO_AUTENTICADO") {
+        invalidarClave();
         const destino = new URL("/api/auth/login?returnTo=/cotizar", window.location.origin).toString();
         window.location.assign(destino);
         return null;
       }
 
+      if (resultado.error.codigo === "IDEMPOTENCIA_EN_CONFLICTO") {
+        invalidarClave();
+        setError({
+          ...resultado.error,
+          mensaje: MENSAJE_CONFLICTO_IDEMPOTENCIA,
+        });
+        return null;
+      }
+
+      if (!ERRORES_REINTENTABLES_MISMA_CLAVE.has(resultado.error.codigo)) {
+        invalidarClave();
+      }
+
       if (resultado.error.codigo === "LIMITE_EXCEDIDO") {
-        setEsperaSegundos(resultado.error.reintentarEnSegundos ?? 10);
+        setEsperaSegundos(resultado.error.reintentarEnSegundos ?? 5);
       }
 
       setError(resultado.error);
@@ -84,6 +128,7 @@ export function useGenerarBorrador(casosUso: CasosUsoCotizaciones): EstadoGenera
     error,
     esperaSegundos,
     enviar,
+    invalidarClave,
     limpiarError: () => setError(null),
   };
 }

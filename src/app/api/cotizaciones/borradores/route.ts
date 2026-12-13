@@ -4,7 +4,11 @@ import {
   type CotizacionBackendDto,
   type GenerarBorradorBackendDto,
 } from "@/server/api/clienteBackend";
-import { respuestaSinCache, verificarAccesoBff } from "@/server/api/respuestaBff";
+import {
+  leerJsonConLimite,
+  respuestaSinCache,
+  verificarAccesoBff,
+} from "@/server/api/respuestaBff";
 
 export async function POST(request: NextRequest) {
   const acceso = verificarAccesoBff(request, true);
@@ -12,22 +16,27 @@ export async function POST(request: NextRequest) {
     return acceso.respuesta;
   }
 
-  let cuerpo: GenerarBorradorBackendDto;
-  try {
-    cuerpo = (await request.json()) as GenerarBorradorBackendDto;
-  } catch {
+  const idempotencyKey = request.headers.get("Idempotency-Key");
+  if (!idempotencyKey || idempotencyKey.trim().length === 0) {
     return NextResponse.json(
-      { codigo: "DESCRIPCION_INVALIDA", mensaje: "El cuerpo de la solicitud no es JSON válido." },
+      { codigo: "DESCRIPCION_INVALIDA", mensaje: "Falta el encabezado obligatorio Idempotency-Key." },
       { status: 400, headers: { "Cache-Control": "private, no-store" } },
     );
   }
 
-  const idempotencyKey = request.headers.get("Idempotency-Key") ?? undefined;
+  const cuerpoLeido = await leerJsonConLimite<GenerarBorradorBackendDto>(
+    request,
+    "DESCRIPCION_INVALIDA",
+  );
+  if (!cuerpoLeido.ok) {
+    return cuerpoLeido.respuesta;
+  }
+
   const resultado = await llamarBackend<CotizacionBackendDto>({
     ruta: "/v1/cotizaciones/borradores",
     metodo: "POST",
     sesion: acceso.sesion,
-    cuerpo,
+    cuerpo: cuerpoLeido.datos,
     idempotencyKey,
   });
 

@@ -133,6 +133,35 @@ describe("HttpCotizacionesGateway (MSW)", () => {
 
       server.use(
         http.post("http://localhost/api/cotizaciones/borradores", () =>
+          HttpResponse.json({ message: "Too Many Requests" }, { status: 429 }),
+        ),
+      );
+      const r429SinHeader = await gateway.generarBorrador({ descripcion: "x", idempotencyKey: "k3b" });
+      if (!r429SinHeader.ok) {
+        expect(r429SinHeader.error.codigo).toBe("LIMITE_EXCEDIDO");
+        expect(r429SinHeader.error.reintentarEnSegundos).toBe(5);
+      }
+
+      server.use(
+        http.post("http://localhost/api/cotizaciones/borradores", () =>
+          HttpResponse.json(
+            {
+              codigo: "IDEMPOTENCIA_EN_CONFLICTO",
+              mensaje: "Esta clave ya se usó.",
+              solicitudId: "req-409",
+            },
+            { status: 409 },
+          ),
+        ),
+      );
+      const r409Idem = await gateway.generarBorrador({ descripcion: "x", idempotencyKey: "k3c" });
+      if (!r409Idem.ok) {
+        expect(r409Idem.error.codigo).toBe("IDEMPOTENCIA_EN_CONFLICTO");
+        expect(r409Idem.error.solicitudId).toBe("req-409");
+      }
+
+      server.use(
+        http.post("http://localhost/api/cotizaciones/borradores", () =>
           HttpResponse.json({ codigo: "COPILOTO_NO_DISPONIBLE", mensaje: "Caído" }, { status: 503 }),
         ),
       );

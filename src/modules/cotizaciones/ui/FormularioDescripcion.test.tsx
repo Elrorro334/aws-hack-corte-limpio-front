@@ -1,10 +1,13 @@
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { exito, fallo } from "@/shared/core/result";
-import type { CasosUsoCotizaciones } from "../application/casosUso";
+import { crearCasosUsoCotizaciones, type CasosUsoCotizaciones } from "../application/casosUso";
 import type { Cotizacion } from "../domain/modelos";
 import { LONGITUD_MAXIMA_DESCRIPCION } from "../domain/reglas";
+import { HttpCotizacionesGateway } from "../infrastructure/HttpCotizacionesGateway";
 import { FormularioDescripcion } from "./FormularioDescripcion";
 
 const pushMock = vi.fn();
@@ -183,6 +186,180 @@ describe("FormularioDescripcion (/cotizar)", () => {
     await user.click(screen.getByRole("button", { name: "Generar cotización" }));
     await waitFor(() => {
       expect(assignMock).toHaveBeenCalledWith("http://localhost:3000/api/auth/login?returnTo=/cotizar");
+    });
+  });
+
+  describe("integración con HttpCotizacionesGateway y MSW", () => {
+    const server = setupServer();
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    let originalFetch: typeof globalThis.fetch;
+
+    beforeAll(() => {
+      server.listen({ onUnhandledRequest: "error" });
+      originalFetch = globalThis.fetch;
+      globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === "string" && input.startsWith("/") ? `http://localhost${input}` : input;
+        const { signal: _signal, ...rest } = init ?? {};
+        void _signal;
+        return originalFetch(url, rest);
+      }) as typeof fetch;
+    });
+
+    afterEach(() => server.resetHandlers());
+
+    afterAll(() => {
+      globalThis.fetch = originalFetch;
+      server.close();
+    });
+
+    function cotizacionApiJson() {
+      return {
+        id: "01JFA1234567890ABCDEFGHJKM",
+        estado: "borrador",
+        cliente: null,
+        descripcion: "2 ventanas",
+        partidas: [],
+        totales: { subtotal: 1000, ivaTasa: 0.16, iva: 160, total: 1160, moneda: "MXN" },
+        creadaEn: "2026-12-12T10:00:00Z",
+        actualizadaEn: null,
+      };
+    }
+
+    it("reusaUuidEnReintento_y_GeneraClaveNuevaAlCambiarDescripcionOCliente", async () => {
+      pushMock.mockReset();
+      const user = userEvent.setup();
+      const claves: string[] = [];
+
+      server.use(
+        http.post("http://localhost/api/cotizaciones/borradores", ({ request }) => {
+          const clave = request.headers.get("Idempotency-Key") ?? "";
+          claves.push(clave);
+          if (claves.length === 1) {
+            return HttpResponse.json(
+              { codigo: "COPILOTO_NO_DISPONIBLE", mensaje: "Copiloto ocupado." },
+              { status: 503 },
+            );
+          }
+          if (claves.length === 2) {
+            return HttpResponse.json(
+              { codigo: "COPILOTO_NO_DISPONIBLE", mensaje: "Sigue ocupado." },
+              { status: 503 },
+            );
+          }
+          return HttpResponse.json(cotizacionApiJson(), { status: 201 });
+        }),
+      );
+
+      const casos = crearCasosUsoCotizaciones(new HttpCotizacionesGateway(5000));
+      render(<FormularioDescripcion casosUso={casos} />);
+
+      const textarea = screen.getByLabelText("Descripción del trabajo");
+      const clienteInput = screen.getByLabelText("Cliente");
+
+      await user.type(textarea, "2 ventanas corredizas");
+      await user.click(screen.getByRole("button", { name: "Generar cotización" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Copiloto ocupado.");
+
+      await user.click(screen.getByRole("button", { name: "Reintentar" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Sigue ocupado.");
+
+      await user.type(textarea, " linea 2");
+      await user.click(screen.getByRole("button", { name: "Generar cotización" }));
+
+      await waitFor(() => {
+        expect(pushMock).toHaveBeenCalledWith("/cotizaciones/01JFA1234567890ABCDEFGHJKM");
+      });
+
+      expect(claves).toHaveLength(3);
+      expect(claves[0]).toMatch(UUID_RE);
+      expect(claves[1]).toBe(claves[0]);
+      expect(claves[2]).toMatch(UUID_RE);
+      expect(claves[2]).not.toBe(claves[0]);
+
+      // Al cambiar el cliente tras un 503 también genera una clave nueva
+      claves.length = 0;
+      server.use(
+        http.post("http://localhost/api/cotizaciones/borradores", ({ request }) => {
+          const clave = request.headers.get("Idempotency-Key") ?? "";
+          claves.push(clave);
+          if (claves.length === 1) {
+            return HttpResponse.json(
+              { codigo: "COPILOTO_NO_DISPONIBLE", mensaje: "Reintenta." },
+              { status: 503 },
+            );
+          }
+          return HttpResponse.json(cotizacionApiJson(), { status: 201 });
+        }),
+      );
+
+      await user.click(screen.getByRole("button", { name: "Generar cotización" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Reintenta.");
+      await user.type(clienteInput, "Arq. Soto");
+      await user.click(screen.getByRole("button", { name: "Generar cotización" }));
+      await waitFor(() => expect(claves).toHaveLength(2));
+      expect(claves[1]).not.toBe(claves[0]);
+    });
+
+    it("maneja409IdempotenciaEnConflicto_y_429ConYSinRetryAfter", async () => {
+      pushMock.mockReset();
+      const user = userEvent.setup();
+      const claves: string[] = [];
+
+      server.use(
+        http.post("http://localhost/api/cotizaciones/borradores", ({ request }) => {
+          claves.push(request.headers.get("Idempotency-Key") ?? "");
+          if (claves.length === 1) {
+            return HttpResponse.json(
+              { codigo: "IDEMPOTENCIA_EN_CONFLICTO", mensaje: "Backend msg", solicitudId: "req-409" },
+              { status: 409 },
+            );
+          }
+          if (claves.length === 2) {
+            return HttpResponse.json(
+              { codigo: "LIMITE_EXCEDIDO", mensaje: "Cuota excedida." },
+              { status: 429, headers: { "Retry-After": "12" } },
+            );
+          }
+          return HttpResponse.json({ message: "Too Many Requests" }, { status: 429 });
+        }),
+      );
+
+      const casos = crearCasosUsoCotizaciones(new HttpCotizacionesGateway(5000));
+      render(<FormularioDescripcion casosUso={casos} />);
+
+      await user.type(screen.getByLabelText("Descripción del trabajo"), "1 puerta abatible");
+      await user.click(screen.getByRole("button", { name: "Generar cotización" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Esta solicitud ya se está procesando o cambió; intenta de nuevo",
+      );
+      expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Generar cotización" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("12 segundos");
+      expect(claves).toHaveLength(2);
+      expect(claves[1]).not.toBe(claves[0]);
+    });
+
+    it("maneja429SinRetryAfterUsando5Segundos", async () => {
+      const user = userEvent.setup();
+
+      server.use(
+        http.post("http://localhost/api/cotizaciones/borradores", () =>
+          HttpResponse.json({ message: "Too Many Requests" }, { status: 429 }),
+        ),
+      );
+
+      const casos = crearCasosUsoCotizaciones(new HttpCotizacionesGateway(5000));
+      render(<FormularioDescripcion casosUso={casos} />);
+
+      await user.type(screen.getByLabelText("Descripción del trabajo"), "1 cancel");
+      await user.click(screen.getByRole("button", { name: "Generar cotización" }));
+
+      const alerta = await screen.findByRole("alert");
+      expect(alerta).toHaveTextContent("5 segundos");
+      expect(screen.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
     });
   });
 });

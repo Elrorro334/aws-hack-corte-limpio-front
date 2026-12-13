@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const sesion = leerSesion(request);
+  const sesion = leerSesion(request, { permitirExpirada: true });
   const baseUrl = obtenerUrlBase(request, authConfig.appBaseUrl);
 
   if (authConfig.modo === "cognito" && sesion?.refreshToken) {
