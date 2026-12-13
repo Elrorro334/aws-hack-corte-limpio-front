@@ -8,6 +8,10 @@ Interfaz web donde el taller describe el trabajo en lenguaje natural, revisa el 
 
 Repositorio hermano (backend .NET 10 + AWS CDK): https://github.com/Elrorro334/aws-hack-corte-limpio-back
 
+## Arquitectura
+
+Clean Architecture por módulo ([ADR-0002](docs/adr/0002-clean-architecture-frontend.md)): `src/app` compone las rutas, y cada módulo en `src/modules/<modulo>/` tiene `domain`, `application`, `infrastructure` y `ui`. La regla de dependencia se verifica con `npm run lint`.
+
 ## Stack
 
 - Next.js (App Router) con TypeScript

@@ -5,7 +5,7 @@
 ## Estado actual
 
 - Fase: arranque. Estructura documental SDD creada y spec `001-cotizacion-copiloto` activa en estado Borrador.
-- Código: aún no existe la aplicación Next.js. Se crea en la tarea T-001.
+- Código: aún no existe la aplicación Next.js. Se crea en la tarea T-001 directamente con la estructura de Clean Architecture.
 - Siguiente paso: ejecutar `specs/001-cotizacion-copiloto/tasks.md` desde T-001.
 
 ## Entorno
@@ -37,6 +37,7 @@ Next.js (App Router, TypeScript) · Tailwind CSS en modo claro · AWS Amplify Ho
 | D5 | El contrato OpenAPI es propiedad del backend; este repo guarda una copia sincronizada y genera sus tipos a partir de ella. | Constitución P9 |
 | D6 | El cliente no calcula precios: muestra los importes del API. | Constitución P7 |
 | D7 | Remote `origin` apunta al repo del frontend y la historia local parte del commit inicial remoto (`4e4f215`), sin reescribirlo. | Sesión 2026-12-12 |
+| D8 | Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`) con rutas de Next.js como composición; regla verificada con `eslint-plugin-boundaries`. | ADR-0002, constitución P11 |
 
 ## Bloqueos y riesgos abiertos
 
@@ -46,3 +47,4 @@ Next.js (App Router, TypeScript) · Tailwind CSS en modo claro · AWS Amplify Ho
 ## Bitácora
 
 - 2026-12-12: estructura documental SDD, ADR-0001 y spec 001 creadas. Remote `origin` alineado.
+- 2026-12-12: ADR-0002 de Clean Architecture; plan y tareas de la spec 001 reorganizados por capas.

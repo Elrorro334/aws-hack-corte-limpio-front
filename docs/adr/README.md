@@ -19,5 +19,6 @@ Reglas:
 | ADR | Título | Estado | Fecha |
 |-----|--------|--------|-------|
 | [0001](0001-arquitectura-frontend-nextjs-amplify.md) | Frontend Next.js con Tailwind en Amplify Hosting | Aceptado | 2026-12-12 |
+| [0002](0002-clean-architecture-frontend.md) | Clean Architecture en el frontend | Aceptado | 2026-12-12 |
 
 Referencia: [ADR-0001 del backend](https://github.com/Elrorro334/aws-hack-corte-limpio-back/blob/main/docs/adr/0001-arquitectura-serverless-aws-cdk.md) (arquitectura serverless del API).
