@@ -39,13 +39,14 @@ export function GET(request: NextRequest) {
   const https = esPeticionHttps(request);
 
   const res = NextResponse.redirect(authorizeUrl);
+  res.headers.set("Cache-Control", "private, no-store");
   res.cookies.set(
     nombreCookiePkce(https),
     cifrarValor(
       { state: pkce.state, codeVerifier: pkce.codeVerifier, returnTo },
       authConfig.sessionSecret,
     ),
-    opcionesCookie(https, 600),
+    opcionesCookie(https, 600, "lax"),
   );
   return res;
 }
