@@ -19,6 +19,7 @@ export interface TablaPartidasProps {
   guardando: boolean;
   deshabilitarGuardar?: boolean;
   soloLectura?: boolean;
+  partidasResaltadas?: ReadonlySet<string>;
   onActualizarPartidas: (partidas: PartidaEntrada[]) => Promise<boolean>;
   catalogo?: OpcionesCatalogo;
 }
@@ -62,6 +63,7 @@ export function TablaPartidas({
   guardando,
   deshabilitarGuardar = false,
   soloLectura = false,
+  partidasResaltadas,
   onActualizarPartidas,
   catalogo,
 }: Readonly<TablaPartidasProps>) {
@@ -87,6 +89,7 @@ export function TablaPartidas({
         {partidas.map((partida) => {
           const insignia = insigniaPorEstado(partida.estado);
           const enEdicion = editandoId === partida.id;
+          const resaltada = Boolean(partidasResaltadas?.has(partida.id));
 
           return (
             <li
@@ -94,7 +97,12 @@ export function TablaPartidas({
               id={`partida-${partida.id}`}
               tabIndex={-1}
               data-estado={partida.estado}
-              className={`rounded-xl border p-4 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul ${estiloTarjetaPorEstado(partida.estado)}`}
+              data-resaltada={resaltada ? "true" : undefined}
+              className={`rounded-xl border p-4 shadow-xs transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul ${
+                resaltada
+                  ? "border-marca-azul bg-marca-azul-suave/40 ring-2 ring-marca-azul"
+                  : estiloTarjetaPorEstado(partida.estado)
+              }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
