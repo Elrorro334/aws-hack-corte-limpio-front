@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import CotizarPage from "./cotizar/page";
-import CotizacionNotFoundPage from "./cotizaciones/[id]/not-found";
-import CotizacionDetallePage from "./cotizaciones/[id]/page";
+import AppLayout from "./(app)/layout";
+import CotizarPage from "./(app)/cotizar/page";
+import CotizacionNotFoundPage from "./(app)/cotizaciones/[id]/not-found";
+import CotizacionDetallePage from "./(app)/cotizaciones/[id]/page";
+import HomePage from "./(app)/page";
+import PublicoLayout from "./(publico)/layout";
 import RootLayout, { metadata, viewport } from "./layout";
-import HomePage from "./page";
 
 const { redirectMock, interMock, connectionMock } = vi.hoisted(() => ({
   redirectMock: vi.fn(),
@@ -26,7 +28,7 @@ vi.mock("next/font/google", () => ({
   Inter: interMock,
 }));
 
-describe("Rutas de App Router", () => {
+describe("Rutas de App Router (grupos app y publico)", () => {
   it("HomePage_RedirigeACotizaciones", () => {
     HomePage();
     expect(redirectMock).toHaveBeenCalledWith("/cotizaciones");
@@ -48,7 +50,7 @@ describe("Rutas de App Router", () => {
     expect(screen.getByRole("heading", { name: "Cotización no encontrada" })).toBeInTheDocument();
   });
 
-  it("RootLayout_RenderizaContenidoConEncabezado", async () => {
+  it("RootLayout_AppLayout_y_PublicoLayout_RenderizanCorrectamente", async () => {
     expect(interMock).toHaveBeenCalledWith({
       subsets: ["latin"],
       display: "swap",
@@ -61,14 +63,27 @@ describe("Rutas de App Router", () => {
     });
     expect(viewport).toEqual({ width: "device-width", initialScale: 1 });
 
-    const layoutTree = await RootLayout({ children: <p>Contenido principal</p> });
+    const layoutTree = await RootLayout({ children: <p>Raíz</p> });
     expect(connectionMock).toHaveBeenCalledTimes(1);
     expect(layoutTree.props.lang).toBe("es");
     expect(layoutTree.props.children.props.className).toContain("overflow-x-hidden");
 
-    const { container } = render(layoutTree);
-    expect(container).toHaveTextContent("Corte Limpio");
-    expect(container).toHaveTextContent("Contenido principal");
-    expect(container.innerHTML).toContain("max-w-5xl");
+    const { container: appContainer } = render(
+      <AppLayout>
+        <p>Contenido app</p>
+      </AppLayout>,
+    );
+    expect(appContainer).toHaveTextContent("Corte Limpio");
+    expect(appContainer).toHaveTextContent("Contenido app");
+    expect(appContainer.innerHTML).toContain("max-w-5xl");
+
+    const { container: pubContainer } = render(
+      <PublicoLayout>
+        <p>Contenido público</p>
+      </PublicoLayout>,
+    );
+    expect(pubContainer).toHaveTextContent("Corte Limpio");
+    expect(pubContainer).toHaveTextContent("Contenido público");
+    expect(pubContainer).not.toHaveTextContent("Cerrar sesión");
   });
 });
