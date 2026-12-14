@@ -39,6 +39,7 @@ import type { CasosUsoCotizaciones } from "../application/casosUso";
 import type { Cotizacion, Partida, PartidaEntrada } from "../domain/modelos";
 import { AvisoArchivada } from "./AvisoArchivada";
 import { AvisoError } from "./AvisoError";
+import { BotonActualizarPrecios } from "./BotonActualizarPrecios";
 import { CotizacionNoEncontrada } from "./CotizacionNoEncontrada";
 import { ResumenTotales } from "./ResumenTotales";
 import { TablaPartidas } from "./TablaPartidas";
@@ -318,6 +319,21 @@ export function VistaCotizacion({
 
   const estaArchivada = Boolean(cotizacion.archivada);
 
+  async function manejarActualizarPrecios(): Promise<boolean> {
+    const actuales: PartidaEntrada[] = cotizacion!.partidas.map((p) => ({
+      id: p.id,
+      tipoPieza: p.tipoPieza,
+      anchoMm: p.anchoMm,
+      altoMm: p.altoMm,
+      cantidad: p.cantidad,
+      lineaAluminio: p.lineaAluminio,
+      acabado: p.acabado,
+      vidrio: p.vidrio,
+      notas: p.notas,
+    }));
+    return manejarActualizarPartidas(actuales);
+  }
+
   async function manejarRestaurar() {
     const actualizada = await cambiarArchivo(cotizacion!.id, false);
     if (actualizada) {
@@ -456,6 +472,13 @@ export function VistaCotizacion({
               onClick={() => {
                 void abrirFlujoCompartir();
               }}
+            />
+          ) : null}
+          {!estaArchivada && cotizacion.partidas.length > 0 ? (
+            <BotonActualizarPrecios
+              guardando={guardando}
+              deshabilitado={esperaSegundos > 0}
+              onActualizar={manejarActualizarPrecios}
             />
           ) : null}
           <Boton variante="secundario" onClick={manejarCopiarEnlace}>

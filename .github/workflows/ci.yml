@@ -68,9 +68,11 @@ jobs:
 
   mutacion:
     name: Mutación (StrykerJS >= 90 %)
-    if: github.ref != 'refs/heads/main'
+    # Solo en el evento pull_request hacia main: el push de la misma rama y el despliegue desde main
+    # la saltan (base_ref solo existe en pull_request), así corre una sola vez por cambio.
+    if: github.base_ref == 'main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -82,8 +84,24 @@ jobs:
       - name: Instalar dependencias
         run: npm ci --ignore-scripts
 
+      # Modo incremental: reutiliza los resultados de los mutantes cuyo código y pruebas no cambiaron.
+      - name: Restaurar resultados incrementales de mutación
+        uses: actions/cache/restore@v4
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-incremental-${{ github.head_ref }}-${{ github.sha }}
+          restore-keys: |
+            stryker-incremental-${{ github.head_ref }}-
+
       - name: Ejecutar pruebas de mutación
         run: npm run test:mutacion --ignore-scripts
+
+      - name: Guardar resultados incrementales de mutación
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-incremental-${{ github.head_ref }}-${{ github.sha }}
 
       - name: Subir reporte de mutación
         if: always()

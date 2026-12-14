@@ -46,6 +46,7 @@ export function verificarAccesoBff(
 export const MAX_CUERPO_BYTES = 16 * 1024;
 export const MAX_CUERPO_ARCHIVO_BYTES = 1024;
 export const MAX_CUERPO_BUSQUEDA_BYTES = 2048;
+export const MAX_CUERPO_CATALOGO_BYTES = 2048;
 
 export async function leerJsonConLimite<T>(
   request: NextRequest,

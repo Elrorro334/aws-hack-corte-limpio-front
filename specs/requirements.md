@@ -105,36 +105,36 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-005-09 | Esqueleto y CLS menor a 0.1 | 005 | Implementado | T-008, T-010 |
 | NFR-005-10 | `Readonly<Props>`, `await searchParams`, fechas en CDMX | 005 | Implementado | T-002, T-008 |
 
-## Spec 006 (borrador): Catálogo personal (interfaz)
+## Spec 006 (implementada, pendiente T-001 contrato back 006 y despliegue): Catálogo personal (interfaz)
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
-| FR-006-01 | Página `/catalogo` renderizada en servidor con pestaña Vidrios | 006 | Propuesto | T-005 |
-| FR-006-02 | Líneas agrupadas por línea y mano de obra por tipo de pieza | 006 | Propuesto | T-002, T-005 |
-| FR-006-03 | Edición en línea del precio con lo que devuelve el API | 006 | Propuesto | T-003, T-006 |
-| FR-006-04 | Validar el precio escrito sin llamar al BFF | 006 | Propuesto | T-002, T-006 |
-| FR-006-05 | Interruptor Activo con aviso de partidas sin precio | 006 | Propuesto | T-003, T-006 |
-| FR-006-06 | Restablecer precio base | 006 | Propuesto | T-003, T-007 |
-| FR-006-07 | Eliminar material propio con confirmación | 006 | Propuesto | T-003, T-007 |
-| FR-006-08 | Crear vidrio propio | 006 | Propuesto | T-003, T-007 |
-| FR-006-09 | Crear línea con varios acabados y resultado por acabado | 006 | Propuesto | T-003, T-007 |
-| FR-006-10 | Mensajes de 409 duplicado y límite | 006 | Propuesto | T-003, T-007 |
-| FR-006-11 | Ajuste masivo con confirmación e `Idempotency-Key` | 006 | Propuesto | T-002, T-003, T-008 |
-| FR-006-12 | Releer tras el ajuste masivo, sin calcular | 006 | Propuesto | T-003, T-008 |
-| FR-006-13 | "Actualizar precios" en la cotización | 006 | Propuesto | T-009 |
-| FR-006-14 | Aviso de catálogo base | 006 | Propuesto | T-005 |
-| FR-006-15 | Contador de propios y tope de 200 | 006 | Propuesto | T-005 |
+| FR-006-01 | Página `/catalogo` renderizada en servidor con pestaña Vidrios | 006 | Implementado | T-005 |
+| FR-006-02 | Líneas agrupadas por línea y mano de obra por tipo de pieza | 006 | Implementado | T-002, T-005 |
+| FR-006-03 | Edición en línea del precio con lo que devuelve el API | 006 | Implementado | T-003, T-006 |
+| FR-006-04 | Validar el precio escrito sin llamar al BFF | 006 | Implementado | T-002, T-006 |
+| FR-006-05 | Interruptor Activo con aviso de partidas sin precio | 006 | Implementado | T-003, T-006 |
+| FR-006-06 | Restablecer precio base | 006 | Implementado | T-003, T-007 |
+| FR-006-07 | Eliminar material propio con confirmación | 006 | Implementado | T-003, T-007 |
+| FR-006-08 | Crear vidrio propio | 006 | Implementado | T-003, T-007 |
+| FR-006-09 | Crear línea con varios acabados y resultado por acabado | 006 | Implementado | T-003, T-007 |
+| FR-006-10 | Mensajes de 409 duplicado y límite | 006 | Implementado | T-003, T-007 |
+| FR-006-11 | Ajuste masivo con confirmación e `Idempotency-Key` | 006 | Implementado | T-002, T-003, T-008 |
+| FR-006-12 | Releer tras el ajuste masivo, sin calcular | 006 | Implementado | T-003, T-008 |
+| FR-006-13 | "Actualizar precios" en la cotización | 006 | Implementado | T-009 |
+| FR-006-14 | Aviso de catálogo base | 006 | Implementado | T-005 |
+| FR-006-15 | Contador de propios y tope de 200 | 006 | Implementado | T-005 |
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
-| NFR-006-01 | BFF con `Origin`, tamaño y `zod` `.strict()` | 006 | Propuesto | T-004 |
-| NFR-006-02 | `private, no-store` en todas las rutas de catálogo | 006 | Propuesto | T-004 |
-| NFR-006-03 | Sin aritmética con precios en el front | 006 | Propuesto | T-006 |
-| NFR-006-04 | Tabla accesible con teclado y lector de pantalla | 006 | Propuesto | T-005 |
-| NFR-006-05 | Tarjetas en móvil con objetivos de 44 px | 006 | Propuesto | T-005 |
-| NFR-006-06 | Optimista solo en Activo, con reversión | 006 | Propuesto | T-006 |
-| NFR-006-07 | `/catalogo` privada con nonce | 006 | Propuesto | T-010 |
-| NFR-006-08 | Aviso "disponible pronto" sin el back 006 | 006 | Propuesto | T-010 |
+| NFR-006-01 | BFF con `Origin`, tamaño y `zod` `.strict()` | 006 | Implementado | T-004 |
+| NFR-006-02 | `private, no-store` en todas las rutas de catálogo | 006 | Implementado | T-004 |
+| NFR-006-03 | Sin aritmética con precios en el front | 006 | Implementado | T-006 |
+| NFR-006-04 | Tabla accesible con teclado y lector de pantalla | 006 | Implementado | T-005 |
+| NFR-006-05 | Tarjetas en móvil con objetivos de 44 px | 006 | Implementado | T-005 |
+| NFR-006-06 | Optimista solo en Activo, con reversión | 006 | Implementado | T-006 |
+| NFR-006-07 | `/catalogo` privada con nonce | 006 | Implementado | T-010 |
+| NFR-006-08 | Aviso "disponible pronto" sin el back 006 | 006 | Implementado | T-010 |
 
 ## Spec 007 (implementada, pendiente back 007 y T-014/T-016): Compartir por WhatsApp, vista pública y PDF (interfaz)
 

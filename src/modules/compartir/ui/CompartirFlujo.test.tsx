@@ -14,6 +14,7 @@ import { BotonCompartir } from "./BotonCompartir";
 import { CampoCliente } from "./CampoCliente";
 import { DialogoCompartir } from "./DialogoCompartir";
 import { PanelPendientes } from "./PanelPendientes";
+import { TablaPartidasPublica } from "./publico/TablaPartidasPublica";
 
 const ID = "01JFA1234567890ABCDEFGHJKM";
 const TOKEN_1 = "A".repeat(43);
@@ -613,5 +614,246 @@ describe("Flujo de compartir en VistaCotizacion (CA-007-03..08)", () => {
     // Error al actualizar enlace muestra alerta
     await user.click(screen.getByRole("button", { name: /Actualizar enlace/i }));
     expect(await screen.findByText("No se pudo actualizar enlace")).toBeInTheDocument();
+  });
+
+  it("VistaCotizacion_EnfocarPartidaCerrarPendientesFallbacksYErroresCompletos", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+
+    // 1) PanelPendientes: enfocar partida llama scrollIntoView({ behavior: "smooth", block: "center" }) y cerrar oculta panel
+    const cotIncompleta = crearCotizacion({
+      cliente: null,
+      partidas: [
+        {
+          ...crearCotizacion().partidas[0],
+          id: "p1",
+          estado: "incompleta",
+          preguntas: ["¿Ancho?"],
+        },
+      ],
+    });
+    const { unmount } = render(
+      <VistaCotizacion
+        id={ID}
+        casosUso={crearCasosCotizacion(cotIncompleta)}
+        casosUsoCompartir={crearCasosCompartir()}
+        casosUsoPerfil={crearCasosPerfil(PERFIL_OK)}
+      />,
+    );
+
+    expect(await screen.findByText("Solicitud original:")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Compartir" }));
+    expect(screen.getByText("Para compartir falta:")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Completar partida 1" }));
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+
+    // Reabrir y cerrar panel pendientes con el botón Cerrar
+    await user.click(screen.getByRole("button", { name: "Compartir" }));
+    expect(screen.getByText("Para compartir falta:")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Cerrar/i }));
+    expect(screen.queryByText("Para compartir falta:")).not.toBeInTheDocument();
+    unmount();
+
+    // 2) Fallback de folio/taller/total + errores en prepararCompartido, nuevoEnlace, revocar y cambiarCliente
+    const casosFallo = crearCasosCompartir({
+      prepararCompartido: vi
+        .fn()
+        .mockResolvedValueOnce(
+          fallo({
+            codigo: "COTIZACION_INCOMPLETA" as const,
+            mensaje: "Incompleta sin lista",
+            pendientes: [],
+          }),
+        )
+        .mockResolvedValueOnce(
+          exito({
+            compartido: {
+              ...COMPARTIDO_1,
+              folio: undefined,
+              total: undefined,
+            },
+            actualizado: false,
+          }),
+        ),
+      nuevoEnlace: vi.fn(async () =>
+        fallo({ codigo: "ERROR_INTERNO" as const, mensaje: "Error generando enlace" }),
+      ),
+      revocar: vi.fn(async () =>
+        fallo({ codigo: "ERROR_INTERNO" as const, mensaje: "Error revocando enlace" }),
+      ),
+      cambiarCliente: vi.fn(async () =>
+        fallo({ codigo: "ERROR_INTERNO" as const, mensaje: "Error cliente" }),
+      ),
+    });
+
+    render(
+      <VistaCotizacion
+        id={ID}
+        casosUso={crearCasosCotizacion(crearCotizacion())}
+        casosUsoCompartir={casosFallo}
+        casosUsoPerfil={crearCasosPerfil(PERFIL_OK)}
+      />,
+    );
+
+    // Esperar a que termine carga inicial sin abrir diálogo automáticamente
+    const btnComp = await screen.findByRole("button", { name: "Compartir" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // 409 con pendientes vacíos -> muestra alerta de error en vez de PanelPendientes
+    await user.click(btnComp);
+    expect(await screen.findByText("Incompleta sin lista")).toBeInTheDocument();
+    expect(screen.queryByText("Para compartir falta:")).not.toBeInTheDocument();
+
+    // Cambiar cliente con error muestra alerta en CampoCliente
+    await user.click(screen.getAllByRole("button", { name: /Editar/i })[0]);
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Error cliente")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    // 2do intento abrir diálogo -> usa fallback folio "CL-01JFA123" y total, sin aviso actualizado
+    await user.click(btnComp);
+    const dlg = await screen.findByRole("dialog");
+    expect(screen.queryByText("Actualizamos el enlace con tus últimos cambios")).not.toBeInTheDocument();
+    const ta = screen.getByLabelText(/Mensaje para tu cliente/i) as HTMLTextAreaElement;
+    expect(ta.value).toContain("Aluminios El Corte");
+    expect(ta.value).toContain(`CL-${ID.slice(0, 8)}`);
+    expect(ta.value).toContain("$1,740.00");
+
+    // Fallo en nuevoEnlace y en revocar mantiene diálogo abierto y muestra error
+    await user.click(within(dlg).getByRole("button", { name: /Generar enlace nuevo/i }));
+    await user.click(within(dlg).getByRole("button", { name: /Confirmar enlace nuevo/i }));
+    expect(await screen.findByText("Error generando enlace")).toBeInTheDocument();
+
+    await user.click(within(dlg).getByRole("button", { name: /Dejar de compartir/i }));
+    await user.click(within(dlg).getByRole("button", { name: /Confirmar dejar de compartir/i }));
+    expect(await screen.findByText("Error revocando enlace")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("DialogoCompartir_SinShareNativoTimerCopiadoTeclasNoTabYTablaPartidasPublica", async () => {
+    const user = userEvent.setup();
+    const onCerrar = vi.fn();
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout");
+    vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    const origShare = (navigator as unknown as { share?: unknown }).share;
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+
+    try {
+      const { unmount } = render(
+        <DialogoCompartir
+          compartido={COMPARTIDO_1}
+          origenApp="https://app.ejemplo.com"
+          cliente="Sra. López"
+          folio="CL-01"
+          taller="Vidriería Norte"
+          total={1740}
+          actualizado={false}
+          onNuevoEnlace={vi.fn(async () => null)}
+          onRevocar={vi.fn(async () => true)}
+          onCerrar={onCerrar}
+        />,
+      );
+
+      const dialogo = screen.getByRole("dialog");
+      expect(screen.getByLabelText(/WhatsApp del cliente/i)).toHaveValue("");
+      // Sin navigator.share no aparece "Más opciones"
+      expect(within(dialogo).queryByRole("button", { name: /Más opciones/i })).not.toBeInTheDocument();
+
+      // Enviar por WhatsApp cuando el enlace YA está en el mensaje no muestra "Agregamos el enlace..."
+      await user.click(within(dialogo).getByRole("button", { name: /Enviar por WhatsApp/i }));
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("Agregamos el enlace al final del mensaje")).not.toBeInTheDocument();
+
+      // Copiar enlace -> icono lucide-check solo en botón Copiar enlace; luego copiar mensaje -> limpia timer previo
+      await user.click(within(dialogo).getByRole("button", { name: /Copiar enlace/i }));
+      const btnEnlaceCopiado = await within(dialogo).findByRole("button", { name: "Copiado" });
+      expect(btnEnlaceCopiado.querySelector("svg.lucide-check")).toBeTruthy();
+
+      await user.click(within(dialogo).getByRole("button", { name: /Copiar mensaje/i }));
+      expect(clearTimeoutSpy).toHaveBeenCalled();
+
+      // Teclas distintas de Tab/Escape y Tab en elemento intermedio no cierran ni atrapan indebidamente
+      const ta = screen.getByLabelText(/Mensaje para tu cliente/i);
+      ta.focus();
+      fireEvent.keyDown(document, { key: "a" });
+      fireEvent.keyDown(document, { key: "Tab", shiftKey: false });
+      expect(onCerrar).not.toHaveBeenCalled();
+
+      // onNuevoEnlace retornando null no muestra aviso ni altera el mensaje
+      await user.click(within(dialogo).getByRole("button", { name: /Generar enlace nuevo/i }));
+      await user.click(within(dialogo).getByRole("button", { name: /Confirmar enlace nuevo/i }));
+      expect(
+        screen.queryByText("Generamos un enlace nuevo y actualizamos el mensaje."),
+      ).not.toBeInTheDocument();
+
+      // onRevocar retornando true sí llama onCerrar
+      await user.click(within(dialogo).getByRole("button", { name: /Dejar de compartir/i }));
+      await user.click(within(dialogo).getByRole("button", { name: /Confirmar dejar de compartir/i }));
+      expect(onCerrar).toHaveBeenCalledTimes(1);
+
+      // Al desmontar limpia listener y timer activo
+      unmount();
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(onCerrar).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(navigator, "share", { value: origShare, configurable: true });
+    }
+
+    // CampoCliente con soloLectura por defecto, cliente=null, trim, foco y >120 caracteres
+    const onGuardarCli = vi.fn(async () => null);
+    render(<CampoCliente cliente={null} onGuardar={onGuardarCli} />);
+    await user.click(screen.getByRole("button", { name: /Agregar nombre del cliente/i }));
+    const inp = screen.getByLabelText(/Cliente:/i);
+    expect(document.activeElement).toBe(inp);
+    expect(inp).toHaveValue("");
+    await user.type(inp, "  Arq. Díaz  ");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(onGuardarCli).toHaveBeenCalledWith("Arq. Díaz");
+
+    // TablaPartidasPublica: filas pares/impares, tarjeta móvil y medidas de vidrio/perfil
+    const { container } = render(
+      <TablaPartidasPublica
+        partidas={[
+          {
+            numero: 1,
+            concepto: "Ventana corrediza",
+            cantidad: 2,
+            anchoMm: 1500,
+            altoMm: 1200,
+            medidas: "1.50 m × 1.20 m",
+            linea: 'Línea 2"',
+            acabado: "Natural",
+            vidrio: "Claro 6 mm",
+            areaVidrioM2: 3.6,
+            metrosLinealesPerfil: 10.8,
+            precioUnitario: 1250,
+            importe: 2500,
+          },
+          {
+            numero: 2,
+            concepto: "Puerta abatible",
+            cantidad: 1,
+            anchoMm: 900,
+            altoMm: 2100,
+            medidas: "0.90 m × 2.10 m",
+            linea: 'Línea 3"',
+            acabado: "Negro",
+            vidrio: "Templado 6 mm",
+            areaVidrioM2: 1.89,
+            metrosLinealesPerfil: 6.0,
+            precioUnitario: 3200,
+            importe: 3200,
+          },
+        ]}
+      />,
+    );
+    const filas = container.querySelectorAll("tbody tr");
+    expect(filas).toHaveLength(2);
+    expect(filas[0].className).toContain("bg-superficie");
+    expect(filas[1].className).toContain("bg-fondo");
+    expect(screen.getAllByText(/Vidrio 3\.60 m² · Perfil 10\.80 ml/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Puerta abatible").length).toBeGreaterThanOrEqual(2);
   });
 });

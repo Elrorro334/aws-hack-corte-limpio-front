@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, FileText, LogOut, Plus } from "lucide-react";
+import { Building2, FileText, LogOut, Plus, Tags } from "lucide-react";
 
 function estiloEnlaceNav(activo: boolean): string {
   if (activo) {
@@ -18,6 +18,7 @@ export function Encabezado() {
   const enCotizaciones =
     pathname === "/cotizaciones" || (pathname?.startsWith("/cotizaciones/") ?? false);
   const enCotizar = pathname === "/cotizar" || (pathname?.startsWith("/cotizar/") ?? false);
+  const enCatalogo = pathname === "/catalogo" || (pathname?.startsWith("/catalogo/") ?? false);
   const enPerfil = pathname === "/perfil" || (pathname?.startsWith("/perfil/") ?? false);
 
   const contenidoMarca = (
@@ -71,6 +72,14 @@ export function Encabezado() {
             >
               <Plus className="h-4 w-4 text-marca-azul" aria-hidden="true" />
               <span>Nueva cotización</span>
+            </Link>
+            <Link
+              href="/catalogo"
+              aria-current={enCatalogo ? "page" : undefined}
+              className={estiloEnlaceNav(enCatalogo)}
+            >
+              <Tags className="h-4 w-4 text-marca-azul" aria-hidden="true" />
+              <span>Mi catálogo</span>
             </Link>
             <Link
               href="/perfil"

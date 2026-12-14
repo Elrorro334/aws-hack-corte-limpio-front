@@ -91,6 +91,13 @@ describe("shared/ui/Encabezado (EncabezadoApp)", () => {
     expect(screen.getByRole("link", { name: "Mis cotizaciones" })).not.toHaveAttribute(
       "aria-current",
     );
+
+    pathnameMock.mockReturnValue("/catalogo");
+    rerender(<Encabezado />);
+    const enlaceCatalogo = screen.getByRole("link", { name: "Mi catálogo" });
+    expect(enlaceCatalogo).toHaveAttribute("href", "/catalogo");
+    expect(enlaceCatalogo).toHaveAttribute("aria-current", "page");
+    expect(enlaceCatalogo.className).toContain("bg-marca-azul-suave");
   });
 
   it("ocultaNavegacionPrivadaEnSesionCerrada", () => {

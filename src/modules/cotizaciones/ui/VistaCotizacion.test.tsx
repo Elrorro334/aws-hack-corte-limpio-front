@@ -605,4 +605,49 @@ describe("VistaCotizacion (/cotizaciones/[id])", () => {
     expect(screen.queryByText("Cotización archivada")).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Editar" })).toHaveLength(2);
   });
+
+  it("CA_006_06_ActualizarPreciosReenviaPartidasActualesYSeOcultaEnArchivadas", async () => {
+    const user = userEvent.setup();
+    const inicial = crearCotizacionCompleta();
+    const recalculada = {
+      ...inicial,
+      totales: { subtotal: 5000, ivaTasa: 0.16, iva: 800, total: 5800, moneda: "MXN" as const },
+    };
+    const actualizarPartidas = vi.fn(async () => exito(recalculada));
+    const casos = crearCasos({
+      obtenerCotizacion: vi.fn(async () => exito(inicial)),
+      actualizarPartidas,
+    });
+
+    const { unmount } = render(<VistaCotizacion id={inicial.id} casosUso={casos} />);
+    await user.click(await screen.findByRole("button", { name: /Actualizar precios/i }));
+    expect(
+      screen.getByText(/Se recalculará con los precios actuales de tu catálogo/i),
+    ).toBeInTheDocument();
+
+    // Cancelar cierra diálogo sin llamar al API
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(actualizarPartidas).not.toHaveBeenCalled();
+
+    // Confirmar reenvía las mismas partidas y pinta los nuevos totales del API
+    await user.click(screen.getByRole("button", { name: /Actualizar precios/i }));
+    await user.click(screen.getByRole("button", { name: "Confirmar recálculo" }));
+    await waitFor(() => {
+      expect(actualizarPartidas).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText("$5,800.00")).toBeInTheDocument();
+
+    unmount();
+
+    // Oculto en cotizaciones archivadas
+    const archivada = { ...crearCotizacionCompleta(), archivada: true };
+    render(
+      <VistaCotizacion
+        id={archivada.id}
+        casosUso={crearCasos({ obtenerCotizacion: vi.fn(async () => exito(archivada)) })}
+      />,
+    );
+    expect(await screen.findByText("Cotización archivada")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Actualizar precios/i })).not.toBeInTheDocument();
+  });
 });

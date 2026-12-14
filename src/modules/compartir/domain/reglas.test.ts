@@ -119,6 +119,7 @@ describe("compartir/domain/reglas (T-003)", () => {
     });
     expect(normalizarTelefono("12345678901").ok).toBe(false);
     expect(normalizarTelefono("515512345678").ok).toBe(false);
+    expect(normalizarTelefono("5255123456789").ok).toBe(false);
 
     expect(urlWhatsapp("Cotización 😊 áéí")).toBe(
       `https://wa.me/?text=${encodeURIComponent("Cotización 😊 áéí")}`,
@@ -129,6 +130,7 @@ describe("compartir/domain/reglas (T-003)", () => {
   it("sanitizarVolver_esTokenPublicoValido_y_textoVigencia", () => {
     expect(sanitizarVolver(" /cotizaciones/01ABC?a=1#h ")).toBe("/cotizaciones/01ABC?a=1#h");
     expect(sanitizarVolver("https://evil.com")).toBeNull();
+    expect(sanitizarVolver("https://evil.com/cotizaciones/1")).toBeNull();
     expect(sanitizarVolver("//evil.com/cotizaciones/1")).toBeNull();
     expect(sanitizarVolver("/cotizaciones/../evil")).toBeNull();
     expect(sanitizarVolver("/cotizaciones/1\\evil")).toBeNull();
@@ -147,8 +149,11 @@ describe("compartir/domain/reglas (T-003)", () => {
     expect(esTokenPublicoValido(`${"A".repeat(42)}!`)).toBe(false);
 
     expect(textoVigencia("2026-12-28")).toBe("28 de diciembre de 2026");
+    expect(textoVigencia("2026-01-05")).toBe("5 de enero de 2026");
+    expect(textoVigencia("2026-12-28T02:00:00Z")).toBe("27 de diciembre de 2026");
     expect(textoVigencia("2026-12-28T18:00:00Z")).toBe("28 de diciembre de 2026");
     expect(textoVigencia("x2026-12-28")).toBe("x2026-12-28");
+    expect(textoVigencia("2026-12-28x")).toBe("2026-12-28x");
     expect(textoVigencia("no-fecha")).toBe("no-fecha");
   });
 });

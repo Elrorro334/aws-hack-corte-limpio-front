@@ -10,6 +10,8 @@ export function esRutaPrivada(pathname: string): boolean {
     pathname.startsWith("/cotizar/") ||
     pathname.startsWith("/cotizaciones") ||
     pathname === "/perfil" ||
-    pathname.startsWith("/perfil/")
+    pathname.startsWith("/perfil/") ||
+    pathname === "/catalogo" ||
+    pathname.startsWith("/catalogo/")
   );
 }
