@@ -106,6 +106,9 @@ export function respuestaSinCache<T>(resultado: RespuestaBackend<T>): NextRespon
   if (resultado.retryAfter) {
     headers.set("Retry-After", resultado.retryAfter);
   }
+  if (resultado.status === 204) {
+    return new NextResponse(null, { status: 204, headers });
+  }
   return NextResponse.json(resultado.datos, { status: resultado.status, headers });
 }
 
