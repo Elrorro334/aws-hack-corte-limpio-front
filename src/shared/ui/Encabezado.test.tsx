@@ -83,6 +83,14 @@ describe("shared/ui/Encabezado (EncabezadoApp)", () => {
     expect(screen.getByRole("link", { name: "Nueva cotización" })).not.toHaveAttribute(
       "aria-current",
     );
+
+    pathnameMock.mockReturnValue("/perfil");
+    rerender(<Encabezado />);
+
+    expect(screen.getByRole("link", { name: "Mi taller" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Mis cotizaciones" })).not.toHaveAttribute(
+      "aria-current",
+    );
   });
 
   it("ocultaNavegacionPrivadaEnSesionCerrada", () => {

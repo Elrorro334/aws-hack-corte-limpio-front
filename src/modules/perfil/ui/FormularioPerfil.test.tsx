@@ -1,0 +1,161 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { exito, fallo } from "@/shared/core/result";
+import { crearCasosUsoPerfil } from "../application/casosUso";
+import type { PerfilGateway } from "../application/puertos";
+import type { PerfilTallerEntrada } from "../domain/modelos";
+import { PLANTILLA_MENSAJE_DEFECTO } from "../domain/reglas";
+import { FormularioPerfil } from "./FormularioPerfil";
+
+const { pushMock } = vi.hoisted(() => ({
+  pushMock: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock }),
+}));
+
+describe("perfil/ui/FormularioPerfil (CA-007-01, CA-007-02)", () => {
+  beforeEach(() => {
+    pushMock.mockReset();
+  });
+
+  it("CA_007_01_GuardaPerfilConTelefonoNormalizadoYRegresaACotizacionConCompartir", async () => {
+    const user = userEvent.setup();
+    let cuerpoEnviado: PerfilTallerEntrada | null = null;
+    const gateway: PerfilGateway = {
+      obtenerPerfil: vi.fn(async () => exito(null)),
+      guardarPerfil: vi.fn(async (entrada) => {
+        cuerpoEnviado = entrada;
+        return exito({
+          ...entrada,
+          vigenciaDias: entrada.vigenciaDias ?? 15,
+          plantillaMensaje: entrada.plantillaMensaje ?? PLANTILLA_MENSAJE_DEFECTO,
+          actualizadoEn: "2026-12-13T18:00:00Z",
+        });
+      }),
+    };
+
+    const casosUso = crearCasosUsoPerfil(gateway);
+    render(
+      <FormularioPerfil
+        perfilInicial={null}
+        volver="/cotizaciones/01JFA1234567890ABCDEFGHJKM"
+        casosUso={casosUso}
+      />,
+    );
+
+    expect(screen.getByRole("link", { name: "Volver a la cotización" })).toHaveAttribute(
+      "href",
+      "/cotizaciones/01JFA1234567890ABCDEFGHJKM",
+    );
+
+    await user.type(screen.getByLabelText(/Nombre del taller/i), "Aluminios El Corte");
+    await user.type(screen.getByLabelText(/Teléfono/i), "(55) 1234-5678");
+    await user.type(screen.getByLabelText(/Correo electrónico/i), "ventas@elcorte.mx");
+    await user.type(screen.getByLabelText(/Ciudad/i), "CDMX");
+    const vigencia = screen.getByLabelText(/Vigencia de las cotizaciones/i);
+    await user.clear(vigencia);
+    await user.type(vigencia, "20");
+    await user.type(screen.getByLabelText(/Condiciones comerciales/i), "50 % anticipo.");
+
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith(
+        "/cotizaciones/01JFA1234567890ABCDEFGHJKM?compartir=1",
+      );
+    });
+    expect(cuerpoEnviado).toMatchObject({
+      nombreTaller: "Aluminios El Corte",
+      telefono: "5512345678",
+      correo: "ventas@elcorte.mx",
+      ciudad: "CDMX",
+      vigenciaDias: 20,
+      condiciones: "50 % anticipo.",
+    });
+  });
+
+  it("CA_007_01_IgnoraVolverExternoYPermiteInsertarMarcadores", async () => {
+    const user = userEvent.setup();
+    const gateway: PerfilGateway = {
+      obtenerPerfil: vi.fn(async () => exito(null)),
+      guardarPerfil: vi.fn(async (entrada) =>
+        exito({
+          ...entrada,
+          vigenciaDias: entrada.vigenciaDias ?? 15,
+          plantillaMensaje: entrada.plantillaMensaje ?? PLANTILLA_MENSAJE_DEFECTO,
+          actualizadoEn: "2026-12-13T18:00:00Z",
+        }),
+      ),
+    };
+
+    const casosUso = crearCasosUsoPerfil(gateway);
+    render(
+      <FormularioPerfil
+        perfilInicial={{
+          nombreTaller: "Taller Inicial",
+          vigenciaDias: 15,
+          plantillaMensaje: "Hola {enlace}",
+          actualizadoEn: "2026-12-13T18:00:00Z",
+        }}
+        volver="https://evil.com"
+        casosUso={casosUso}
+      />,
+    );
+
+    expect(screen.queryByRole("link", { name: "Volver a la cotización" })).not.toBeInTheDocument();
+
+    const campoPlantilla = screen.getByLabelText(/Mensaje para WhatsApp/i) as HTMLTextAreaElement;
+    campoPlantilla.setSelectionRange(5, 5);
+    await user.click(screen.getByRole("button", { name: "+ {cliente}" }));
+    expect(campoPlantilla).toHaveValue("Hola {cliente}{enlace}");
+    expect(screen.getByLabelText("Vista previa del mensaje")).toHaveTextContent("Sra. María López");
+
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("Datos del taller guardados.");
+    });
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("CA_007_02_RechazaPlantillaSinEnlaceYMuestraErrorDelServidor", async () => {
+    const user = userEvent.setup();
+    const guardarSpy = vi.fn(async () =>
+      fallo({ codigo: "ERROR_INTERNO" as const, mensaje: "Error temporal al guardar." }),
+    );
+    const gateway: PerfilGateway = {
+      obtenerPerfil: vi.fn(async () => exito(null)),
+      guardarPerfil: guardarSpy,
+    };
+
+    const casosUso = crearCasosUsoPerfil(gateway);
+    render(
+      <FormularioPerfil
+        perfilInicial={{
+          nombreTaller: "Taller Norte",
+          vigenciaDias: 15,
+          plantillaMensaje: PLANTILLA_MENSAJE_DEFECTO,
+          actualizadoEn: "2026-12-13T18:00:00Z",
+        }}
+        casosUso={casosUso}
+      />,
+    );
+
+    const textarea = screen.getByLabelText(/Mensaje para WhatsApp/i);
+    await user.clear(textarea);
+    await user.type(textarea, "Hola cliente, te paso los datos.");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("{enlace}");
+
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+    expect(guardarSpy).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "+ {enlace}" }));
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Error temporal al guardar.");
+    });
+  });
+});
