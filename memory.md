@@ -4,7 +4,7 @@
 
 ## Estado actual
 
-- Fase: spec `001-cotizacion-copiloto` cerrada y desplegada en producción en AWS Amplify Hosting (`us-east-2`, `https://main.d1de0zouhttl5x.amplifyapp.com`) con CI/CD, StrykerJS (`92.00 %`), cobertura (`99.77 %` líneas, `98.75 %` ramas, `100 %` funciones), CodeQL, gitleaks, SBOM y smoke Playwright + axe en verde ([run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338)). Spec `004-mis-cotizaciones` implementada en PR #15.
+- Fase: spec `001-cotizacion-copiloto` cerrada y desplegada en producción en AWS Amplify Hosting (`us-east-2`, `https://main.d1de0zouhttl5x.amplifyapp.com`); spec `004-mis-cotizaciones` integrada (PR #15) y desplegada en producción con StrykerJS ≥ 90 % y smoke Playwright en verde ([run 49189090267](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49189090267)); spec `005-busqueda-filtros-resumen` implementada en `feature/005-busqueda-filtros-resumen` (`237` pruebas, `99.60 %` líneas/sentencias, `100 %` funciones, `96.86 %` ramas).
 - Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE `openid email profile` con cookies `__Host-` cifradas de 7 días para refresh y lectura tras expirar el access token de 1 h, `api/clienteBackend.ts`, `api/respuestaBff.ts` con límite de 16 KB, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, `amplify.yml` para Next.js 16 SSR, IaC con AWS CDK en C# (`infra/CorteLimpio.Front.Infra`) y CI/CD en `.github/workflows/{ci,codeql,despliegue}.yml`.
 
 ## Entorno
@@ -17,7 +17,7 @@
 | Repo frontend | https://github.com/Elrorro334/aws-hack-corte-limpio-front.git |
 | Repo backend | https://github.com/Elrorro334/aws-hack-corte-limpio-back.git |
 | Rama principal | `main` (única que despliega) |
-| Rama de trabajo actual | `main` |
+| Rama de trabajo actual | `feature/005-busqueda-filtros-resumen` |
 | Región AWS | `us-east-2` (US East, Ohio) |
 | Fecha de entrega | 2026-12-14 |
 | URL del frontend (Amplify `main`) | `https://main.d1de0zouhttl5x.amplifyapp.com` (app `d1de0zouhttl5x`, stack `CorteLimpioFrontStack`) |
@@ -54,10 +54,13 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 ## Bloqueos y riesgos abiertos
 
 - Ningún bloqueo abierto para la spec 001 (desplegada y verificada en producción).
-- Para la spec 004 queda pendiente integrar PR #15 y ejecutar T-013 (prueba E2E en producción con dos cuentas reales).
-- La spec 005 no se inicia hasta confirmar el despliegue del backend 0.4.0.
+- Spec 004 desplegada en producción ([run 49189090267](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49189090267)); queda pendiente ejecutar T-013 (prueba E2E en producción con dos cuentas reales).
+- Spec 005 implementada en `feature/005-busqueda-filtros-resumen` (contrato 0.4.0); queda pendiente revisión/CI/merge del PR, despliegue en Amplify y ejecutar T-010 (smoke contra producción) y T-012 (E2E con dos cuentas reales).
 
 ## Bitácora
+
+- 2026-12-13: `feature/005-busqueda-filtros-resumen` (Spec 005 T-001 a T-010, T-013): contrato OpenAPI 0.4.0 sincronizado del backend y tipos regenerados; dominio de filtros y fechas en `America/Mexico_City` (`validarFiltros`, `rangoAtajo`, `nombreMes`, `textoContador`); casos de uso `buscarCotizaciones` y `obtenerResumen` + `AbortSignal` en `http.ts` y gateway MSW; BFF `POST /api/cotizaciones/busquedas` (`Origin`, ≤ 2 KB, `zod` `.strict()`, `private, no-store`, sin registrar cuerpo) y `GET /api/cotizaciones/resumen` + `obtenerResumen` (`server-only`, `no-store`); UI `ResumenCotizaciones` (3 tarjetas-botón), `BarraFiltros` (buscador con debounce 400 ms + panel móvil), `ChipsFiltros`, `EstadoSinResultados`, `useBusquedaCotizaciones` (cancelación con `AbortController`, descarte de respuestas desordenadas, "Seguir buscando", sin `q` en URL ni storage), `useResumen` (refresco al archivar/restaurar) y `/cotizaciones` con `Promise.all` + esqueleto de alto reservado en `loading.tsx`; auditoría T-009 (0 hallazgos) y smoke `tests/smoke/busqueda-filtros.spec.ts`. `lint`, `tsc --noEmit`, `next build` (15 rutas dinámicas `ƒ`) y `test:cobertura` (237 pruebas, 99.60 % líneas/sentencias, 100 % funciones, 96.86 % ramas) en verde.
+- 2026-12-13: PR #15 (`feature/004-mis-cotizaciones`) integrado en `main` (`7cbb843`) y desplegado en AWS Amplify Hosting con CI completo (StrykerJS `91.05 %`) y smoke Playwright en verde ([run 49189090267](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49189090267)).
 
 - 2026-12-13: `feature/004-mis-cotizaciones` (Spec 004 T-001 a T-011, T-014): contrato OpenAPI 0.3.0 sincronizado con tipos regenerados; dominio (`ResumenCotizacion`, `formatearFechaRelativa`, `formatearFechaAbsoluta`, `textoPendientes`); casos de uso `listarCotizaciones` y `cambiarArchivo` y gateway MSW; BFF `GET /api/cotizaciones` (zod estricto, 1 renovación ante 401, `private, no-store`) y `PUT /api/cotizaciones/[id]/archivo` (`Origin` obligatorio, ULID, cuerpo ≤ 1 KB); Server Component `/cotizaciones` (`obtenerListaInicial` con `server-only`, `loading.tsx`, `error.tsx`, `metadata`), `ListaCotizaciones`, `TarjetaCotizacion`, `VistasCotizacion`, `EstadoVacio`, `AvisoDeshacer` (8 s con `aria-live`), `useCambiarArchivo`, `AvisoArchivada` + `soloLectura` en `VistaCotizacion`; `EncabezadoApp` con `aria-current="page"` y "Cerrar sesión" como `<a href="/api/auth/logout">` (`GET /api/auth/logout`), inicio y fallback `returnTo` hacia `/cotizaciones`; auditoría de seguridad T-010 (0 hallazgos en 50 archivos) y smoke Playwright en `tests/smoke/cotizaciones.spec.ts`. `lint`, `tsc --noEmit`, `next build` (todas las rutas de usuario en `ƒ`) y `test:cobertura` (186 pruebas, 99.52 % líneas/sentencias, 100 % funciones, 98.04 % ramas) en verde. Pendientes: CI completo + despliegue de PR y T-013 en producción con dos cuentas reales.
 - 2026-12-13: `docs/001-cierre-front`: cerrados `T-019`, `T-020`, `T-029`, `T-030` y `T-031` de la spec 001 con evidencia real de AWS Amplify (`d1de0zouhttl5x`, única rama `main`, `enableAutoBuild: false`, `enablePullRequestPreview: false`, `CORS_ORIGINS` verificado en `GET /api/v1/salud`), GitHub Actions `Despliegue` ([run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338): `115/115` pruebas, `99.77 %` líneas, `92.00 %` StrykerJS, `0` vulnerabilidades, SBOM y smoke Playwright + axe `4 passed`) y `CodeQL` ([run 49177287337](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287337)).

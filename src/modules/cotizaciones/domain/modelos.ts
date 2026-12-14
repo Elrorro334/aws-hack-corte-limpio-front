@@ -77,6 +77,39 @@ export interface PaginaCotizaciones {
   siguienteCursor?: string;
 }
 
+export type EstadoFiltroCotizacion = "todas" | "completas" | "por_completar";
+
+export type AtajoFecha = "este_mes" | "mes_pasado" | "ultimos_90_dias";
+
+export interface FiltrosCotizaciones {
+  q?: string;
+  estado?: EstadoFiltroCotizacion;
+  desde?: string;
+  hasta?: string;
+  archivadas?: boolean;
+}
+
+export interface ResultadoBusquedaCotizaciones {
+  cotizaciones: ResumenCotizacion[];
+  siguienteCursor?: string;
+  revisionCompleta: boolean;
+}
+
+export interface ResumenMensualCotizaciones {
+  periodo: string;
+  cotizaciones: number;
+  totalCotizado: number;
+  moneda: "MXN";
+}
+
+export interface ResumenCotizacionesUsuario {
+  activas: number;
+  archivadas: number;
+  porCompletar: number;
+  completo: boolean;
+  mes: ResumenMensualCotizaciones;
+}
+
 export interface MaterialCatalogo {
   clave: string;
   nombre: string;

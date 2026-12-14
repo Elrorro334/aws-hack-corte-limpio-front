@@ -11,7 +11,8 @@ export type CodigoError =
   | "IDEMPOTENCIA_EN_CONFLICTO"
   | "ERROR_INTERNO"
   | "TIEMPO_AGOTADO"
-  | "RED_NO_DISPONIBLE";
+  | "RED_NO_DISPONIBLE"
+  | "SOLICITUD_CANCELADA";
 
 export interface ErrorAplicacion {
   readonly codigo: CodigoError;

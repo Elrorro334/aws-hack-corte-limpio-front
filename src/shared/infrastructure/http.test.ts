@@ -128,4 +128,44 @@ describe("shared/infrastructure/http", () => {
     expect(clearSpy).toHaveBeenCalled();
     clearSpy.mockRestore();
   });
+
+  it("cancelacionConSignalExternaDevuelveSolicitudCancelada", async () => {
+    // Señal abortada previamente
+    const preAbort = new AbortController();
+    preAbort.abort();
+    const resPre = await ejecutarFetchJson("http://localhost/recurso", {
+      method: "GET",
+      signal: preAbort.signal,
+    });
+    expect(resPre).toEqual({
+      ok: false,
+      error: {
+        codigo: "SOLICITUD_CANCELADA",
+        mensaje: "Solicitud cancelada.",
+      },
+    });
+
+    // Señal abortada mientras la petición está en curso
+    const enCurso = new AbortController();
+    server.use(
+      http.get("http://localhost/recurso-lento", async () => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return HttpResponse.json({ ok: 1 });
+      }),
+    );
+
+    const promesa = ejecutarFetchJson("http://localhost/recurso-lento", {
+      method: "GET",
+      signal: enCurso.signal,
+    });
+    enCurso.abort();
+    const resEnCurso = await promesa;
+    expect(resEnCurso).toEqual({
+      ok: false,
+      error: {
+        codigo: "SOLICITUD_CANCELADA",
+        mensaje: "Solicitud cancelada.",
+      },
+    });
+  });
 });

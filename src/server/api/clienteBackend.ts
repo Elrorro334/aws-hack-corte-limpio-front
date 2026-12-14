@@ -12,6 +12,8 @@ export type CatalogoBackendDto = components["schemas"]["Catalogo"];
 export type GenerarBorradorBackendDto = components["schemas"]["GenerarBorradorSolicitud"];
 export type ActualizarPartidasBackendDto = components["schemas"]["ActualizarPartidasSolicitud"];
 export type CambiarArchivoBackendDto = components["schemas"]["CambiarArchivoSolicitud"];
+export type ResultadoBusquedaBackendDto = components["schemas"]["ResultadoBusqueda"];
+export type ResumenCotizacionesBackendDto = components["schemas"]["ResumenCotizaciones"];
 
 export interface RespuestaBackend<T> {
   status: number;

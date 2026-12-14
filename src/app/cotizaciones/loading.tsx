@@ -12,6 +12,22 @@ export default function CargandoCotizaciones() {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((indice) => (
+          <div
+            key={indice}
+            className="min-h-[104px] animate-pulse rounded-xl border border-borde bg-superficie p-4 motion-reduce:animate-none"
+          >
+            <div className="h-3 w-20 rounded bg-borde" />
+            <div className="mt-4 h-6 w-36 rounded bg-borde" />
+          </div>
+        ))}
+      </div>
+
+      <div className="min-h-[76px] animate-pulse rounded-xl border border-borde bg-superficie p-4 motion-reduce:animate-none">
+        <div className="h-11 w-full rounded-lg bg-fondo" />
+      </div>
+
       <div className="space-y-3">
         {[0, 1, 2].map((indice) => (
           <div

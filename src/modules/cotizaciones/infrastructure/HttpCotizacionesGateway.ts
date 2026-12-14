@@ -2,6 +2,7 @@ import { exito, type Result } from "@/shared/core/result";
 import type { components } from "@/shared/infrastructure/api/tipos";
 import { ejecutarFetchJson, TIMEOUT_DEFECTO_MS } from "@/shared/infrastructure/http";
 import type {
+  ConsultaBusqueda,
   ConsultaListado,
   CotizacionesGateway,
   SolicitudGenerarBorrador,
@@ -11,20 +12,27 @@ import type {
   MaterialCatalogo,
   PaginaCotizaciones,
   PartidaEntrada,
+  ResultadoBusquedaCotizaciones,
+  ResumenCotizacionesUsuario,
 } from "../domain/modelos";
 import {
   mapearCatalogo,
   mapearCotizacion,
   mapearPaginaCotizaciones,
   mapearPartidaEntradaADto,
+  mapearResultadoBusqueda,
+  mapearResumenUsuario,
   type CatalogoDto,
   type CotizacionDto,
   type ListaCotizacionesDto,
+  type ResultadoBusquedaDto,
+  type ResumenCotizacionesDto,
 } from "./mapeadores";
 
 type GenerarBorradorBody = components["schemas"]["GenerarBorradorSolicitud"];
 type ActualizarPartidasBody = components["schemas"]["ActualizarPartidasSolicitud"];
 type CambiarArchivoBody = components["schemas"]["CambiarArchivoSolicitud"];
+type BuscarCotizacionesBody = components["schemas"]["BuscarCotizacionesSolicitud"];
 
 const LIMITE_LISTADO_DEFECTO = 20;
 
@@ -107,6 +115,35 @@ export class HttpCotizacionesGateway implements CotizacionesGateway {
       },
     );
     return res.ok ? exito(mapearCotizacion(res.valor)) : res;
+  }
+
+  async buscarCotizaciones(
+    consulta: ConsultaBusqueda,
+  ): Promise<Result<ResultadoBusquedaCotizaciones>> {
+    const cuerpo: BuscarCotizacionesBody = {
+      estado: consulta.estado ?? "todas",
+      archivadas: consulta.archivadas ?? false,
+      limite: consulta.limite ?? LIMITE_LISTADO_DEFECTO,
+      ...(consulta.q ? { q: consulta.q } : {}),
+      ...(consulta.desde ? { desde: consulta.desde } : {}),
+      ...(consulta.hasta ? { hasta: consulta.hasta } : {}),
+      ...(consulta.cursor ? { cursor: consulta.cursor } : {}),
+    };
+
+    const res = await this.conRenovacion<ResultadoBusquedaDto>("/api/cotizaciones/busquedas", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpo),
+      signal: consulta.signal,
+    });
+    return res.ok ? exito(mapearResultadoBusqueda(res.valor)) : res;
+  }
+
+  async obtenerResumen(): Promise<Result<ResumenCotizacionesUsuario>> {
+    const res = await this.conRenovacion<ResumenCotizacionesDto>("/api/cotizaciones/resumen", {
+      method: "GET",
+    });
+    return res.ok ? exito(mapearResumenUsuario(res.valor)) : res;
   }
 
   private async conRenovacion<T>(url: string, init: RequestInit): Promise<Result<T>> {

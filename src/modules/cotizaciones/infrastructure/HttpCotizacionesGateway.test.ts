@@ -461,9 +461,11 @@ describe("HttpCotizacionesGateway (MSW)", () => {
 
     try {
       const urls: string[] = [];
+      const metodos: string[] = [];
       server.use(
         http.get("http://localhost/api/cotizaciones", ({ request }) => {
           urls.push(new URL(request.url).search);
+          metodos.push(request.method);
           return HttpResponse.json({
             cotizaciones: [
               {
@@ -502,6 +504,7 @@ describe("HttpCotizacionesGateway (MSW)", () => {
         "?limite=15&archivadas=true&cursor=cur_1",
         "?limite=20&archivadas=false",
       ]);
+      expect(metodos).toEqual(["GET", "GET", "GET"]);
 
       server.use(
         http.get("http://localhost/api/cotizaciones", () =>
@@ -530,8 +533,12 @@ describe("HttpCotizacionesGateway (MSW)", () => {
 
     try {
       let cuerpoEnviado: unknown = null;
+      let metodoArchivo = "";
+      let contentTypeArchivo: string | null = null;
       server.use(
         http.put(`http://localhost/api/cotizaciones/${COTIZACION_EJEMPLO.id}/archivo`, async ({ request }) => {
+          metodoArchivo = request.method;
+          contentTypeArchivo = request.headers.get("Content-Type");
           cuerpoEnviado = await request.json();
           return HttpResponse.json({
             ...COTIZACION_EJEMPLO,
@@ -544,12 +551,157 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       const gateway = new HttpCotizacionesGateway(5000);
       const res = await gateway.cambiarArchivo(COTIZACION_EJEMPLO.id, true);
 
+      expect(metodoArchivo).toBe("PUT");
+      expect(contentTypeArchivo).toBe("application/json");
       expect(cuerpoEnviado).toEqual({ archivada: true });
       expect(res.ok).toBe(true);
       if (res.ok) {
         expect(res.valor.archivada).toBe(true);
         expect(res.valor.archivadaEn).toBe("2026-12-13T18:00:00Z");
       }
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("buscarCotizaciones_EnviaPostConCuerpoEstrictoPropagaAbortSignalYTraduceErrores", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" && input.startsWith("/") ? `http://localhost${input}` : input;
+      return originalFetch(url, init);
+    }) as typeof fetch;
+
+    try {
+      const cuerpos: unknown[] = [];
+      let contentTypeBusq: string | null = null;
+      server.use(
+        http.post("http://localhost/api/cotizaciones/busquedas", async ({ request }) => {
+          contentTypeBusq = request.headers.get("Content-Type");
+          cuerpos.push(await request.json());
+          return HttpResponse.json({
+            cotizaciones: [
+              {
+                id: "01JF0000000000000000000001",
+                cliente: "Martínez",
+                descripcionCorta: "2 ventanas",
+                estado: "borrador",
+                archivada: false,
+                numeroPartidas: 1,
+                partidasPendientes: 0,
+                total: 2500,
+                moneda: "MXN",
+                creadaEn: "2026-12-13T10:00:00Z",
+                actualizadaEn: null,
+              },
+            ],
+            siguienteCursor: "cur-busq",
+            revisionCompleta: false,
+          });
+        }),
+      );
+
+      const gateway = new HttpCotizacionesGateway(5000);
+      const r1 = await gateway.buscarCotizaciones({
+        q: "martinez",
+        estado: "por_completar",
+        desde: "2026-12-01",
+        hasta: "2026-12-13",
+        archivadas: false,
+        cursor: "cur-0",
+        limite: 10,
+      });
+      expect(r1.ok).toBe(true);
+      if (r1.ok) {
+        expect(r1.valor.cotizaciones).toHaveLength(1);
+        expect(r1.valor.siguienteCursor).toBe("cur-busq");
+        expect(r1.valor.revisionCompleta).toBe(false);
+      }
+      expect(contentTypeBusq).toBe("application/json");
+      expect(cuerpos[0]).toEqual({
+        q: "martinez",
+        estado: "por_completar",
+        desde: "2026-12-01",
+        hasta: "2026-12-13",
+        archivadas: false,
+        cursor: "cur-0",
+        limite: 10,
+      });
+
+      // Valores por defecto cuando se omiten estado, archivadas y limite
+      await gateway.buscarCotizaciones({ q: "ventana" });
+      expect(cuerpos[1]).toEqual({
+        q: "ventana",
+        estado: "todas",
+        archivadas: false,
+        limite: 20,
+      });
+
+      // Señal ya abortada cancela sin llamar a red
+      const controladorYaAbortado = new AbortController();
+      controladorYaAbortado.abort();
+      const cancelada = await gateway.buscarCotizaciones({
+        q: "algo",
+        signal: controladorYaAbortado.signal,
+      });
+      expect(cancelada).toEqual({
+        ok: false,
+        error: { codigo: "SOLICITUD_CANCELADA", mensaje: "Solicitud cancelada." },
+      });
+
+      // Error 400 se traduce
+      server.use(
+        http.post("http://localhost/api/cotizaciones/busquedas", () =>
+          HttpResponse.json(
+            { codigo: "PARAMETROS_INVALIDOS", mensaje: "Filtros inválidos.", solicitudId: "req-b" },
+            { status: 400 },
+          ),
+        ),
+      );
+      const rErr = await gateway.buscarCotizaciones({ q: "ok" });
+      expect(rErr).toEqual({
+        ok: false,
+        error: { codigo: "PARAMETROS_INVALIDOS", mensaje: "Filtros inválidos.", solicitudId: "req-b" },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("obtenerResumen_EnviaGetYMapeaResumenMensual", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" && input.startsWith("/") ? `http://localhost${input}` : input;
+      return originalFetch(url, init);
+    }) as typeof fetch;
+
+    try {
+      let metodoResumen = "";
+      server.use(
+        http.get("http://localhost/api/cotizaciones/resumen", ({ request }) => {
+          metodoResumen = request.method;
+          return HttpResponse.json({
+            activas: 12,
+            archivadas: 2,
+            porCompletar: 3,
+            completo: true,
+            mes: { periodo: "2026-12", cotizaciones: 4, totalCotizado: 45000, moneda: "MXN" },
+          });
+        }),
+      );
+
+      const gateway = new HttpCotizacionesGateway(5000);
+      const res = await gateway.obtenerResumen();
+      expect(metodoResumen).toBe("GET");
+      expect(res).toEqual({
+        ok: true,
+        valor: {
+          activas: 12,
+          archivadas: 2,
+          porCompletar: 3,
+          completo: true,
+          mes: { periodo: "2026-12", cotizaciones: 4, totalCotizado: 45000, moneda: "MXN" },
+        },
+      });
     } finally {
       globalThis.fetch = originalFetch;
     }

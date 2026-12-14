@@ -55,6 +55,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cotizaciones/busquedas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Busca y filtra cotizaciones del usuario autenticado
+         * @description Se usa POST para que el texto buscado, que puede traer nombres de clientes, no viaje en la URL ni en registros de acceso. No modifica datos.
+         */
+        post: operations["buscarCotizaciones"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cotizaciones/resumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contadores de cotizaciones y total cotizado del mes en curso (America/Mexico_City) */
+        get: operations["obtenerResumenCotizaciones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cotizaciones/borradores": {
         parameters: {
             query?: never;
@@ -162,6 +199,52 @@ export interface components {
             creadaEn: string;
             /** Format: date-time */
             actualizadaEn?: string | null;
+        };
+        BuscarCotizacionesSolicitud: {
+            /** @description Texto a buscar en cliente o descripción. Se compara sin acentos, sin distinguir mayúsculas y con espacios colapsados. */
+            q?: string;
+            /**
+             * @default todas
+             * @enum {string}
+             */
+            estado: "todas" | "completas" | "por_completar";
+            /**
+             * Format: date
+             * @description Fecha inicial inclusiva (YYYY-MM-DD) en America/Mexico_City.
+             */
+            desde?: string;
+            /**
+             * Format: date
+             * @description Fecha final inclusiva (YYYY-MM-DD) en America/Mexico_City. No puede ser posterior a hoy; el rango máximo es de 366 días.
+             */
+            hasta?: string;
+            /** @default false */
+            archivadas: boolean;
+            /** @default 20 */
+            limite: number;
+            /** @description Cursor devuelto por una búsqueda anterior con los mismos filtros. Con otros filtros responde 400. */
+            cursor?: string;
+        };
+        ResultadoBusqueda: {
+            cotizaciones: components["schemas"]["ResumenCotizacion"][];
+            siguienteCursor?: string;
+            /** @description false cuando se alcanzó el tope de lecturas y quedan cotizaciones por revisar; el cliente puede seguir con siguienteCursor. */
+            revisionCompleta: boolean;
+        };
+        ResumenCotizaciones: {
+            activas: number;
+            archivadas: number;
+            /** @description Activas con al menos una partida incompleta o sin precio. */
+            porCompletar: number;
+            /** @description false cuando el conteo se detuvo en el tope de lecturas; los valores son mínimos. */
+            completo: boolean;
+            mes: {
+                periodo: string;
+                cotizaciones: number;
+                totalCotizado: number;
+                /** @enum {string} */
+                moneda: "MXN";
+            };
         };
         PartidaEntrada: {
             id?: string;
@@ -426,6 +509,57 @@ export interface operations {
                 };
             };
             400: components["responses"]["ParametrosInvalidos"];
+            401: components["responses"]["NoAutenticado"];
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    buscarCotizaciones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuscarCotizacionesSolicitud"];
+            };
+        };
+        responses: {
+            /** @description Resultados que cumplen todos los filtros, en orden cronológico descendente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoBusqueda"];
+                };
+            };
+            400: components["responses"]["ParametrosInvalidos"];
+            401: components["responses"]["NoAutenticado"];
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    obtenerResumenCotizaciones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumen del usuario autenticado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenCotizaciones"];
+                };
+            };
             401: components["responses"]["NoAutenticado"];
             429: components["responses"]["LimiteExcedido"];
             500: components["responses"]["ErrorInterno"];

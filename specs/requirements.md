@@ -45,7 +45,7 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-001-12 | Catálogo cacheado 5 min; cotizaciones `no-store` | 001 | Verificado | T-025, T-026 |
 | NFR-001-13 | Cumplir los NFR transversales | 001 | Verificado | T-031 |
 
-## Spec 004 (implementada, pendiente despliegue y T-013)
+## Spec 004 (desplegada en producción, pendiente T-013)
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
@@ -79,31 +79,31 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-004-15 | Isotipo en el encabezado con `next/image` | 004 | Implementado | T-000 |
 | NFR-004-16 | `Readonly<Props>`, `await searchParams`, `private, no-store` | 004 | Implementado | T-004, T-005, T-006 |
 
-## Spec 005 (borrador)
+## Spec 005 (implementada, pendiente despliegue y T-012)
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
-| FR-005-01 | Resumen con tres tarjetas | 005 | Propuesto | T-006 |
-| FR-005-02 | Conteo parcial | 005 | Propuesto | T-002, T-006 |
-| FR-005-03 | Tarjetas que aplican filtros | 005 | Propuesto | T-006 |
-| FR-005-04 | Buscador con debounce de 400 ms | 005 | Propuesto | T-007 |
-| FR-005-05 | Estado y fechas en la URL | 005 | Propuesto | T-007 |
-| FR-005-06 | Chips y "Limpiar todo" | 005 | Propuesto | T-007 |
-| FR-005-07 | Estado sin resultados | 005 | Propuesto | T-007 |
-| FR-005-08 | "Seguir buscando" | 005 | Propuesto | T-007 |
-| FR-005-09 | Resumen actualizado al archivar o restaurar | 005 | Propuesto | T-008 |
-| FR-005-10 | Filtros desde la URL en el render del servidor | 005 | Propuesto | T-008 |
-| FR-005-11 | Validación de rango en el cliente | 005 | Propuesto | T-002, T-007 |
-| NFR-005-01 | BFF con `zod` estricto y `Origin` | 005 | Propuesto | T-004 |
-| NFR-005-02 | Texto buscado fuera de URL, almacenamiento y logs | 005 | Propuesto | T-004, T-007, T-009 |
-| NFR-005-03 | `private, no-store` sin caché de Next.js | 005 | Propuesto | T-004, T-005 |
-| NFR-005-04 | Resumen y lista en paralelo en el servidor | 005 | Propuesto | T-005, T-008 |
-| NFR-005-05 | Cancelación y descarte de respuestas viejas | 005 | Propuesto | T-003, T-007 |
-| NFR-005-06 | WCAG 2.2 AA en resumen y filtros | 005 | Propuesto | T-006, T-007, T-010 |
-| NFR-005-07 | Paleta de marca | 005 | Propuesto | T-006, T-009 |
-| NFR-005-08 | 360 px con panel de filtros | 005 | Propuesto | T-007, T-010 |
-| NFR-005-09 | Esqueleto y CLS menor a 0.1 | 005 | Propuesto | T-008, T-010 |
-| NFR-005-10 | `Readonly<Props>`, `await searchParams`, fechas en CDMX | 005 | Propuesto | T-002, T-008 |
+| FR-005-01 | Resumen con tres tarjetas | 005 | Implementado | T-006 |
+| FR-005-02 | Conteo parcial | 005 | Implementado | T-002, T-006 |
+| FR-005-03 | Tarjetas que aplican filtros | 005 | Implementado | T-006 |
+| FR-005-04 | Buscador con debounce de 400 ms | 005 | Implementado | T-007 |
+| FR-005-05 | Estado y fechas en la URL | 005 | Implementado | T-007 |
+| FR-005-06 | Chips y "Limpiar todo" | 005 | Implementado | T-007 |
+| FR-005-07 | Estado sin resultados | 005 | Implementado | T-007 |
+| FR-005-08 | "Seguir buscando" | 005 | Implementado | T-007 |
+| FR-005-09 | Resumen actualizado al archivar o restaurar | 005 | Implementado | T-008 |
+| FR-005-10 | Filtros desde la URL en el render del servidor | 005 | Implementado | T-008 |
+| FR-005-11 | Validación de rango en el cliente | 005 | Implementado | T-002, T-007 |
+| NFR-005-01 | BFF con `zod` estricto y `Origin` | 005 | Implementado | T-004 |
+| NFR-005-02 | Texto buscado fuera de URL, almacenamiento y logs | 005 | Implementado | T-004, T-007, T-009 |
+| NFR-005-03 | `private, no-store` sin caché de Next.js | 005 | Implementado | T-004, T-005 |
+| NFR-005-04 | Resumen y lista en paralelo en el servidor | 005 | Implementado | T-005, T-008 |
+| NFR-005-05 | Cancelación y descarte de respuestas viejas | 005 | Implementado | T-003, T-007 |
+| NFR-005-06 | WCAG 2.2 AA en resumen y filtros | 005 | Implementado | T-006, T-007, T-010 |
+| NFR-005-07 | Paleta de marca | 005 | Implementado | T-006, T-009 |
+| NFR-005-08 | 360 px con panel de filtros | 005 | Implementado | T-007, T-010 |
+| NFR-005-09 | Esqueleto y CLS menor a 0.1 | 005 | Implementado | T-008, T-010 |
+| NFR-005-10 | `Readonly<Props>`, `await searchParams`, fechas en CDMX | 005 | Implementado | T-002, T-008 |
 
 ## Transversales (aplican a toda spec)
 

@@ -45,13 +45,14 @@ export function verificarAccesoBff(
 
 export const MAX_CUERPO_BYTES = 16 * 1024;
 export const MAX_CUERPO_ARCHIVO_BYTES = 1024;
+export const MAX_CUERPO_BUSQUEDA_BYTES = 2048;
 
 export async function leerJsonConLimite<T>(
   request: NextRequest,
   codigoError: "DESCRIPCION_INVALIDA" | "PARTIDAS_INVALIDAS" | "PARAMETROS_INVALIDOS",
   maxBytes = MAX_CUERPO_BYTES,
 ): Promise<{ ok: true; datos: T } | { ok: false; respuesta: NextResponse }> {
-  const etiquetaLimite = maxBytes === MAX_CUERPO_ARCHIVO_BYTES ? "1 KB" : "16 KB";
+  const etiquetaLimite = `${Math.round(maxBytes / 1024)} KB`;
   const contentLength = Number.parseInt(request.headers.get("content-length") ?? "", 10);
   if (Number.isFinite(contentLength) && contentLength > maxBytes) {
     return {
