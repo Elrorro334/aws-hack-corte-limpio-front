@@ -84,6 +84,14 @@ describe("shared/ui/Encabezado (EncabezadoApp)", () => {
       "aria-current",
     );
 
+    pathnameMock.mockReturnValue("/perfil");
+    rerender(<Encabezado />);
+
+    expect(screen.getByRole("link", { name: "Mi taller" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Mis cotizaciones" })).not.toHaveAttribute(
+      "aria-current",
+    );
+
     pathnameMock.mockReturnValue("/catalogo");
     rerender(<Encabezado />);
     const enlaceCatalogo = screen.getByRole("link", { name: "Mi catálogo" });

@@ -27,15 +27,31 @@ export function construirCsp(nonce: string, esProduccion = process.env.NODE_ENV 
   ].join("; ");
 }
 
+export function esRutaPublicaCotizacion(pathname: string): boolean {
+  return pathname === "/c" || pathname.startsWith("/c/");
+}
+
+export interface OpcionesEncabezadosSeguridad {
+  readonly esPublicaCotizacion?: boolean;
+}
+
 export function aplicarEncabezadosSeguridad(
   headers: Headers,
   nonce: string,
   esProduccion = process.env.NODE_ENV === "production",
+  opciones?: OpcionesEncabezadosSeguridad,
 ): void {
   headers.set("Content-Security-Policy", construirCsp(nonce, esProduccion));
   headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set(
+    "Referrer-Policy",
+    opciones?.esPublicaCotizacion ? "no-referrer" : "strict-origin-when-cross-origin",
+  );
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  if (opciones?.esPublicaCotizacion) {
+    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    headers.set("Cache-Control", "private, no-store");
+  }
 }

@@ -16,6 +16,7 @@
     "calidad": "npm run lint && npm run tipos && npm run test:cobertura && npm run test:mutacion"
   },
   "dependencies": {
+    "@react-pdf/renderer": "4.9.2",
     "jose": "^6.1.0",
     "lucide-react": "^0.511.0",
     "next": "^16.0.0",
@@ -45,6 +46,7 @@
     "jsdom": "^26.1.0",
     "msw": "^2.8.0",
     "openapi-typescript": "^7.8.0",
+    "pdf-parse": "2.4.5",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.8.3",
     "vitest": "^3.2.0"

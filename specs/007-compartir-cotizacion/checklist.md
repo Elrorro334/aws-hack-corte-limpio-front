@@ -11,14 +11,14 @@
 
 ## Criterios específicos de esta spec
 
-- [ ] Compartir bloqueado con pendientes y con acción para cada uno.
-- [ ] WhatsApp se abre con `wa.me` desde el gesto del usuario.
-- [ ] El número y el mensaje editado no salen del navegador.
-- [ ] `/c/*` sin sesión, con `noindex`, `no-referrer` y `no-store`.
-- [ ] Metadatos públicos sin cliente ni importes.
-- [ ] Página y PDF muestran importes idénticos a la instantánea.
-- [ ] PDF con encabezado repetido, numeración y leyenda de CFDI.
-- [ ] Ninguna URL existente cambió.
+- [x] Compartir bloqueado con pendientes y con acción para cada uno.
+- [x] WhatsApp se abre con `wa.me` desde el gesto del usuario.
+- [x] El número y el mensaje editado no salen del navegador.
+- [x] `/c/*` sin sesión, con `noindex`, `no-referrer` y `no-store`.
+- [x] Metadatos públicos sin cliente ni importes.
+- [x] Página y PDF muestran importes idénticos a la instantánea.
+- [x] PDF con encabezado repetido, numeración y leyenda de CFDI.
+- [x] Ninguna URL existente cambió.
 
 ## Definition of Done (DoD)
 
