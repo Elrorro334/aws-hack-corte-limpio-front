@@ -195,6 +195,7 @@ describe("perfil/ui/FormularioPerfil (CA-007-01, CA-007-02)", () => {
     expect(screen.getByLabelText(/Ciudad/i)).toHaveValue("Puebla");
     expect(screen.getByLabelText(/Vigencia de las cotizaciones/i)).toHaveValue(25);
     expect(screen.getByLabelText(/Mensaje para WhatsApp/i)).toHaveAttribute("aria-invalid", "false");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(
       screen.getByText(/Incluye siempre \{enlace\} para que tu cliente pueda abrir la cotización/i),
     ).toBeInTheDocument();
@@ -203,6 +204,10 @@ describe("perfil/ui/FormularioPerfil (CA-007-01, CA-007-02)", () => {
     await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
     expect(await screen.findByRole("status")).toHaveTextContent("Datos del taller guardados.");
     expect(screen.getByLabelText(/Teléfono/i)).toHaveValue("");
+
+    // Insertar marcador también limpia el mensaje de guardado
+    await user.click(screen.getByRole("button", { name: "+ {folio}" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
     // Editar cualquier campo limpia el mensaje de guardado
     await user.type(screen.getByLabelText(/Nombre del taller/i), " X");

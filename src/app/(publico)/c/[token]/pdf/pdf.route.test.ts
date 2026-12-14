@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 import { PDFParse } from "pdf-parse";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CotizacionPublicaDto, PartidaPublicaDto } from "@/server/publico/obtenerCotizacionPublica";
+import { DocumentoCotizacion } from "@/server/pdf/DocumentoCotizacion";
 import { estilosPdf } from "@/server/pdf/estilosPdf";
 import { generarPdfCotizacion } from "@/server/pdf/generarPdf";
 import { LIMITE_PUBLICO_MAX, reiniciarLimitePublico } from "@/server/seguridad/limiteIp";
@@ -206,9 +207,10 @@ describe("Route handler GET /c/[token]/pdf (T-011, T-012, CA-007-11..14)", () =>
       { params: Promise.resolve({ token: TOKEN }) },
     );
     expect(r503.status).toBe(503);
-    const body503 = (await r503.json()) as { codigo: string; mensaje: string };
-    expect(body503.codigo).toBe("ERROR_INTERNO");
-    expect(body503.mensaje).not.toContain("Error:");
+    expect(await r503.json()).toEqual({
+      codigo: "ERROR_INTERNO",
+      mensaje: "No pudimos generar el PDF en este momento. Intenta nuevamente.",
+    });
 
     // Solicitud 61 desde la misma IP -> 429 con Retry-After
     for (let i = 0; i < LIMITE_PUBLICO_MAX; i += 1) {
@@ -318,8 +320,11 @@ describe("Route handler GET /c/[token]/pdf (T-011, T-012, CA-007-11..14)", () =>
     expect(estilosPdf.pie.position).toBe("absolute");
     expect(estilosPdf.pie.textAlign).toBe("center");
 
-    // Llamada directa a generarPdfCotizacion reutiliza caché de logo
-    const pdfDirecto = await generarPdfCotizacion(crearInstantanea([crearPartida(1)]));
+    // Llamada directa a generarPdfCotizacion reutiliza caché de logo y DocumentoCotizacion asigna título y filas alternas
+    const inst2 = crearInstantanea([crearPartida(1), crearPartida(2)]);
+    const docEl = DocumentoCotizacion({ cotizacion: inst2 });
+    expect(docEl.props.title).toBe("Cotización CL-01ABCDEF");
+    const pdfDirecto = await generarPdfCotizacion(inst2);
     expect(pdfDirecto.subarray(0, 5).toString("ascii")).toBe("%PDF-");
   });
 });
