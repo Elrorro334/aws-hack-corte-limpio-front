@@ -429,7 +429,7 @@ describe("Flujo de compartir en VistaCotizacion (CA-007-03..08)", () => {
       fireEvent.keyDown(document, { key: "Tab", shiftKey: false });
       expect(document.activeElement).toBe(primero);
 
-      fireEvent.keyDown(document, { key: "Escape" });
+      await user.keyboard("{Escape}");
       expect(onCerrar).toHaveBeenCalledTimes(1);
 
       unmount();
@@ -594,7 +594,7 @@ describe("Flujo de compartir en VistaCotizacion (CA-007-03..08)", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
 
     // Cerrar diálogo enfoca de vuelta el botón Compartir
-    fireEvent.keyDown(document, { key: "Escape" });
+    await user.keyboard("{Escape}");
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
