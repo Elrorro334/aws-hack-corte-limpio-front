@@ -5,5 +5,11 @@ export const NOMBRE_COOKIE_PKCE_LOCAL = "corte-limpio-pkce";
 export const NOMBRE_COOKIE_LOGOUT = "corte-limpio-logout";
 
 export function esRutaPrivada(pathname: string): boolean {
-  return pathname === "/cotizar" || pathname.startsWith("/cotizar/") || pathname.startsWith("/cotizaciones");
+  return (
+    pathname === "/cotizar" ||
+    pathname.startsWith("/cotizar/") ||
+    pathname.startsWith("/cotizaciones") ||
+    pathname === "/catalogo" ||
+    pathname.startsWith("/catalogo/")
+  );
 }
