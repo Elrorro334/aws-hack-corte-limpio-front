@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { verificarAccesoBff } from "@/server/api/respuestaBff";
-import { obtenerCatalogoCacheado } from "@/server/cache/catalogo";
+import type { NextRequest } from "next/server";
+import type { CatalogoBackendDto } from "@/server/api/clienteBackend";
+import { responderConRenovacion, verificarAccesoBff } from "@/server/api/respuestaBff";
 
 export async function GET(request: NextRequest) {
   const acceso = verificarAccesoBff(request, false);
@@ -8,16 +8,9 @@ export async function GET(request: NextRequest) {
     return acceso.respuesta;
   }
 
-  const resultado = await obtenerCatalogoCacheado(acceso.sesion);
-  const headers = new Headers();
-  if (resultado.status === 200) {
-    headers.set("Cache-Control", "private, max-age=300");
-  } else {
-    headers.set("Cache-Control", "private, no-store");
-  }
-  if (resultado.retryAfter) {
-    headers.set("Retry-After", resultado.retryAfter);
-  }
-
-  return NextResponse.json(resultado.datos, { status: resultado.status, headers });
+  return responderConRenovacion<CatalogoBackendDto>(request, {
+    ruta: "/v1/catalogo",
+    metodo: "GET",
+    sesion: acceso.sesion,
+  });
 }

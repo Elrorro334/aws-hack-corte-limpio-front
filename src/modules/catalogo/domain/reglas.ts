@@ -11,10 +11,43 @@ export const MAX_ACABADOS_POR_LINEA = 10;
 export const NOMBRE_MATERIAL_RE = /^[\p{L}\p{N} .,/()"+×x-]+$/u;
 export const CLAVE_MATERIAL_RE = /^[a-z0-9_]{1,80}$/;
 
-const MILES_CON_PUNTO_RE = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/;
-const SOLO_COMA_DECIMAL_RE = /^\d+,\d{1,2}$/;
-const ENTERO_O_PUNTO_DECIMAL_RE = /^\d+(\.\d{1,2})?$/;
-const PORCENTAJE_DECIMAL_RE = /^-?\d+(\.\d{1,2})?$/;
+const SOLO_DIGITOS_RE = /^\d+$/;
+const UN_A_TRES_DIGITOS_RE = /^\d{1,3}$/;
+const TRES_DIGITOS_RE = /^\d{3}$/;
+const UNO_O_DOS_DIGITOS_RE = /^\d{1,2}$/;
+
+function esMilesConPunto(texto: string): boolean {
+  const partesPunto = texto.split(".");
+  if (partesPunto.length > 2) {
+    return false;
+  }
+  if (partesPunto.length === 2 && !UNO_O_DOS_DIGITOS_RE.test(partesPunto[1])) {
+    return false;
+  }
+  const grupos = partesPunto[0].split(",");
+  if (grupos.length < 2 || !UN_A_TRES_DIGITOS_RE.test(grupos[0])) {
+    return false;
+  }
+  return grupos.slice(1).every((g) => TRES_DIGITOS_RE.test(g));
+}
+
+function esSoloComaDecimal(texto: string): boolean {
+  const partes = texto.split(",");
+  return (
+    partes.length === 2 &&
+    SOLO_DIGITOS_RE.test(partes[0]) &&
+    UNO_O_DOS_DIGITOS_RE.test(partes[1])
+  );
+}
+
+function esDecimalConPunto(texto: string, permitirNegativo = false): boolean {
+  const sinSigno = permitirNegativo && texto.startsWith("-") ? texto.slice(1) : texto;
+  const partes = sinSigno.split(".");
+  if (partes.length > 2 || !SOLO_DIGITOS_RE.test(partes[0])) {
+    return false;
+  }
+  return partes.length === 1 || UNO_O_DOS_DIGITOS_RE.test(partes[1]);
+}
 
 function errorParametros(mensaje: string): Result<never> {
   return fallo({ codigo: "PARAMETROS_INVALIDOS", mensaje });
@@ -31,14 +64,14 @@ export function interpretarPrecio(texto: string): Result<number> {
   const tienePunto = sinSimbolo.includes(".");
 
   if (tieneComa && tienePunto) {
-    if (MILES_CON_PUNTO_RE.test(sinSimbolo)) {
+    if (esMilesConPunto(sinSimbolo)) {
       normalizado = sinSimbolo.replaceAll(",", "");
     }
   } else if (tieneComa) {
-    if (SOLO_COMA_DECIMAL_RE.test(sinSimbolo)) {
+    if (esSoloComaDecimal(sinSimbolo)) {
       normalizado = sinSimbolo.replace(",", ".");
     }
-  } else if (ENTERO_O_PUNTO_DECIMAL_RE.test(sinSimbolo)) {
+  } else if (esDecimalConPunto(sinSimbolo)) {
     normalizado = sinSimbolo;
   }
 
@@ -63,7 +96,7 @@ export function validarPorcentaje(entrada: string | number): Result<number> {
     .replace(/^\+/, "")
     .replace(",", ".");
 
-  if (!PORCENTAJE_DECIMAL_RE.test(limpio)) {
+  if (!esDecimalConPunto(limpio, true)) {
     return errorParametros("Escribe un porcentaje entre -50 y +100 (hasta 2 decimales).");
   }
 

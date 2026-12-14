@@ -38,7 +38,7 @@ function stubProduccionConSesion(): string {
 }
 
 describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
-  it("catalogo_SinSesion401_ConSesionCachea5Minutos", async () => {
+  it("catalogo_SinSesion401_ConSesionRespondePrivateNoStore", async () => {
     const cookie = stubProduccionConSesion();
 
     const sinSesion = await catalogoGet(new NextRequest("https://app.ejemplo.com/api/catalogo"));
@@ -67,8 +67,9 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
     const r2 = await catalogoGet(req2);
     expect(r1.status).toBe(200);
     expect(r2.status).toBe(200);
-    expect(r1.headers.get("Cache-Control")).toContain("max-age=300");
-    expect(hits).toBe(1);
+    expect(r1.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(r2.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(hits).toBe(2);
 
     limpiarCacheCatalogo();
     server.use(
