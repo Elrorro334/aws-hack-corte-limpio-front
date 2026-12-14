@@ -15,11 +15,11 @@ Desarrollo guiado por especificaciones (SDD). Cada funcionalidad vive en `specs/
 |----|------|--------|----------|
 | 001 | [Copiloto de cotización (interfaz)](001-cotizacion-copiloto/spec.md) | Desplegada | Incluida en 0.8.0 |
 | 002 | Base de conocimiento de manuales técnicos (RAG) | Borrador en el backend; sin spec de interfaz | Versión por asignar al aprobar |
-| 004 | [Mis cotizaciones (gestor e historial por usuario)](004-mis-cotizaciones/spec.md) | Desplegada; T-013 E2E pendiente | Incluida en 0.8.0 |
-| 005 | [Búsqueda, filtros y resumen de cotizaciones](005-busqueda-filtros-resumen/spec.md) | Desplegada; T-012 E2E pendiente | Incluida en 0.8.0 |
-| 006 | [Catálogo personal de precios, materiales y líneas](006-catalogo-personal/spec.md) | Desplegada; T-012 E2E pendiente | Incluida en 0.8.0 |
-| 007 | [Compartir por WhatsApp, vista pública y PDF membretado](007-compartir-cotizacion/spec.md) | Desplegada; verificación de PDF y E2E móvil pendientes | Incluida en 0.8.0 |
-| 008 | [Cotización conversacional con imágenes y dictado por voz](008-conversacion-imagenes-voz/spec.md) | Desplegada; T-014 en dispositivos reales pendiente | Incluida en 0.8.0 |
+| 004 | [Mis cotizaciones (gestor e historial por usuario)](004-mis-cotizaciones/spec.md) | Historial con dos cuentas validado manualmente (2026-12-14); T-013 E2E completo y smoke autenticado pendientes | Incluida en 0.8.0 |
+| 005 | [Búsqueda, filtros y resumen de cotizaciones](005-busqueda-filtros-resumen/spec.md) | Búsqueda y resumen validados manualmente (2026-12-14); T-012 E2E pendiente | Incluida en 0.8.0 |
+| 006 | [Catálogo personal de precios, materiales y líneas](006-catalogo-personal/spec.md) | Separación por cuenta validada manualmente (2026-12-14); T-012 E2E completo pendiente | Incluida en 0.8.0 |
+| 007 | [Compartir por WhatsApp, vista pública y PDF membretado](007-compartir-cotizacion/spec.md) | WhatsApp y vista pública validados manualmente (2026-12-14); descarga real del PDF y E2E móvil pendientes | Incluida en 0.8.0 |
+| 008 | [Cotización conversacional con imágenes y dictado por voz](008-conversacion-imagenes-voz/spec.md) | Imágenes en conversación validadas manualmente (2026-12-14); smoke autenticado y T-014 en dispositivos reales pendientes | Incluida en 0.8.0 |
 
 La [copia única de OpenAPI 0.8.0](001-cotizacion-copiloto/contracts/openapi.yaml) viene del backend y se sincronizó en el [PR #27](https://github.com/Elrorro334/aws-hack-corte-limpio-front/pull/27).
 

@@ -34,6 +34,8 @@
 
 ## Evidencia
 
+Validación manual acotada en producción por el dueño del proyecto (2026-12-14): búsqueda y resumen. No acredita el E2E completo con dos cuentas ni el smoke autenticado.
+
 | Criterio | Evidencia (enlace, comando, captura) |
 |----------|--------------------------------------|
 | CA-005-01 | `src/modules/cotizaciones/ui/ResumenCotizaciones.test.tsx` (`CA_005_01_MuestraTresTarjetasConTotalesYMesEnEspanol`) y `src/app/cotizaciones/cotizaciones.page.test.tsx`. |

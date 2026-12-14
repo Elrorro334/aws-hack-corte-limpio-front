@@ -1,7 +1,7 @@
 # Spec 008: Cotización conversacional con imágenes y dictado por voz (interfaz)
 
 - **ID:** 008-conversacion-imagenes-voz
-- **Estado:** Desplegada; verificación en dispositivos reales pendiente (T-014). El PR #27 sincronizó el contrato 0.8.0 y amplió los plazos del cliente para imágenes.
+- **Estado:** Imágenes en conversación validadas manualmente en producción el 2026-12-14; smoke autenticado y verificación en dispositivos reales (T-014) pendientes. El PR #27 sincronizó el contrato 0.8.0 y amplió los plazos del cliente para imágenes.
 - **Fecha:** 2026-12-13
 - **Depende de:** spec 005 del front desplegada y spec 008 del back desplegada (cargas, mensajes y borrador con imágenes).
 - **Repos afectados:** front (compositor, chat, carga de imágenes y dictado) · back (dueño del contrato, de la conversación y de los requisitos del API, spec 008)

@@ -31,6 +31,8 @@
 
 ## Evidencia
 
+Validación manual acotada en producción por el dueño del proyecto (2026-12-14): compartir por WhatsApp y vista pública. No acredita descarga real del PDF ni la prueba móvil/E2E de T-014 y T-016.
+
 | Medición | Resultado | Fecha |
 |----------|-----------|-------|
 | Generación del PDF de 50 partidas en producción (p95) | Pendiente | — |
