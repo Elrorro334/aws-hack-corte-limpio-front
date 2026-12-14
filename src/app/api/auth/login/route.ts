@@ -35,7 +35,8 @@ export function GET(request: NextRequest) {
 
   const pkce = generarPkce();
   const redirectUri = `${baseUrl}/api/auth/callback`;
-  const authorizeUrl = construirUrlAuthorize(authConfig, redirectUri, pkce);
+  const reautenticar = request.nextUrl.searchParams.get("reautenticar") === "1";
+  const authorizeUrl = construirUrlAuthorize(authConfig, redirectUri, pkce, reautenticar);
   const https = esPeticionHttps(request);
 
   const res = NextResponse.redirect(authorizeUrl);

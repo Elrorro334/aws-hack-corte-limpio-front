@@ -5,7 +5,6 @@ import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as catalogoGet } from "@/app/api/catalogo/route";
 import { cifrarValor } from "@/server/auth/cookies";
-import { limpiarCacheCatalogo } from "@/server/cache/catalogo";
 import { NOMBRE_COOKIE_SESION_SEGURA } from "@/server/seguridad/cookiesConstantes";
 import { GET as obtenerCotizacionGet } from "./[id]/route";
 import { PUT as actualizarPartidasPut } from "./[id]/partidas/route";
@@ -15,7 +14,6 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   server.resetHandlers();
-  limpiarCacheCatalogo();
   vi.unstubAllEnvs();
 });
 afterAll(() => server.close());
@@ -71,7 +69,6 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
     expect(r2.headers.get("Cache-Control")).toBe("private, no-store");
     expect(hits).toBe(2);
 
-    limpiarCacheCatalogo();
     server.use(
       http.get("https://api.ejemplo.com/v1/catalogo", () =>
         HttpResponse.json(

@@ -12,6 +12,7 @@ import { DialogoAjusteMasivo } from "./DialogoAjusteMasivo";
 import { DialogoConfirmacion } from "./DialogoConfirmacion";
 import { DialogoNuevaLinea } from "./DialogoNuevaLinea";
 import { DialogoNuevoVidrio } from "./DialogoNuevoVidrio";
+import { DialogoRenombrar } from "./DialogoRenombrar";
 import { TablaCategoria } from "./TablaCategoria";
 import { TablaLineas } from "./TablaLineas";
 import { useCatalogoPersonal } from "./useCatalogoPersonal";
@@ -49,6 +50,7 @@ export function PaginaCatalogo({
     crearVidrio,
     crearLinea,
     borrarMaterial,
+    renombrar,
     aplicarAjusteMasivo,
   } = useCatalogoPersonal(catalogoInicial ?? CATALOGO_VACIO, casosUso);
 
@@ -58,6 +60,11 @@ export function PaginaCatalogo({
     abierto: false,
   });
   const [dialogoAjuste, setDialogoAjuste] = useState(false);
+  const [renombrado, setRenombrado] = useState<{
+    campo: "linea" | "acabado";
+    valorInicial: string;
+    materiales: readonly MaterialPersonal[];
+  } | null>(null);
   const [confirmacion, setConfirmacion] = useState<{
     tipo: "restablecer" | "eliminar";
     material: MaterialPersonal;
@@ -228,6 +235,16 @@ export function PaginaCatalogo({
             onSolicitarAgregarAcabado={(nombreLinea) =>
               setDialogoLinea({ abierto: true, lineaFija: nombreLinea })
             }
+            onSolicitarRenombrarLinea={(grupo) =>
+              setRenombrado({
+                campo: "linea",
+                valorInicial: grupo.nombreLinea,
+                materiales: grupo.acabados.map((a) => a.material),
+              })
+            }
+            onSolicitarRenombrarAcabado={(material, nombreAcabado) =>
+              setRenombrado({ campo: "acabado", valorInicial: nombreAcabado, materiales: [material] })
+            }
           />
         ) : null}
 
@@ -265,6 +282,20 @@ export function PaginaCatalogo({
           lineaFija={dialogoLinea.lineaFija}
           onCrearLinea={crearLinea}
           onCerrar={() => setDialogoLinea({ abierto: false })}
+        />
+      ) : null}
+
+      {renombrado ? (
+        <DialogoRenombrar
+          titulo={
+            renombrado.campo === "linea"
+              ? `Renombrar línea ${renombrado.valorInicial}`
+              : `Editar acabado ${renombrado.valorInicial}`
+          }
+          etiqueta={renombrado.campo === "linea" ? "Nombre de la línea" : "Nombre del acabado"}
+          valorInicial={renombrado.valorInicial}
+          onGuardar={(texto) => renombrar(renombrado.materiales, renombrado.campo, texto)}
+          onCerrar={() => setRenombrado(null)}
         />
       ) : null}
 

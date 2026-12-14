@@ -249,7 +249,8 @@ describe("server/auth y rutas /api/auth/*", () => {
     expect(authUrl.searchParams.get("redirect_uri")).toBe("https://app.ejemplo.com/api/auth/callback");
     expect(authUrl.searchParams.get("code_challenge_method")).toBe("S256");
     expect(authUrl.searchParams.get("code_challenge")?.length).toBeGreaterThan(20);
-    expect(authUrl.searchParams.get("scope")).toBe("openid email profile");
+    expect(authUrl.searchParams.get("scope")).toBe("openid email profile aws.cognito.signin.user.admin");
+    expect(authUrl.searchParams.has("prompt")).toBe(false);
     expect(authUrl.searchParams.get("state")?.length).toBeGreaterThan(10);
     expect(authUrl.searchParams.get("nonce")?.length).toBeGreaterThan(10);
     expect(authUrl.searchParams.get("lang")).toBe("es");

@@ -62,14 +62,11 @@ export const ESQUEMA_ACTUALIZAR_MATERIAL = z
     precioUnitario: ESQUEMA_PRECIO.optional(),
     activo: z.boolean().optional(),
     nombre: ESQUEMA_NOMBRE.optional(),
+    linea: ESQUEMA_LINEA_O_ACABADO.optional(),
+    acabado: ESQUEMA_LINEA_O_ACABADO.optional(),
   })
   .strict()
-  .refine(
-    (datos) =>
-      datos.precioUnitario !== undefined ||
-      datos.activo !== undefined ||
-      datos.nombre !== undefined,
-  );
+  .refine((datos) => Object.values(datos).some((valor) => valor !== undefined));
 
 export const ESQUEMA_AJUSTE_MASIVO = z
   .object({

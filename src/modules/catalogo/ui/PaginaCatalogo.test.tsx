@@ -474,7 +474,11 @@ describe("catalogo/ui/PaginaCatalogo (T-005 a T-008)", () => {
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
 
     // Agregar acabado a línea propia + quitar fila extra + crear
-    await user.click(screen.getByRole("button", { name: /Agregar acabado/i }));
+    await user.click(
+      within(screen.getByRole("region", { name: "Línea Eurovent 35" })).getByRole("button", {
+        name: /Agregar acabado/i,
+      }),
+    );
     const dialogAcab = screen.getByRole("dialog", { name: /Agregar acabado a Eurovent 35/i });
     await user.click(within(dialogAcab).getByRole("button", { name: /Agregar otro acabado/i }));
     await user.click(within(dialogAcab).getByRole("button", { name: "Quitar acabado 2" }));
@@ -595,7 +599,11 @@ describe("catalogo/ui/PaginaCatalogo (T-005 a T-008)", () => {
     });
 
     // Cerrar diálogo de nueva línea y verificar que reabrir "Nueva línea" no conserva lineaFija
-    await user.click(screen.getByRole("button", { name: /Agregar acabado/i }));
+    await user.click(
+      within(screen.getByRole("region", { name: "Línea Eurovent 35" })).getByRole("button", {
+        name: /Agregar acabado/i,
+      }),
+    );
     expect(screen.getByRole("dialog", { name: "Agregar acabado a Eurovent 35" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cerrar diálogo" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

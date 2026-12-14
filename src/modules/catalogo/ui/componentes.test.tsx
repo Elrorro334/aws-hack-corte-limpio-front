@@ -556,6 +556,7 @@ describe("catalogo/ui componentes unitarios", () => {
         claveLinea: "propia:euro",
         nombreLinea: "Euro",
         esPropia: true,
+        renombrable: false,
         acabados: [
           { material: pBase, nombreAcabado: "Base" },
           { material: pAj, nombreAcabado: "Ajustado" },
@@ -581,6 +582,8 @@ describe("catalogo/ui componentes unitarios", () => {
         onSolicitarRestablecer={onSolicitarRestablecer}
         onSolicitarEliminar={onSolicitarEliminar}
         onSolicitarAgregarAcabado={onSolicitarAgregarAcabado}
+        onSolicitarRenombrarLinea={vi.fn()}
+        onSolicitarRenombrarAcabado={vi.fn()}
       />,
     );
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import type { GrupoLinea, MaterialPersonal } from "../domain/modelos";
 import { CeldaPrecioEditable } from "./CeldaPrecioEditable";
 import { InsigniaOrigen } from "./InsigniaOrigen";
@@ -16,6 +16,8 @@ export interface TablaLineasProps {
   onSolicitarRestablecer: (material: MaterialPersonal) => void;
   onSolicitarEliminar: (material: MaterialPersonal) => void;
   onSolicitarAgregarAcabado: (nombreLinea: string) => void;
+  onSolicitarRenombrarLinea: (grupo: GrupoLinea) => void;
+  onSolicitarRenombrarAcabado: (material: MaterialPersonal, nombreAcabado: string) => void;
 }
 
 function claveFila(material: MaterialPersonal): string {
@@ -32,6 +34,8 @@ export function TablaLineas({
   onSolicitarRestablecer,
   onSolicitarEliminar,
   onSolicitarAgregarAcabado,
+  onSolicitarRenombrarLinea,
+  onSolicitarRenombrarAcabado,
 }: Readonly<TablaLineasProps>) {
   if (grupos.length === 0) {
     return (
@@ -51,7 +55,17 @@ export function TablaLineas({
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-borde pb-2">
             <h3 className="text-base font-bold text-marca-marino">{grupo.nombreLinea}</h3>
-            {grupo.esPropia ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {grupo.renombrable ? (
+                <button
+                  type="button"
+                  onClick={() => onSolicitarRenombrarLinea(grupo)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg border border-borde bg-superficie px-3 py-2 text-xs font-semibold text-texto hover:bg-marca-azul-suave hover:text-marca-azul focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                  <span>Renombrar línea</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 disabled={limiteAlcanzado}
@@ -61,7 +75,7 @@ export function TablaLineas({
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>Agregar acabado</span>
               </button>
-            ) : null}
+            </div>
           </div>
 
           {/* Tarjetas en móvil */}
@@ -110,6 +124,19 @@ export function TablaLineas({
                       >
                         <RotateCcw className="h-4 w-4" aria-hidden="true" />
                         <span>Restablecer precio base</span>
+                      </button>
+                    ) : null}
+
+                    {material.origen === "propio" ? (
+                      <button
+                        type="button"
+                        disabled={guardando}
+                        aria-label={`Editar nombre de ${material.nombre}`}
+                        onClick={() => onSolicitarRenombrarAcabado(material, nombreAcabado)}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-lg border border-borde bg-superficie px-3 py-2 text-xs font-semibold text-texto hover:bg-marca-azul-suave hover:text-marca-azul focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                        <span>Editar nombre</span>
                       </button>
                     ) : null}
 
@@ -204,6 +231,19 @@ export function TablaLineas({
                         >
                           <RotateCcw className="h-4 w-4" aria-hidden="true" />
                           <span>Restablecer precio base</span>
+                        </button>
+                      ) : null}
+
+                      {material.origen === "propio" ? (
+                        <button
+                          type="button"
+                          disabled={guardando}
+                          aria-label={`Editar nombre de ${material.nombre}`}
+                          onClick={() => onSolicitarRenombrarAcabado(material, nombreAcabado)}
+                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-texto hover:bg-marca-azul-suave hover:text-marca-azul focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                          <span>Editar nombre</span>
                         </button>
                       ) : null}
 
