@@ -8,6 +8,7 @@ import type { CasosUsoCotizaciones } from "../application/casosUso";
 import type { PartidaEntrada } from "../domain/modelos";
 import { AvisoArchivada } from "./AvisoArchivada";
 import { AvisoError } from "./AvisoError";
+import { BotonActualizarPrecios } from "./BotonActualizarPrecios";
 import { CotizacionNoEncontrada } from "./CotizacionNoEncontrada";
 import { ResumenTotales } from "./ResumenTotales";
 import { TablaPartidas } from "./TablaPartidas";
@@ -96,6 +97,21 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
 
   const estaArchivada = Boolean(cotizacion.archivada);
 
+  async function manejarActualizarPrecios(): Promise<boolean> {
+    const actuales: PartidaEntrada[] = cotizacion!.partidas.map((p) => ({
+      id: p.id,
+      tipoPieza: p.tipoPieza,
+      anchoMm: p.anchoMm,
+      altoMm: p.altoMm,
+      cantidad: p.cantidad,
+      lineaAluminio: p.lineaAluminio,
+      acabado: p.acabado,
+      vidrio: p.vidrio,
+      notas: p.notas,
+    }));
+    return manejarActualizarPartidas(actuales);
+  }
+
   async function manejarRestaurar() {
     const actualizada = await cambiarArchivo(cotizacion!.id, false);
     if (actualizada) {
@@ -134,6 +150,13 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!estaArchivada && cotizacion.partidas.length > 0 ? (
+            <BotonActualizarPrecios
+              guardando={guardando}
+              deshabilitado={esperaSegundos > 0}
+              onActualizar={manejarActualizarPrecios}
+            />
+          ) : null}
           <Boton variante="secundario" onClick={manejarCopiarEnlace}>
             {copiado ? (
               <Check className="h-4 w-4 text-exito" aria-hidden="true" />
