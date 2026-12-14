@@ -39,8 +39,16 @@ export function PantallaCotizar() {
   return createElement(FormularioDescripcion, { casosUso: casosUsoCotizaciones });
 }
 
-export function PantallaCotizacion({ id }: { id: string }) {
-  return createElement(VistaCotizacion, { id, casosUso: casosUsoCotizaciones });
+export function PantallaCotizacion({
+  id,
+  abrirCompartirInicial = false,
+}: Readonly<{ id: string; abrirCompartirInicial?: boolean }>) {
+  return createElement(VistaCotizacion, {
+    id,
+    casosUso: casosUsoCotizaciones,
+    habilitarCompartir: true,
+    abrirCompartirInicial,
+  });
 }
 
 export function PantallaNoEncontrada() {

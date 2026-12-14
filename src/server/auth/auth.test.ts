@@ -8,7 +8,7 @@ import { GET as callbackGet } from "@/app/api/auth/callback/route";
 import { GET as loginGet } from "@/app/api/auth/login/route";
 import { GET as logoutGet, POST as logoutPost } from "@/app/api/auth/logout/route";
 import { POST as refreshPost } from "@/app/api/auth/refresh/route";
-import SesionCerradaPage from "@/app/sesion-cerrada/page";
+import SesionCerradaPage from "@/app/(app)/sesion-cerrada/page";
 import { obtenerConfigAuth } from "@/shared/infrastructure/config";
 import {
   NOMBRE_COOKIE_LOGOUT,

@@ -140,6 +140,8 @@ describe("server/seguridad y middleware", () => {
     expect(esRutaPrivada("/cotizar")).toBe(true);
     expect(esRutaPrivada("/cotizar/algo")).toBe(true);
     expect(esRutaPrivada("/cotizaciones/01ABC")).toBe(true);
+    expect(esRutaPrivada("/perfil")).toBe(true);
+    expect(esRutaPrivada("/perfil/editar")).toBe(true);
     expect(esRutaPrivada("/sesion-cerrada")).toBe(false);
     expect(esRutaPrivada("/")).toBe(false);
     expect(configMiddleware.matcher).toEqual([

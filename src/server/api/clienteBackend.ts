@@ -71,7 +71,7 @@ export async function llamarBackend<T>({
 
     const retryAfter = respuesta.headers.get("Retry-After") ?? undefined;
     if (respuesta.status === 204) {
-      return { status: 204, datos: undefined as T, retryAfter };
+      return { status: 204, datos: undefined as unknown as T, retryAfter };
     }
     try {
       const json = (await respuesta.json()) as T | ErrorBackendDto;

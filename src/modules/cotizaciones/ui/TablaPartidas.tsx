@@ -91,8 +91,10 @@ export function TablaPartidas({
           return (
             <li
               key={partida.id}
+              id={`partida-${partida.id}`}
+              tabIndex={-1}
               data-estado={partida.estado}
-              className={`rounded-xl border p-4 shadow-xs ${estiloTarjetaPorEstado(partida.estado)}`}
+              className={`rounded-xl border p-4 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul ${estiloTarjetaPorEstado(partida.estado)}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
