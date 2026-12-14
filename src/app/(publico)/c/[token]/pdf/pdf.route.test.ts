@@ -5,7 +5,10 @@ import { NextRequest } from "next/server";
 import { PDFParse } from "pdf-parse";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CotizacionPublicaDto, PartidaPublicaDto } from "@/server/publico/obtenerCotizacionPublica";
+import { estilosPdf } from "@/server/pdf/estilosPdf";
+import { generarPdfCotizacion } from "@/server/pdf/generarPdf";
 import { LIMITE_PUBLICO_MAX, reiniciarLimitePublico } from "@/server/seguridad/limiteIp";
+import { formatearMxn } from "@/shared/core/moneda";
 import { GET, dynamic, runtime } from "./route";
 
 const server = setupServer();
@@ -224,5 +227,99 @@ describe("Route handler GET /c/[token]/pdf (T-011, T-012, CA-007-11..14)", () =>
     );
     expect(r429.status).toBe(429);
     expect(Number(r429.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(await r429.json()).toEqual({
+      codigo: "LIMITE_EXCEDIDO",
+      mensaje: "Demasiadas solicitudes. Intenta de nuevo en unos momentos.",
+    });
+
+    // Backend responde 429 -> route propaga 429 con Retry-After exacto
+    server.use(
+      http.get(`https://api.ejemplo.com/v1/publico/cotizaciones/${TOKEN}`, () =>
+        HttpResponse.json(
+          { codigo: "LIMITE_EXCEDIDO", mensaje: "Límite" },
+          { status: 429, headers: { "Retry-After": "33" } },
+        ),
+      ),
+    );
+    const rBack429 = await GET(
+      new NextRequest(`https://app.ejemplo.com/c/${TOKEN}/pdf`, {
+        headers: { "x-forwarded-for": "198.51.100.77" },
+      }),
+      { params: Promise.resolve({ token: TOKEN }) },
+    );
+    expect(rBack429.status).toBe(429);
+    expect(rBack429.headers.get("Retry-After")).toBe("33");
+    expect(await rBack429.json()).toEqual({
+      codigo: "LIMITE_EXCEDIDO",
+      mensaje: "Demasiadas solicitudes. Intenta de nuevo en unos momentos.",
+    });
+
+    // Folio con puros caracteres no alfanuméricos -> fallback "Documento" y fecha inválida conservada
+    const instSimbolos: CotizacionPublicaDto = {
+      ...crearInstantanea([crearPartida(1)]),
+      folio: "///!!!",
+      emitidaEn: "fecha-invalida",
+    };
+    server.use(
+      http.get(`https://api.ejemplo.com/v1/publico/cotizaciones/${TOKEN}`, () =>
+        HttpResponse.json(instSimbolos),
+      ),
+    );
+    const rFallback = await GET(
+      new NextRequest(`https://app.ejemplo.com/c/${TOKEN}/pdf`, {
+        headers: { "x-forwarded-for": "198.51.100.78" },
+      }),
+      { params: Promise.resolve({ token: TOKEN }) },
+    );
+    expect(rFallback.status).toBe(200);
+    expect(rFallback.headers.get("Content-Disposition")).toBe(
+      'attachment; filename="Cotizacion-Documento.pdf"',
+    );
+    const { text: textFallback } = await extraerTextoPdf(Buffer.from(await rFallback.arrayBuffer()));
+    expect(textFallback).toContain("fecha-invalida");
+    expect(textFallback).toContain("IVA (16 %)");
+    expect(textFallback).toContain("Vidrio 3.60 m² · Perfil 10.80 m");
+    expect(textFallback).toContain("28 de diciembre de 2026");
+
+    // Verificar formatearMxn(null) y definición de estilosPdf
+    expect(formatearMxn(null)).toBe("Pendiente");
+    expect(estilosPdf.pagina.paddingTop).toBeGreaterThan(0);
+    expect(estilosPdf.encabezado.flexDirection).toBe("row");
+    expect(estilosPdf.encabezado.justifyContent).toBe("space-between");
+    expect(estilosPdf.encabezado.alignItems).toBe("flex-start");
+    expect(estilosPdf.logo.objectFit).toBe("contain");
+    expect(estilosPdf.encabezadoDerecha.alignItems).toBe("flex-end");
+    expect(estilosPdf.tituloDocumento.fontWeight).toBe(700);
+    expect(estilosPdf.metaTexto.fontSize).toBeGreaterThan(0);
+    expect(estilosPdf.bloquesPartes.flexDirection).toBe("row");
+    expect(estilosPdf.bloqueParte.flex).toBe(1);
+    expect(estilosPdf.etiquetaParte.textTransform).toBe("uppercase");
+    expect(estilosPdf.nombreParte.fontWeight).toBe(700);
+    expect(estilosPdf.detalleParte.fontSize).toBeGreaterThan(0);
+    expect(estilosPdf.tablaEncabezado.flexDirection).toBe("row");
+    expect(estilosPdf.tablaFila.flexDirection).toBe("row");
+    expect(estilosPdf.tablaFilaAlterna.backgroundColor).toBeTruthy();
+    expect(estilosPdf.colNum).toEqual({ width: "6%", textAlign: "left" });
+    expect(estilosPdf.colConcepto).toEqual({ width: "48%", paddingRight: 8 });
+    expect(estilosPdf.colCant).toEqual({ width: "10%", textAlign: "right" });
+    expect(estilosPdf.colPrecio).toEqual({ width: "18%", textAlign: "right" });
+    expect(estilosPdf.colImporte).toEqual({ width: "18%", textAlign: "right" });
+    expect(estilosPdf.conceptoTitulo.fontWeight).toBe(700);
+    expect(estilosPdf.conceptoDetalle.fontSize).toBeGreaterThan(0);
+    expect(estilosPdf.totalesContenedor.marginLeft).toBe("auto");
+    expect(estilosPdf.totalesFila.flexDirection).toBe("row");
+    expect(estilosPdf.totalesFila.justifyContent).toBe("space-between");
+    expect(estilosPdf.totalesFilaFinal.flexDirection).toBe("row");
+    expect(estilosPdf.totalesFilaFinal.justifyContent).toBe("space-between");
+    expect(estilosPdf.vigencia.fontWeight).toBe(600);
+    expect(estilosPdf.condicionesCaja.borderRadius).toBeGreaterThan(0);
+    expect(estilosPdf.condicionesTitulo.fontWeight).toBe(700);
+    expect(estilosPdf.condicionesTexto.fontSize).toBeGreaterThan(0);
+    expect(estilosPdf.pie.position).toBe("absolute");
+    expect(estilosPdf.pie.textAlign).toBe("center");
+
+    // Llamada directa a generarPdfCotizacion reutiliza caché de logo
+    const pdfDirecto = await generarPdfCotizacion(crearInstantanea([crearPartida(1)]));
+    expect(pdfDirecto.subarray(0, 5).toString("ascii")).toBe("%PDF-");
   });
 });

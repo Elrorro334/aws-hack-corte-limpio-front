@@ -100,7 +100,26 @@ describe("BFF perfil, cliente y compartido (T-005, NFR-007-01, NFR-007-02)", () 
       const res = await ejecutar();
       expect(res.status).toBe(403);
       expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(await res.json()).toEqual({
+        codigo: "NO_AUTENTICADO",
+        mensaje: "Origen de solicitud no permitido.",
+      });
     }
+
+    // PUT compartido sin header origin -> 403 exacto
+    const sinOriginComp = await putCompartido(
+      new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID}/compartido`, {
+        method: "PUT",
+        headers: { cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}` },
+        body: "{}",
+      }),
+      { params: Promise.resolve({ id: ULID }) },
+    );
+    expect(sinOriginComp.status).toBe(403);
+    expect(await sinOriginComp.json()).toEqual({
+      codigo: "NO_AUTENTICADO",
+      mensaje: "Origen de solicitud no permitido.",
+    });
   });
 
   it("rechazaCuerposInvalidosCamposExtraYUlidInvalidoCon400SinLlamarAlBack", async () => {
@@ -110,6 +129,19 @@ describe("BFF perfil, cliente y compartido (T-005, NFR-007-01, NFR-007-02)", () 
       cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
     };
 
+    const resPerfilNoJson = await putPerfil(
+      new NextRequest("https://app.ejemplo.com/api/perfil", {
+        method: "PUT",
+        headers,
+        body: "{roto",
+      }),
+    );
+    expect(resPerfilNoJson.status).toBe(400);
+    expect(await resPerfilNoJson.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "El cuerpo de la solicitud no es JSON válido.",
+    });
+
     const resPerfilExtra = await putPerfil(
       new NextRequest("https://app.ejemplo.com/api/perfil", {
         method: "PUT",
@@ -118,37 +150,63 @@ describe("BFF perfil, cliente y compartido (T-005, NFR-007-01, NFR-007-02)", () 
       }),
     );
     expect(resPerfilExtra.status).toBe(400);
+    expect(await resPerfilExtra.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "Los datos del taller no son válidos.",
+    });
 
-    const resPlantillaMala = await putPerfil(
-      new NextRequest("https://app.ejemplo.com/api/perfil", {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({ nombreTaller: "Taller", plantillaMensaje: "Sin link" }),
-      }),
-    );
-    expect(resPlantillaMala.status).toBe(400);
-
-    const resPlantillaDesconocida = await putPerfil(
-      new NextRequest("https://app.ejemplo.com/api/perfil", {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({
-          nombreTaller: "Taller",
-          plantillaMensaje: "Hola {malo} {enlace}",
+    // Límites exactos de ESQUEMA_PERFIL
+    for (const malo of [
+      { nombreTaller: "   " },
+      { nombreTaller: "Taller", telefono: "15512345678" },
+      { nombreTaller: "Taller", telefono: "55123456789" },
+      { nombreTaller: "Taller", correo: `${"a".repeat(116)}@b.mx` },
+      { nombreTaller: "Taller", ciudad: "X".repeat(61) },
+      { nombreTaller: "Taller", vigenciaDias: 0 },
+      { nombreTaller: "Taller", vigenciaDias: 91 },
+      { nombreTaller: "Taller", condiciones: "C".repeat(601) },
+      { nombreTaller: "Taller", plantillaMensaje: "Sin link" },
+      { nombreTaller: "Taller", plantillaMensaje: "Hola {malo} {enlace}" },
+    ]) {
+      const r = await putPerfil(
+        new NextRequest("https://app.ejemplo.com/api/perfil", {
+          method: "PUT",
+          headers,
+          body: JSON.stringify(malo),
         }),
-      }),
-    );
-    expect(resPlantillaDesconocida.status).toBe(400);
+      );
+      expect(r.status).toBe(400);
+    }
 
-    const resClienteUlidMalo = await putCliente(
-      new NextRequest("https://app.ejemplo.com/api/cotizaciones/invalido/cliente", {
+    const resClienteNoJson = await putCliente(
+      new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID}/cliente`, {
         method: "PUT",
         headers,
-        body: JSON.stringify({ cliente: "Sra. López" }),
+        body: "{malo",
       }),
-      { params: Promise.resolve({ id: "invalido" }) },
+      { params: Promise.resolve({ id: ULID }) },
     );
-    expect(resClienteUlidMalo.status).toBe(400);
+    expect(resClienteNoJson.status).toBe(400);
+    expect(await resClienteNoJson.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "El cuerpo de la solicitud no es JSON válido.",
+    });
+
+    for (const ulidMalo of ["invalido", `X${ULID}`, `${ULID}X`]) {
+      const resClienteUlidMalo = await putCliente(
+        new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ulidMalo}/cliente`, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({ cliente: "Sra. López" }),
+        }),
+        { params: Promise.resolve({ id: ulidMalo }) },
+      );
+      expect(resClienteUlidMalo.status).toBe(400);
+      expect(await resClienteUlidMalo.json()).toEqual({
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "El identificador de la cotización no es válido.",
+      });
+    }
 
     const resClienteVacio = await putCliente(
       new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID}/cliente`, {
@@ -159,6 +217,24 @@ describe("BFF perfil, cliente y compartido (T-005, NFR-007-01, NFR-007-02)", () 
       { params: Promise.resolve({ id: ULID }) },
     );
     expect(resClienteVacio.status).toBe(400);
+    expect(await resClienteVacio.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "El nombre del cliente debe tener entre 1 y 120 caracteres.",
+    });
+
+    const resCompartidoUlidMalo = await putCompartido(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/invalido/compartido", {
+        method: "PUT",
+        headers,
+        body: "{}",
+      }),
+      { params: Promise.resolve({ id: "invalido" }) },
+    );
+    expect(resCompartidoUlidMalo.status).toBe(400);
+    expect(await resCompartidoUlidMalo.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "El identificador de la cotización no es válido.",
+    });
 
     const resCompartidoExtra = await putCompartido(
       new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID}/compartido`, {
@@ -169,16 +245,54 @@ describe("BFF perfil, cliente y compartido (T-005, NFR-007-01, NFR-007-02)", () 
       { params: Promise.resolve({ id: ULID }) },
     );
     expect(resCompartidoExtra.status).toBe(400);
+    expect(await resCompartidoExtra.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "Las opciones para compartir no son válidas.",
+    });
 
     const resCompartidoGrande = await putCompartido(
       new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID}/compartido`, {
         method: "PUT",
-        headers: { ...headers, "content-length": "2048" },
+        headers: { ...headers, "content-length": "1025" },
         body: "{}",
       }),
       { params: Promise.resolve({ id: ULID }) },
     );
     expect(resCompartidoGrande.status).toBe(400);
+    expect(await resCompartidoGrande.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "La solicitud excede el límite permitido de 1 KB.",
+    });
+
+    // Cuerpo > 1024 bytes sin content-length header -> 400
+    const resCompartidoCuerpoGrande = await putCompartido(
+      new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID}/compartido`, {
+        method: "PUT",
+        headers,
+        body: `{"x":"${"a".repeat(1025)}"}`,
+      }),
+      { params: Promise.resolve({ id: ULID }) },
+    );
+    expect(resCompartidoCuerpoGrande.status).toBe(400);
+    expect(await resCompartidoCuerpoGrande.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "La solicitud excede el límite permitido de 1 KB.",
+    });
+
+    // Error al leer request.text() en PUT compartido -> 400
+    const reqTextoRoto = {
+      method: "PUT",
+      url: `https://app.ejemplo.com/api/cotizaciones/${ULID}/compartido`,
+      headers: new Headers(headers),
+      cookies: new NextRequest("https://app.ejemplo.com", { headers }).cookies,
+      text: () => Promise.reject(new Error("abort")),
+    } as unknown as NextRequest;
+    const resTextoRoto = await putCompartido(reqTextoRoto, { params: Promise.resolve({ id: ULID }) });
+    expect(resTextoRoto.status).toBe(400);
+    expect(await resTextoRoto.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "El cuerpo de la solicitud no es JSON válido.",
+    });
 
     const resCompartidoNoJson = await putCompartido(
       new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID}/compartido`, {
@@ -189,6 +303,10 @@ describe("BFF perfil, cliente y compartido (T-005, NFR-007-01, NFR-007-02)", () 
       { params: Promise.resolve({ id: ULID }) },
     );
     expect(resCompartidoNoJson.status).toBe(400);
+    expect(await resCompartidoNoJson.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "El cuerpo de la solicitud no es JSON válido.",
+    });
 
     const resGetUlidMalo = await getCompartido(
       new NextRequest("https://app.ejemplo.com/api/cotizaciones/malo/compartido", {
@@ -198,6 +316,10 @@ describe("BFF perfil, cliente y compartido (T-005, NFR-007-01, NFR-007-02)", () 
       { params: Promise.resolve({ id: "malo" }) },
     );
     expect(resGetUlidMalo.status).toBe(400);
+    expect(await resGetUlidMalo.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "El identificador de la cotización no es válido.",
+    });
 
     const resDeleteUlidMalo = await deleteCompartido(
       new NextRequest("https://app.ejemplo.com/api/cotizaciones/malo/compartido", {
@@ -207,6 +329,10 @@ describe("BFF perfil, cliente y compartido (T-005, NFR-007-01, NFR-007-02)", () 
       { params: Promise.resolve({ id: "malo" }) },
     );
     expect(resDeleteUlidMalo.status).toBe(400);
+    expect(await resDeleteUlidMalo.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "El identificador de la cotización no es válido.",
+    });
   });
 
   it("reenviaOperacionesValidasSinRegistrarTokensNiDatosPersonalesEnLogs", async () => {
@@ -283,13 +409,39 @@ describe("BFF perfil, cliente y compartido (T-005, NFR-007-01, NFR-007-02)", () 
         method: "PUT",
         headers,
         body: JSON.stringify({
-          nombreTaller: "Aluminios Privados",
+          nombreTaller: "  Aluminios Privados  ",
           telefono: "5512345678",
-          plantillaMensaje: "Hola {cliente} {enlace}",
+          correo: "  ventas@taller.mx  ",
+          ciudad: "  Monterrey  ",
+          vigenciaDias: 90,
+          condiciones: "  50 % anticipo  ",
+          plantillaMensaje: "Hola {cliente} {folio} {taller} {total} {enlace}",
         }),
       }),
     );
     expect(rPutPerfil.status).toBe(200);
+
+    // PUT compartido con espacios en blanco y con tamaño exacto 1024 bytes pasan
+    const rPutCompEspacios = await putCompartido(
+      new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID}/compartido`, {
+        method: "PUT",
+        headers,
+        body: "   ",
+      }),
+      { params: Promise.resolve({ id: ULID }) },
+    );
+    expect(rPutCompEspacios.status).toBe(200);
+
+    const cuerpo1024 = `${" ".repeat(1022)}{}`;
+    const rPutComp1024 = await putCompartido(
+      new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID}/compartido`, {
+        method: "PUT",
+        headers: { ...headers, "content-length": "1024" },
+        body: cuerpo1024,
+      }),
+      { params: Promise.resolve({ id: ULID }) },
+    );
+    expect(rPutComp1024.status).toBe(200);
 
     const rCliente = await putCliente(
       new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID}/cliente`, {
