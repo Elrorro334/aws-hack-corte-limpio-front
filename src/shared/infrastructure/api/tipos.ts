@@ -28,10 +28,85 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Materiales y precios vigentes */
+        /**
+         * Catálogo efectivo del usuario (base + ajustes + propios activos)
+         * @description Mismo esquema que antes de la spec 006. Responde con Cache-Control private, no-store.
+         */
         get: operations["obtenerCatalogo"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogo/personal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vista de administración del catálogo personal */
+        get: operations["obtenerCatalogoPersonal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogo/materiales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crea un vidrio o perfil propio */
+        post: operations["crearMaterial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogo/materiales/{categoria}/{clave}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoria: components["parameters"]["CategoriaMaterial"];
+                clave: components["parameters"]["ClaveMaterial"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Ajusta un material base o actualiza un propio */
+        put: operations["actualizarMaterial"];
+        post?: never;
+        /** Borra un propio o quita el ajuste de un base */
+        delete: operations["borrarMaterial"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogo/ajustes-masivos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sube o baja por porcentaje los precios activos de una categoría */
+        post: operations["aplicarAjusteMasivo"];
         delete?: never;
         options?: never;
         head?: never;
@@ -160,6 +235,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cotizaciones/{id}/cliente": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambia el nombre del cliente de la cotización (spec 007, FR-007-05) */
+        put: operations["cambiarCliente"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cotizaciones/{id}/compartido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador ULID de la cotización */
+                id: components["parameters"]["CotizacionId"];
+            };
+            cookie?: never;
+        };
+        /** Enlace público activo de la cotización (FR-007-10, 11) */
+        get: operations["obtenerCompartido"];
+        /** Crea el enlace, actualiza su instantánea conservando el token o emite uno nuevo (FR-007-06 a 09, 13) */
+        put: operations["compartirCotizacion"];
+        post?: never;
+        /** Revoca el enlace público de inmediato; idempotente (FR-007-12) */
+        delete: operations["revocarCompartido"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cotizaciones/{id}/mensajes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador ULID de la cotización */
+                id: components["parameters"]["CotizacionId"];
+            };
+            cookie?: never;
+        };
+        /** Historial de la conversación en orden ascendente, solo con el número de imágenes (spec 008, FR-008-11) */
+        get: operations["listarMensajes"];
+        put?: never;
+        /** Nuevo turno con texto y/o hasta 3 imágenes; el copiloto propone cambios y la calculadora recalcula (spec 008, FR-008-05 a 15) */
+        post: operations["enviarMensaje"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cargas/imagenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST prefirmado de S3 por imagen, válido 15 minutos; las imágenes nunca pasan por el API (spec 008, FR-008-01 y 02) */
+        post: operations["solicitarCargasImagenes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/perfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Perfil del taller del usuario autenticado (FR-007-01) */
+        get: operations["obtenerPerfil"];
+        /** Reemplaza el perfil del taller completo (FR-007-02 a 04) */
+        put: operations["guardarPerfil"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/publico/cotizaciones/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Instantánea pública de una cotización compartida, sin autenticación (FR-007-17, 18) */
+        get: operations["leerCotizacionPublica"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -170,8 +357,10 @@ export interface components {
             version: string;
         };
         GenerarBorradorSolicitud: {
+            /** @description Puede ir vacía solo si trae al menos una imagen; si no, 400 DESCRIPCION_INVALIDA (spec 008). */
             descripcion: string;
             cliente?: string;
+            imagenes?: components["schemas"]["IdsCarga"];
         };
         ActualizarPartidasSolicitud: {
             partidas: components["schemas"]["PartidaEntrada"][];
@@ -307,11 +496,240 @@ export interface components {
         Catalogo: {
             materiales: components["schemas"]["Material"][];
         };
+        /** @description vidrio exige nombre; perfil exige linea y acabado (nombre opcional); mano_obra responde 400 CATEGORIA_NO_PERMITIDA. Textos con el conjunto ^[\p{L}\p{N} .,/()"+×x-]+$. */
+        CrearMaterialSolicitud: {
+            /** @enum {string} */
+            categoria: "vidrio" | "perfil" | "mano_obra";
+            nombre?: string;
+            linea?: string;
+            acabado?: string;
+            precioUnitario: number;
+        };
+        /** @description nombre solo aplica a materiales propios. linea y acabado solo aplican a perfiles propios: renombran el perfil y, si su clave cambia, la respuesta trae la clave nueva (409 MATERIAL_DUPLICADO si ya existe). */
+        ActualizarMaterialSolicitud: {
+            precioUnitario?: number;
+            activo?: boolean;
+            nombre?: string;
+            linea?: string;
+            acabado?: string;
+        };
+        AjusteMasivoSolicitud: {
+            /** @enum {string} */
+            categoria: "vidrio" | "perfil" | "mano_obra";
+            porcentaje: number;
+        };
+        AjusteMasivoResultado: {
+            /** @enum {string} */
+            categoria: "vidrio" | "perfil" | "mano_obra";
+            porcentaje: number;
+            actualizados: number;
+        };
+        MaterialPersonal: {
+            clave: string;
+            nombre: string;
+            /** @enum {string} */
+            categoria: "vidrio" | "perfil" | "mano_obra";
+            /** @enum {string} */
+            unidad: "m2" | "ml" | "pieza";
+            precioUnitario: number;
+            /** @enum {string} */
+            moneda: "MXN";
+            /** @enum {string} */
+            origen: "base" | "ajustado" | "propio";
+            activo: boolean;
+            /** @description Solo con origen ajustado. */
+            precioBase?: number;
+            /** @description Solo perfiles propios. */
+            linea?: string;
+            /** @description Solo perfiles propios. */
+            acabado?: string;
+            /**
+             * Format: date-time
+             * @description Solo ajustados y propios.
+             */
+            actualizadoEn?: string;
+        };
+        CatalogoPersonal: {
+            materiales: components["schemas"]["MaterialPersonal"][];
+            limites: {
+                propios: number;
+                /** @constant */
+                maximoPropios: 200;
+            };
+        };
         Error: {
             /** @enum {string} */
-            codigo: "DESCRIPCION_INVALIDA" | "PARTIDAS_INVALIDAS" | "COTIZACION_NO_ENCONTRADA" | "COTIZACION_NO_EDITABLE" | "COPILOTO_NO_DISPONIBLE" | "CONTENIDO_NO_PERMITIDO" | "NO_AUTENTICADO" | "LIMITE_EXCEDIDO" | "IDEMPOTENCIA_EN_CONFLICTO" | "PARAMETROS_INVALIDOS" | "ERROR_INTERNO";
+            codigo: "DESCRIPCION_INVALIDA" | "PARTIDAS_INVALIDAS" | "COTIZACION_NO_ENCONTRADA" | "COTIZACION_NO_EDITABLE" | "COPILOTO_NO_DISPONIBLE" | "CONTENIDO_NO_PERMITIDO" | "NO_AUTENTICADO" | "LIMITE_EXCEDIDO" | "IDEMPOTENCIA_EN_CONFLICTO" | "PARAMETROS_INVALIDOS" | "CATEGORIA_NO_PERMITIDA" | "MATERIAL_DUPLICADO" | "LIMITE_MATERIALES" | "MATERIAL_NO_ENCONTRADO" | "CATALOGO_NO_DISPONIBLE" | "PERFIL_NO_ENCONTRADO" | "ENLACE_NO_ENCONTRADO" | "ENLACE_NO_DISPONIBLE" | "COTIZACION_INCOMPLETA" | "COTIZACION_ARCHIVADA" | "COTIZACION_EN_CONFLICTO" | "COTIZACION_DEMASIADO_GRANDE" | "IMAGEN_INVALIDA" | "CONVERSACION_LLENA" | "ERROR_INTERNO";
             mensaje: string;
             solicitudId?: string;
+        };
+        IdsCarga: string[];
+        SolicitarCargasSolicitud: {
+            imagenes: {
+                /** @enum {string} */
+                tipo: "image/jpeg" | "image/png" | "image/webp";
+                bytes: number;
+            }[];
+        };
+        Cargas: {
+            cargas: {
+                id: string;
+                /** Format: uri */
+                url: string;
+                /** @description Campos del formulario POST de S3; el archivo va al final como campo file. */
+                campos: {
+                    [key: string]: string;
+                };
+                /** Format: date-time */
+                expiraEn: string;
+            }[];
+        };
+        /** @description Al menos texto no vacío o una imagen. */
+        EnviarMensajeSolicitud: {
+            texto?: string;
+            imagenes?: components["schemas"]["IdsCarga"];
+        };
+        CambiosTurno: {
+            agregadas: string[];
+            actualizadas: string[];
+            eliminadas: string[];
+        };
+        Turno: {
+            turno: number;
+            texto: string;
+            imagenes: number;
+            /** @description Vacía en el turno 1 reconstruido de cotizaciones anteriores a la spec 008. */
+            respuesta: string;
+            cambios: components["schemas"]["CambiosTurno"];
+            /** Format: date-time */
+            creadoEn: string;
+        };
+        Conversacion: {
+            turnos: components["schemas"]["Turno"][];
+            /** @constant */
+            maximoTurnos: 30;
+        };
+        ResultadoMensaje: {
+            cotizacion: components["schemas"]["Cotizacion"];
+            mensaje: components["schemas"]["Turno"];
+        };
+        CambiarClienteSolicitud: {
+            /** @description Sin caracteres de control; se guardan sin espacios sobrantes. */
+            cliente: string;
+        };
+        CompartirSolicitud: {
+            /** @description Si no viene, se usa la del perfil del taller. */
+            vigenciaDias?: number;
+            /**
+             * @description Revoca el token anterior y emite uno nuevo.
+             * @default false
+             */
+            nuevoEnlace: boolean;
+        };
+        PerfilTallerEntrada: {
+            nombreTaller: string;
+            telefono?: string;
+            /** Format: email */
+            correo?: string;
+            ciudad?: string;
+            /** @default 15 */
+            vigenciaDias: number;
+            condiciones?: string;
+            /** @description Marcadores permitidos: {cliente}, {folio}, {taller}, {total} y {enlace} (obligatorio). Si no viene, se guarda la plantilla por defecto. */
+            plantillaMensaje?: string;
+        };
+        PerfilTaller: {
+            nombreTaller: string;
+            telefono?: string;
+            correo?: string;
+            ciudad?: string;
+            vigenciaDias: number;
+            condiciones?: string;
+            plantillaMensaje: string;
+            /** Format: date-time */
+            actualizadoEn: string;
+        };
+        Compartido: {
+            token: string;
+            /** @description Ruta del front, "/c/<token>". */
+            ruta: string;
+            /** Format: date-time */
+            creadoEn: string;
+            /** Format: date-time */
+            instantaneaEn: string;
+            /**
+             * Format: date-time
+             * @description Fin del día (23:59:59.999, America/Mexico_City) de hoy + vigenciaDias.
+             */
+            expiraEn: string;
+            /** @description Aproximado; incluye vistas previas de WhatsApp. */
+            vistas: number;
+            /** Format: date-time */
+            ultimaVistaEn: string | null;
+            /** @description true si la cotización se editó después de la instantánea. */
+            desactualizado: boolean;
+            plantillaMensaje: string;
+            folio: string;
+            total: number;
+            /** @enum {string} */
+            moneda: "MXN";
+        };
+        Pendiente: {
+            /** @enum {string} */
+            tipo: "falta_perfil_taller" | "falta_cliente" | "sin_partidas" | "partida_incompleta" | "partida_sin_precio";
+            partidaId?: string;
+        };
+        ErrorCompartir: {
+            codigo: string;
+            mensaje: string;
+            solicitudId?: string;
+            /** @description Solo en COTIZACION_INCOMPLETA, en el orden de FR-007-07. */
+            pendientes?: components["schemas"]["Pendiente"][];
+        };
+        CotizacionPublica: {
+            folio: string;
+            /** Format: date-time */
+            emitidaEn: string;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD en America/Mexico_City.
+             */
+            vigenteHasta: string;
+            taller: {
+                nombre: string;
+                telefono?: string;
+                correo?: string;
+                ciudad?: string;
+            };
+            cliente: string;
+            condiciones?: string;
+            partidas: components["schemas"]["PartidaPublica"][];
+            totales: {
+                subtotal: number;
+                ivaTasa: number;
+                iva: number;
+                total: number;
+                /** @enum {string} */
+                moneda: "MXN";
+            };
+        };
+        PartidaPublica: {
+            numero: number;
+            /** @example Ventana corrediza */
+            concepto: string;
+            cantidad: number;
+            anchoMm: number;
+            altoMm: number;
+            /** @example 1.50 m × 1.20 m */
+            medidas: string;
+            linea: string;
+            acabado: string;
+            vidrio: string;
+            areaVidrioM2: number;
+            metrosLinealesPerfil: number;
+            /** @description round(importe / cantidad, 2, AwayFromZero), calculado por el back. */
+            precioUnitario: number;
+            importe: number;
         };
     };
     responses: {
@@ -406,6 +824,21 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description El material no existe en el catálogo del usuario o es base sin ajuste */
+        MaterialNoEncontrado: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "codigo": "MATERIAL_NO_ENCONTRADO",
+                 *       "mensaje": "No encontramos ese material en tu catálogo."
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description El copiloto no pudo interpretar la solicitud */
         CopilotoNoDisponible: {
             headers: {
@@ -434,6 +867,8 @@ export interface components {
     parameters: {
         /** @description Clave única por intento de creación. Se respeta durante 24 horas por usuario. */
         IdempotencyKey: string;
+        CategoriaMaterial: "vidrio" | "perfil" | "mano_obra";
+        ClaveMaterial: string;
         /** @description Identificador ULID de la cotización */
         CotizacionId: string;
     };
@@ -472,7 +907,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Catálogo vigente */
+            /** @description Catálogo efectivo del usuario */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -484,6 +919,191 @@ export interface operations {
             401: components["responses"]["NoAutenticado"];
             429: components["responses"]["LimiteExcedido"];
             500: components["responses"]["ErrorInterno"];
+        };
+    };
+    obtenerCatalogoPersonal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Materiales base y propios con origen, estado y límites */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogoPersonal"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    crearMaterial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearMaterialSolicitud"];
+            };
+        };
+        responses: {
+            /** @description Material creado */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialPersonal"];
+                };
+            };
+            /** @description PARAMETROS_INVALIDOS o CATEGORIA_NO_PERMITIDA */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            /** @description MATERIAL_DUPLICADO o LIMITE_MATERIALES */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    actualizarMaterial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoria: components["parameters"]["CategoriaMaterial"];
+                clave: components["parameters"]["ClaveMaterial"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualizarMaterialSolicitud"];
+            };
+        };
+        responses: {
+            /** @description Material actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialPersonal"];
+                };
+            };
+            400: components["responses"]["ParametrosInvalidos"];
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["MaterialNoEncontrado"];
+            /** @description MATERIAL_DUPLICADO al renombrar hacia una clave que ya existe */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    borrarMaterial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoria: components["parameters"]["CategoriaMaterial"];
+                clave: components["parameters"]["ClaveMaterial"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Borrado o ajuste quitado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ParametrosInvalidos"];
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["MaterialNoEncontrado"];
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    aplicarAjusteMasivo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clave única por intento de creación. Se respeta durante 24 horas por usuario. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AjusteMasivoSolicitud"];
+            };
+        };
+        responses: {
+            /** @description Ajuste aplicado (o resultado original si la clave se repite) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AjusteMasivoResultado"];
+                };
+            };
+            400: components["responses"]["ParametrosInvalidos"];
+            401: components["responses"]["NoAutenticado"];
+            /** @description IDEMPOTENCIA_EN_CONFLICTO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+            /** @description CATALOGO_NO_DISPONIBLE; no se cambió ningún precio */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listarCotizaciones: {
@@ -717,6 +1337,380 @@ export interface operations {
             400: components["responses"]["ParametrosInvalidos"];
             401: components["responses"]["NoAutenticado"];
             404: components["responses"]["NoEncontrada"];
+            /** @description COTIZACION_EN_CONFLICTO si su enlace público cambió mientras se archivaba (spec 007). Archivar revoca el enlace activo en la misma operación. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    cambiarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador ULID de la cotización */
+                id: components["parameters"]["CotizacionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambiarClienteSolicitud"];
+            };
+        };
+        responses: {
+            /** @description Cotización actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cotizacion"];
+                };
+            };
+            400: components["responses"]["ParametrosInvalidos"];
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrada"];
+            /** @description COTIZACION_NO_EDITABLE si está archivada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    obtenerCompartido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador ULID de la cotización */
+                id: components["parameters"]["CotizacionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enlace activo */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compartido"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            /** @description COTIZACION_NO_ENCONTRADA, o ENLACE_NO_ENCONTRADO si no hay enlace activo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    compartirCotizacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador ULID de la cotización */
+                id: components["parameters"]["CotizacionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CompartirSolicitud"];
+            };
+        };
+        responses: {
+            /** @description Enlace creado o actualizado */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compartido"];
+                };
+            };
+            400: components["responses"]["ParametrosInvalidos"];
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrada"];
+            /** @description COTIZACION_INCOMPLETA (con pendientes), COTIZACION_ARCHIVADA, COTIZACION_EN_CONFLICTO o COTIZACION_DEMASIADO_GRANDE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorCompartir"];
+                };
+            };
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    revocarCompartido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador ULID de la cotización */
+                id: components["parameters"]["CotizacionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revocado, o no había enlace */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrada"];
+            /** @description COTIZACION_EN_CONFLICTO si el enlace cambió mientras se revocaba */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    listarMensajes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador ULID de la cotización */
+                id: components["parameters"]["CotizacionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Turnos de la conversación */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversacion"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrada"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    enviarMensaje: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clave única por intento de creación. Se respeta durante 24 horas por usuario. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Identificador ULID de la cotización */
+                id: components["parameters"]["CotizacionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnviarMensajeSolicitud"];
+            };
+        };
+        responses: {
+            /** @description Cotización actualizada y respuesta del copiloto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoMensaje"];
+                };
+            };
+            /** @description PARAMETROS_INVALIDOS o IMAGEN_INVALIDA (con el id de la carga en el mensaje) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrada"];
+            /** @description COTIZACION_ARCHIVADA, CONVERSACION_LLENA, COTIZACION_EN_CONFLICTO o IDEMPOTENCIA_EN_CONFLICTO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ContenidoNoPermitido"];
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+            503: components["responses"]["CopilotoNoDisponible"];
+        };
+    };
+    solicitarCargasImagenes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SolicitarCargasSolicitud"];
+            };
+        };
+        responses: {
+            /** @description Un espacio de carga por imagen */
+            201: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cargas"];
+                };
+            };
+            400: components["responses"]["ParametrosInvalidos"];
+            401: components["responses"]["NoAutenticado"];
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    obtenerPerfil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Perfil guardado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerfilTaller"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            /** @description PERFIL_NO_ENCONTRADO si nunca se ha guardado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    guardarPerfil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PerfilTallerEntrada"];
+            };
+        };
+        responses: {
+            /** @description Perfil guardado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerfilTaller"];
+                };
+            };
+            400: components["responses"]["ParametrosInvalidos"];
+            401: components["responses"]["NoAutenticado"];
+            429: components["responses"]["LimiteExcedido"];
+            500: components["responses"]["ErrorInterno"];
+        };
+    };
+    leerCotizacionPublica: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instantánea vigente; suma una vista */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    "X-Robots-Tag"?: "noindex, nofollow, noarchive";
+                    "Referrer-Policy"?: "no-referrer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CotizacionPublica"];
+                };
+            };
+            /** @description ENLACE_NO_DISPONIBLE, idéntico si el token está mal formado, no existe, fue revocado o expiró */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "codigo": "ENLACE_NO_DISPONIBLE",
+                     *       "mensaje": "Este enlace no está disponible."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             429: components["responses"]["LimiteExcedido"];
             500: components["responses"]["ErrorInterno"];
         };

@@ -8,7 +8,7 @@ Rama: `feature/008-conversacion-imagenes-voz` desde `main`. Solo `main` desplieg
 
 | ID | Tarea | Requisitos | Verificación | Estado |
 |----|-------|------------|--------------|--------|
-| T-001 | Copiar el contrato del back con la 008 y regenerar `tipos.ts`. | P9 | `diff` contra el back solo en la línea de descripción; `tsc` en verde. | ☐ (espera back 008) |
+| T-001 | Copiar el contrato del back con la 008 y regenerar `tipos.ts`. | P9 | Copia idéntica al back 0.8.0; `tsc` en verde. | ☑ |
 | T-002 | Dominio: `limitesImagen`, `dimensionesObjetivo`, `firmaImagen`, `textoChips`, `mensajeErrorDictado`, `fasesProgreso`. | FR-008-02, 03, 11, 12, 26 | Pruebas: 4032 × 3024 → 1568 × 1176; 800 × 600 sin ampliar; firmas de cada formato y de texto; cada código de error; fases a 0, 3 y 8 s. | ☑ |
 | T-003 | Encabezados: `Permissions-Policy` por ruta e `img-src` con `blob:`. | NFR-008-06 | Pruebas: CA-008-10. | ☑ |
 | T-004 | BFF de cargas con validación de bytes y subida a S3. | NFR-008-01 a 03 | Pruebas con MSW para el back y para S3: CA-008-02 (BFF); orden de `campos`; 204 → `{ id }`; 403 → error; tiempo máximo. | ☑ |
