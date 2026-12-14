@@ -222,6 +222,14 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-008-10 | Web Speech detrás de un puerto probado con doble | 008 | Implementado | T-007 |
 | NFR-008-11 | Sin cálculo de importes en el front | 008 | Implementado | T-011 |
 
+## Spec 009: Portada para el taller
+
+| ID | Resumen | Spec | Tarea |
+|----|---------|------|-------|
+| FR-009-01 | Portada pública con entrada al cotizador y a mis cotizaciones | 009 | T-001 |
+| FR-009-02 | Explicación ilustrada en lenguaje de taller | 009 | T-001 |
+| NFR-009-01 | Accesible desde 360 px y sin leer datos de cuenta | 009 | T-001 |
+
 ## Transversales (aplican a toda spec)
 
 Redactados en EARS. Toda spec los hereda (constitución P12, P13 y P14).

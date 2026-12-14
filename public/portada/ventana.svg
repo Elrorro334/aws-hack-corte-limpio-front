@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 570">
+  <defs>
+    <linearGradient id="pared" x2="1" y2="1"><stop stop-color="#ebf1fc"/><stop offset="1" stop-color="#b0c6e8"/></linearGradient>
+    <linearGradient id="cielo" x2="0" y2="1"><stop stop-color="#8ebbf0"/><stop offset="1" stop-color="#f0f6ff"/></linearGradient>
+    <linearGradient id="mesa" x2="0" y2="1"><stop stop-color="#657b9b"/><stop offset="1" stop-color="#344760"/></linearGradient>
+    <clipPath id="vidrio"><path d="M154 78h412v321H154z"/></clipPath>
+  </defs>
+  <path fill="url(#pared)" d="M0 0h720v570H0z"/>
+  <path fill="#fff" opacity=".45" d="M0 0h143L0 217zm568 0h152v196L588 61z"/>
+  <path fill="#96adca" d="M137 65h455v355H137z"/>
+  <path fill="#111e2f" d="M137 61h445v355H137z"/>
+  <g clip-path="url(#vidrio)">
+    <path fill="url(#cielo)" d="M154 78h412v321H154z"/>
+    <circle cx="469" cy="160" r="43" fill="#fff" opacity=".84"/>
+    <path fill="#9ab6c8" d="m100 343 141-127 92 74 84-55 195 130v50H100z"/>
+    <path fill="#627f91" d="m120 380 165-69 104 32 102-47 102 76v35H120z"/>
+    <path fill="#486d77" d="m130 391 91-28 89 18 129-31 155 39v22H130z"/>
+    <path fill="#fff" opacity=".25" d="M191 78h53l-90 240v-128zm227 0h27L321 398h-27zm36 0h8L338 398h-8z"/>
+  </g>
+  <path fill="none" stroke="#526982" stroke-width="3" d="M148 72h423v333H148z"/>
+  <path fill="#111e2f" d="M347 72h24v333h-24z"/>
+  <path stroke="#dce7f6" stroke-width="5" stroke-linecap="round" d="M336 246v36m47-36v36"/>
+  <path fill="#fff" d="M112 416h495l-21 15H134z"/>
+  <path fill="#9aafd0" d="M134 431h452v11H134z"/>
+  <path fill="url(#mesa)" d="M0 470h720v100H0z"/>
+  <path fill="#8599b6" d="M0 456h720v14H0z"/>
+  <g transform="translate(440 465) rotate(-9)">
+    <rect x="3" y="9" width="196" height="72" rx="6" fill="#111e2f" opacity=".23"/>
+    <rect width="196" height="72" rx="6" fill="#f8faff"/>
+    <path fill="none" stroke="#607ea5" stroke-width="2" d="M27 18h71v39H27zm36 0v39m52-34h59m-59 13h44m-44 13h48"/>
+  </g>
+  <g transform="translate(66 438)">
+    <path d="M12 22h36v30H12z" fill="#9aaac2"/>
+    <rect width="51" height="44" rx="13" fill="#0154d6"/>
+    <rect x="8" y="8" width="30" height="26" rx="8" fill="#111e2f"/>
+    <path stroke="#bad1fa" stroke-width="4" stroke-linecap="round" d="M17 21h12"/>
+    <path fill="#d9e7fe" d="M3 38h-44v10H3z"/>
+  </g>
+</svg>
