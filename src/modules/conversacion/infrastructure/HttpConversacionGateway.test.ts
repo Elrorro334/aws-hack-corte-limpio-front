@@ -32,6 +32,28 @@ const ID = "01JFA1234567890ABCDEFGHJKM";
 const UUID = "123e4567-e89b-42d3-a456-426614174000";
 
 describe("conversacion/infrastructure gateways y preparador (Spec 008 T-006)", () => {
+  it("espera la firma y la subida de la imagen antes de agotar el plazo", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((_url, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Abortado", "AbortError")));
+      }),
+    );
+
+    try {
+      const subida = new HttpCargasGateway().subirImagen(new Blob(["imagen"]));
+      const senal = fetchMock.mock.calls[0]?.[1]?.signal;
+      await vi.advanceTimersByTimeAsync(39_999);
+      expect(senal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(senal?.aborted).toBe(true);
+      expect(await subida).toMatchObject({ ok: false, error: { codigo: "TIEMPO_AGOTADO" } });
+    } finally {
+      fetchMock.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("HttpCargasGateway_y_HttpConversacionGateway_InteractuanConBff", async () => {
     const casos = crearCasosUsoConversacion(
       new HttpCargasGateway(),

@@ -35,16 +35,17 @@ type CambiarArchivoBody = components["schemas"]["CambiarArchivoSolicitud"];
 type BuscarCotizacionesBody = components["schemas"]["BuscarCotizacionesSolicitud"];
 
 const LIMITE_LISTADO_DEFECTO = 20;
+const TIMEOUT_BORRADOR_CON_IMAGENES_MS = 30_000;
 
 export class HttpCotizacionesGateway implements CotizacionesGateway {
   constructor(private readonly timeoutMs = TIMEOUT_DEFECTO_MS) {}
 
   async generarBorrador(solicitud: SolicitudGenerarBorrador): Promise<Result<Cotizacion>> {
-    const cuerpo: GenerarBorradorBody & { imagenes?: readonly string[] } = {
+    const cuerpo: GenerarBorradorBody = {
       descripcion: solicitud.descripcion,
       ...(solicitud.cliente ? { cliente: solicitud.cliente } : {}),
       ...(solicitud.imagenes && solicitud.imagenes.length > 0
-        ? { imagenes: solicitud.imagenes }
+        ? { imagenes: [...solicitud.imagenes] }
         : {}),
     };
 
@@ -55,7 +56,7 @@ export class HttpCotizacionesGateway implements CotizacionesGateway {
         "Idempotency-Key": solicitud.idempotencyKey,
       },
       body: JSON.stringify(cuerpo),
-    });
+    }, cuerpo.imagenes ? TIMEOUT_BORRADOR_CON_IMAGENES_MS : this.timeoutMs);
 
     return res.ok ? exito(mapearCotizacion(res.valor)) : res;
   }
@@ -149,8 +150,8 @@ export class HttpCotizacionesGateway implements CotizacionesGateway {
     return res.ok ? exito(mapearResumenUsuario(res.valor)) : res;
   }
 
-  private async conRenovacion<T>(url: string, init: RequestInit): Promise<Result<T>> {
-    const primero = await ejecutarFetchJson<T>(url, init, this.timeoutMs);
+  private async conRenovacion<T>(url: string, init: RequestInit, timeoutMs = this.timeoutMs): Promise<Result<T>> {
+    const primero = await ejecutarFetchJson<T>(url, init, timeoutMs);
     if (primero.ok || primero.error.codigo !== "NO_AUTENTICADO") {
       return primero;
     }
@@ -165,6 +166,6 @@ export class HttpCotizacionesGateway implements CotizacionesGateway {
       return primero;
     }
 
-    return ejecutarFetchJson<T>(url, init, this.timeoutMs);
+    return ejecutarFetchJson<T>(url, init, timeoutMs);
   }
 }

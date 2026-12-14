@@ -146,7 +146,7 @@ export async function ejecutarFetchJson<T>(
     if (error instanceof Error && error.name === "AbortError") {
       return fallo({
         codigo: "TIEMPO_AGOTADO",
-        mensaje: "La solicitud tardó más de 20 segundos. Puedes reintentar sin perder tu texto.",
+        mensaje: "La solicitud tardó demasiado. Puedes reintentar sin perder tu texto.",
       });
     }
 

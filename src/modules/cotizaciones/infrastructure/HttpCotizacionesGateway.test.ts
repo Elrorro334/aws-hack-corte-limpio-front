@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { http, HttpResponse, delay } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { HttpCotizacionesGateway } from "./HttpCotizacionesGateway";
 
 const COTIZACION_EJEMPLO = {
@@ -48,6 +48,35 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe("HttpCotizacionesGateway (MSW)", () => {
+  it.each([
+    { imagenes: undefined, espera: 20_000 },
+    { imagenes: [COTIZACION_EJEMPLO.id], espera: 30_000 },
+  ])("respeta el plazo de $espera ms al generar un borrador", async ({ imagenes, espera }) => {
+    vi.useFakeTimers();
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((_url, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Abortado", "AbortError")));
+      }),
+    );
+
+    try {
+      const operacion = new HttpCotizacionesGateway().generarBorrador({
+        descripcion: "Una ventana",
+        idempotencyKey: "123e4567-e89b-42d3-a456-426614174000",
+        imagenes,
+      });
+      const senal = fetchMock.mock.calls[0]?.[1]?.signal;
+      await vi.advanceTimersByTimeAsync(espera - 1);
+      expect(senal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(senal?.aborted).toBe(true);
+      expect(await operacion).toMatchObject({ ok: false, error: { codigo: "TIEMPO_AGOTADO" } });
+    } finally {
+      fetchMock.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("generarBorrador_201_EnviaIdempotencyKeyYMapeaCotizacion", async () => {
     let headerIdemp: string | null = null;
     let contentType: string | null = null;
@@ -312,7 +341,7 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       if (!timeoutRes.ok) {
         expect(timeoutRes.error).toEqual({
           codigo: "TIEMPO_AGOTADO",
-          mensaje: "La solicitud tardó más de 20 segundos. Puedes reintentar sin perder tu texto.",
+           mensaje: "La solicitud tardó demasiado. Puedes reintentar sin perder tu texto.",
         });
       }
 
