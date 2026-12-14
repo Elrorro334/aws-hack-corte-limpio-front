@@ -45,39 +45,39 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-001-12 | Catálogo cacheado 5 min; cotizaciones `no-store` | 001 | Propuesto | T-025, T-026 |
 | NFR-001-13 | Cumplir los NFR transversales | 001 | Propuesto | T-031 |
 
-## Spec 004 (borrador)
+## Spec 004 (implementada, pendiente despliegue y T-013)
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
-| FR-004-01 | Lista de cotizaciones activas en `/cotizaciones` | 004 | Propuesto | T-003, T-006 |
-| FR-004-02 | Tarjeta con cliente, descripción, fecha, total y pendientes | 004 | Propuesto | T-002, T-006 |
-| FR-004-03 | Abrir la cotización desde la tarjeta | 004 | Propuesto | T-006 |
-| FR-004-04 | "Cargar más" sin duplicados | 004 | Propuesto | T-006 |
-| FR-004-05 | Pestaña "Archivadas" reflejada en la URL | 004 | Propuesto | T-006 |
-| FR-004-06 | Estados vacíos | 004 | Propuesto | T-006 |
-| FR-004-07 | Archivar sin diálogo, con "Deshacer" | 004 | Propuesto | T-007 |
-| FR-004-08 | Restaurar desde la lista o la vista | 004 | Propuesto | T-007, T-008 |
-| FR-004-09 | Vista de archivada en solo lectura | 004 | Propuesto | T-008 |
-| FR-004-10 | Encabezado con navegación y cierre de sesión | 004 | Propuesto | T-009 |
-| FR-004-11 | Inicio y retorno de login a `/cotizaciones` | 004 | Propuesto | T-009 |
-| FR-004-12 | Borrador nuevo aparece en la lista | 004 | Propuesto | T-006 |
-| FR-004-13 | Errores con reintento sin perder tarjetas | 004 | Propuesto | T-006, T-007 |
-| NFR-004-01 | Solo BFF; parámetros validados con `zod` estricto | 004 | Propuesto | T-004 |
-| NFR-004-02 | `Origin`, ULID y cuerpo estricto en archivar | 004 | Propuesto | T-005 |
-| NFR-004-03 | `no-store` y sin caché de Next.js para datos del usuario | 004 | Propuesto | T-004, T-005, T-010 |
-| NFR-004-04 | Contenido como texto | 004 | Propuesto | T-006, T-010 |
-| NFR-004-05 | Render dinámico con nonce y sin violaciones de CSP | 004 | Propuesto | T-009, T-011 |
-| NFR-004-06 | `Link` interno y `<a>` para `/api/auth/*` | 004 | Propuesto | T-009, T-010 |
-| NFR-004-07 | Una renovación ante 401 y salida a `/sesion-cerrada` | 004 | Propuesto | T-004 |
-| NFR-004-08 | WCAG 2.2 AA en la lista | 004 | Propuesto | T-006, T-007, T-011 |
-| NFR-004-09 | 360 px sin desbordamiento, modo claro | 004 | Propuesto | T-006, T-011 |
-| NFR-004-10 | `X-Request-Id` y logs sin datos del cliente | 004 | Propuesto | T-004 |
-| NFR-004-11 | Integrar solo después del back 0.3.0 | 004 | Propuesto | T-012 |
-| NFR-004-12 | Primera página en Server Component, sin `useEffect` | 004 | Propuesto | T-006 |
-| NFR-004-13 | `loading.tsx`, `error.tsx`, `metadata` y `scroll={false}` | 004 | Propuesto | T-006 |
+| FR-004-01 | Lista de cotizaciones activas en `/cotizaciones` | 004 | Implementado | T-003, T-006 |
+| FR-004-02 | Tarjeta con cliente, descripción, fecha, total y pendientes | 004 | Implementado | T-002, T-006 |
+| FR-004-03 | Abrir la cotización desde la tarjeta | 004 | Implementado | T-006 |
+| FR-004-04 | "Cargar más" sin duplicados | 004 | Implementado | T-006 |
+| FR-004-05 | Pestaña "Archivadas" reflejada en la URL | 004 | Implementado | T-006 |
+| FR-004-06 | Estados vacíos | 004 | Implementado | T-006 |
+| FR-004-07 | Archivar sin diálogo, con "Deshacer" | 004 | Implementado | T-007 |
+| FR-004-08 | Restaurar desde la lista o la vista | 004 | Implementado | T-007, T-008 |
+| FR-004-09 | Vista de archivada en solo lectura | 004 | Implementado | T-008 |
+| FR-004-10 | Encabezado con navegación y cierre de sesión | 004 | Implementado | T-009 |
+| FR-004-11 | Inicio y retorno de login a `/cotizaciones` | 004 | Implementado | T-009 |
+| FR-004-12 | Borrador nuevo aparece en la lista | 004 | Implementado | T-006 |
+| FR-004-13 | Errores con reintento sin perder tarjetas | 004 | Implementado | T-006, T-007 |
+| NFR-004-01 | Solo BFF; parámetros validados con `zod` estricto | 004 | Implementado | T-004 |
+| NFR-004-02 | `Origin`, ULID y cuerpo estricto en archivar | 004 | Implementado | T-005 |
+| NFR-004-03 | `no-store` y sin caché de Next.js para datos del usuario | 004 | Implementado | T-004, T-005, T-010 |
+| NFR-004-04 | Contenido como texto | 004 | Implementado | T-006, T-010 |
+| NFR-004-05 | Render dinámico con nonce y sin violaciones de CSP | 004 | Implementado | T-009, T-011 |
+| NFR-004-06 | `Link` interno y `<a>` para `/api/auth/*` | 004 | Implementado | T-009, T-010 |
+| NFR-004-07 | Una renovación ante 401 y salida a `/sesion-cerrada` | 004 | Implementado | T-004, T-006 |
+| NFR-004-08 | WCAG 2.2 AA en la lista | 004 | Implementado | T-006, T-007, T-011 |
+| NFR-004-09 | 360 px sin desbordamiento, modo claro | 004 | Implementado | T-006, T-011 |
+| NFR-004-10 | `X-Request-Id` y logs sin datos del cliente | 004 | Implementado | T-004 |
+| NFR-004-11 | Integrar solo después del back 0.3.0 | 004 | Implementado | T-012 |
+| NFR-004-12 | Primera página en Server Component, sin `useEffect` | 004 | Implementado | T-006 |
+| NFR-004-13 | `loading.tsx`, `error.tsx`, `metadata` y `scroll={false}` | 004 | Implementado | T-006 |
 | NFR-004-14 | Paleta del logo en todo el front, solo tokens | 004 | Implementado | T-000 |
 | NFR-004-15 | Isotipo en el encabezado con `next/image` | 004 | Implementado | T-000 |
-| NFR-004-16 | `Readonly<Props>`, `await searchParams`, `private, no-store` | 004 | Propuesto | T-004, T-005, T-006 |
+| NFR-004-16 | `Readonly<Props>`, `await searchParams`, `private, no-store` | 004 | Implementado | T-004, T-005, T-006 |
 
 ## Spec 005 (borrador)
 
