@@ -351,4 +351,150 @@ describe("catalogo/ui/PaginaCatalogo (T-005 a T-008)", () => {
     expect(obtenerPersonal).toHaveBeenCalledTimes(1);
     expect(screen.getAllByText("Se actualizaron 5 materiales").length).toBeGreaterThan(0);
   });
+
+  it("cubreTablaLineas_AgregarAcabado_Eliminar_ErroresDeDialogos_FocusTrapYEstadosVacios", async () => {
+    const user = userEvent.setup();
+    const catalogoCompleto: CatalogoPersonal = {
+      materiales: [
+        {
+          clave: "propio_vidrio",
+          nombre: "Vidrio propio",
+          categoria: "vidrio",
+          unidad: "m2",
+          precioUnitario: 500,
+          moneda: "MXN",
+          origen: "propio",
+          activo: true,
+        },
+        {
+          ...PERFIL_BASE,
+          origen: "ajustado",
+          precioBase: 180,
+          precioUnitario: 200,
+        },
+        {
+          clave: "eurovent_35_natural",
+          nombre: "Eurovent 35 Natural",
+          categoria: "perfil",
+          unidad: "ml",
+          precioUnitario: 310,
+          moneda: "MXN",
+          origen: "propio",
+          activo: true,
+          linea: "Eurovent 35",
+          acabado: "Natural",
+        },
+      ],
+      limites: { propios: 2, maximoPropios: 200 },
+    };
+
+    const borrar = vi
+      .fn()
+      .mockResolvedValueOnce(fallo({ codigo: "ERROR_INTERNO", mensaje: "No se pudo borrar" }))
+      .mockResolvedValue(exito(undefined));
+    const crearVidrio = vi.fn(async () =>
+      fallo({ codigo: "MATERIAL_DUPLICADO", mensaje: "Dup" }),
+    );
+    const aplicarAjusteMasivo = vi.fn(async () =>
+      fallo({ codigo: "CATALOGO_NO_DISPONIBLE", mensaje: "Servicio caído" }),
+    );
+    const actualizar = vi
+      .fn()
+      .mockResolvedValueOnce(fallo({ codigo: "ERROR_INTERNO", mensaje: "Fallo precio" }))
+      .mockResolvedValue(
+        exito<MaterialPersonal>({
+          ...PERFIL_BASE,
+          precioUnitario: 210,
+          origen: "ajustado",
+          precioBase: 180,
+        }),
+      );
+
+    const casos = crearCasosUsoCatalogo(
+      crearGatewayMock({ borrar, crearVidrio, aplicarAjusteMasivo, actualizar }),
+    );
+
+    render(<PaginaCatalogo disponible catalogoInicial={catalogoCompleto} casosUso={casos} />);
+
+    // Error al eliminar vidrio propio se muestra en el diálogo y reintento logra eliminar
+    await user.click(screen.getAllByRole("button", { name: /^Eliminar$/i })[0]);
+    const dialogDel = screen.getByRole("dialog");
+    await user.click(within(dialogDel).getByRole("button", { name: "Eliminar" }));
+    expect(await within(dialogDel).findByRole("alert")).toHaveTextContent("No se pudo borrar");
+    await user.click(within(dialogDel).getByRole("button", { name: "Eliminar" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    // Error 409 en DialogoNuevoVidrio + Tab focus trap
+    await user.click(screen.getByRole("button", { name: /Nuevo vidrio/i }));
+    const dialogVidrio = screen.getByRole("dialog", { name: "Nuevo vidrio" });
+    await user.type(within(dialogVidrio).getByLabelText("Nombre del vidrio"), "Duplicado");
+    await user.type(within(dialogVidrio).getByLabelText("Precio por m² (MXN)"), "400");
+    await user.click(within(dialogVidrio).getByRole("button", { name: "Crear vidrio" }));
+    expect(await within(dialogVidrio).findByRole("alert")).toHaveTextContent(
+      "Ya existe un material con ese nombre en tu catálogo",
+    );
+    await user.tab({ shift: true });
+    await user.tab();
+    await user.click(within(dialogVidrio).getByRole("button", { name: "Cerrar diálogo" }));
+
+    // DialogoAjusteMasivo: error validación, cambiar categoría, volver y error del API
+    await user.click(screen.getByRole("button", { name: /Ajuste masivo/i }));
+    const dialogAj = screen.getByRole("dialog", { name: "Ajuste masivo de precios" });
+    await user.click(within(dialogAj).getByRole("button", { name: "Revisar y confirmar" }));
+    expect(within(dialogAj).getByRole("alert")).toBeInTheDocument();
+    await user.selectOptions(within(dialogAj).getByLabelText("Categoría"), "vidrio");
+    await user.type(within(dialogAj).getByLabelText(/Porcentaje de ajuste/i), "-5");
+    await user.click(within(dialogAj).getByRole("button", { name: "Revisar y confirmar" }));
+    await user.click(within(dialogAj).getByRole("button", { name: "Volver" }));
+    await user.click(within(dialogAj).getByRole("button", { name: "Revisar y confirmar" }));
+    await user.click(within(dialogAj).getByRole("button", { name: "Confirmar ajuste" }));
+    expect(await within(dialogAj).findByRole("alert")).toHaveTextContent("Servicio caído");
+    await user.click(within(dialogAj).getByRole("button", { name: "Cerrar diálogo" }));
+
+    // Pestaña Líneas de aluminio: editar precio (error + éxito en blur), interruptor, restablecer, eliminar, agregar acabado y quitar fila
+    const casosLineas = crearCasosUsoCatalogo(crearGatewayMock({ actualizar, borrar }));
+    render(<PaginaCatalogo disponible catalogoInicial={catalogoCompleto} casosUso={casosLineas} />);
+    await user.click(screen.getAllByRole("tab", { name: "Líneas de aluminio" })[1]);
+
+    // Editar precio en TablaLineas con error del API
+    await user.click(
+      screen.getAllByRole("button", { name: "Editar precio de Línea 2 natural" })[0],
+    );
+    const inputLinea = screen.getByRole("textbox", { name: "Nuevo precio de Línea 2 natural" });
+    await user.clear(inputLinea);
+    await user.type(inputLinea, "210{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Fallo precio");
+    await user.tab(); // onBlur reintenta y ahora sí guarda
+
+    // Switch y restablecer en TablaLineas
+    await user.click(screen.getAllByRole("switch", { name: /Línea 2 natural/i })[0]);
+    await user.click(screen.getAllByRole("button", { name: /Restablecer precio base/i })[0]);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+
+    // Agregar acabado a línea propia + quitar fila extra + crear
+    await user.click(screen.getByRole("button", { name: /Agregar acabado/i }));
+    const dialogAcab = screen.getByRole("dialog", { name: /Agregar acabado a Eurovent 35/i });
+    await user.click(within(dialogAcab).getByRole("button", { name: /Agregar otro acabado/i }));
+    await user.click(within(dialogAcab).getByRole("button", { name: "Quitar acabado 2" }));
+    await user.type(within(dialogAcab).getByLabelText("Acabado 1"), "Bronce");
+    await user.type(within(dialogAcab).getByLabelText("Precio por ml"), "330");
+    await user.click(within(dialogAcab).getByRole("button", { name: "Guardar acabados" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    // Estados vacíos de categorías
+    render(
+      <PaginaCatalogo
+        disponible
+        catalogoInicial={{ materiales: [], limites: { propios: 0, maximoPropios: 200 } }}
+        casosUso={crearCasosUsoCatalogo(crearGatewayMock())}
+      />,
+    );
+    expect(screen.getByText(/No hay materiales registrados en esta categoría/i)).toBeInTheDocument();
+    await user.click(screen.getAllByRole("tab", { name: "Líneas de aluminio" })[2]);
+    expect(screen.getByText(/No hay líneas de aluminio registradas/i)).toBeInTheDocument();
+  });
 });

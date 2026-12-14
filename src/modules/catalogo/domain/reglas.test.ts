@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatearMxn } from "@/shared/core/moneda";
 import type { MaterialPersonal } from "./modelos";
 import {
   MAX_MATERIALES_PROPIOS,
@@ -157,5 +158,8 @@ describe("catalogo/domain/reglas (T-002)", () => {
 
     const linea3 = grupos.find((g) => g.claveLinea === "linea_3");
     expect(linea3?.acabados.map((a) => a.nombreAcabado)).toEqual(["Negro"]);
+
+    expect(formatearMxn(null)).toBe("Pendiente");
+    expect(formatearMxn(1250.5)).toBe("$1,250.50");
   });
 });
