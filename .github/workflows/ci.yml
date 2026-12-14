@@ -90,8 +90,10 @@ jobs:
         with:
           path: reports/stryker-incremental.json
           key: stryker-incremental-${{ github.head_ref }}-${{ github.sha }}
+          # Si la rama aún no tiene resultados, parte de los de main (sembrados tras cada merge).
           restore-keys: |
             stryker-incremental-${{ github.head_ref }}-
+            stryker-incremental-main-
 
       - name: Ejecutar pruebas de mutación
         run: npm run test:mutacion --ignore-scripts
@@ -110,6 +112,67 @@ jobs:
           name: mutacion-front
           path: reports/mutation
           if-no-files-found: ignore
+
+      # Se conserva para sembrar la caché de main cuando este PR se fusione.
+      - name: Subir resultados incrementales para main
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stryker-incremental
+          path: reports/stryker-incremental.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+  semilla-mutacion:
+    name: Sembrar caché de mutación en main
+    # Solo tras el merge a main (push): toma los resultados de la última mutación en verde del PR
+    # fusionado y los guarda en una caché con alcance de main, que todos los PR pueden leer.
+    # No corre Stryker. Si algo falla, no bloquea el despliegue.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - name: Descargar resultados de la mutación del PR fusionado
+        id: descarga
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+            --jq "[.[] | select(.merged_at != null and .base.ref == \"main\" and .head.repo.full_name == \"$REPO\")][0] // empty | \"\(.head.ref) \(.head.sha)\"")
+          if [ -z "$pr" ]; then
+            echo "El commit no viene de un PR fusionado de este repositorio; no hay nada que sembrar."
+            exit 0
+          fi
+          read -r rama cabeza <<< "$pr"
+          corrida=$(gh run list --repo "$REPO" --workflow ci.yml --event pull_request --branch "$rama" \
+            --status success --limit 20 --json databaseId,headSha \
+            --jq "[.[] | select(.headSha == \"$cabeza\")][0].databaseId // empty")
+          if [ -z "$corrida" ]; then
+            echo "No hay una mutación en verde para $cabeza; no se siembra."
+            exit 0
+          fi
+          mkdir -p reports
+          if ! gh run download "$corrida" --repo "$REPO" --name stryker-incremental --dir reports \
+            || [ ! -s reports/stryker-incremental.json ]; then
+            echo "La corrida $corrida no tiene resultados incrementales; no se siembra."
+            exit 0
+          fi
+          echo "listo=true" >> "$GITHUB_OUTPUT"
+
+      - name: Guardar caché de mutación de main
+        if: steps.descarga.outputs.listo == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-incremental-main-${{ github.sha }}
 
   secretos:
     name: Escaneo de secretos (gitleaks)
