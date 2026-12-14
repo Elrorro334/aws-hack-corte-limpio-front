@@ -54,18 +54,30 @@ describe("compartir/domain/reglas (T-003)", () => {
     expect(validarPlantilla("Hola {cliente}, ver en {enlace} (nota: { suelta)").ok).toBe(true);
 
     const sinEnlace = validarPlantilla("Sin enlace");
-    expect(sinEnlace.ok).toBe(false);
-    if (!sinEnlace.ok) {
-      expect(sinEnlace.error.mensaje).toContain("{enlace}");
-    }
+    expect(sinEnlace).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "La plantilla debe incluir el marcador {enlace}.",
+      },
+    });
 
     const desconocido = validarPlantilla("Con {desconocido} y {enlace}");
-    expect(desconocido.ok).toBe(false);
-    if (!desconocido.ok) {
-      expect(desconocido.error.mensaje).toContain("{desconocido}");
-    }
+    expect(desconocido).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "El marcador {desconocido} no está permitido.",
+      },
+    });
 
-    expect(validarPlantilla("   ").ok).toBe(false);
+    expect(validarPlantilla("   ")).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: `La plantilla debe tener entre 1 y ${MAX_LONGITUD_PLANTILLA} caracteres.`,
+      },
+    });
     expect(validarPlantilla(`${"a".repeat(MAX_LONGITUD_PLANTILLA - 8)}{enlace}`).ok).toBe(true);
     expect(validarPlantilla(`${"a".repeat(MAX_LONGITUD_PLANTILLA - 7)}{enlace}`).ok).toBe(false);
 
@@ -98,11 +110,13 @@ describe("compartir/domain/reglas (T-003)", () => {
 
     expect(normalizarTelefono("55 1234 5678")).toEqual({ ok: true, valor: "5512345678" });
     expect(normalizarTelefono("+52 (55) 1234-5678")).toEqual({ ok: true, valor: "5512345678" });
-    const tel9 = normalizarTelefono("123456789");
-    expect(tel9.ok).toBe(false);
-    if (!tel9.ok) {
-      expect(tel9.error.codigo).toBe("PARAMETROS_INVALIDOS");
-    }
+    expect(normalizarTelefono("123456789")).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "Escribe un número de WhatsApp válido de 10 dígitos (ej. 55 1234 5678).",
+      },
+    });
     expect(normalizarTelefono("12345678901").ok).toBe(false);
     expect(normalizarTelefono("515512345678").ok).toBe(false);
 
@@ -119,8 +133,10 @@ describe("compartir/domain/reglas (T-003)", () => {
     expect(sanitizarVolver("/cotizaciones/../evil")).toBeNull();
     expect(sanitizarVolver("/cotizaciones/1\\evil")).toBeNull();
     expect(sanitizarVolver("/\t/cotizaciones/1")).toBeNull();
+    expect(sanitizarVolver("/cotizaciones/1\u001f")).toBeNull();
     expect(sanitizarVolver("/cotizaciones/1\u007f")).toBeNull();
     expect(sanitizarVolver("/cotizar")).toBeNull();
+    expect(sanitizarVolver("/cotizaciones")).toBeNull();
     expect(sanitizarVolver("")).toBeNull();
     expect(sanitizarVolver(null)).toBeNull();
     expect(sanitizarVolver(undefined)).toBeNull();
@@ -132,6 +148,7 @@ describe("compartir/domain/reglas (T-003)", () => {
 
     expect(textoVigencia("2026-12-28")).toBe("28 de diciembre de 2026");
     expect(textoVigencia("2026-12-28T18:00:00Z")).toBe("28 de diciembre de 2026");
+    expect(textoVigencia("x2026-12-28")).toBe("x2026-12-28");
     expect(textoVigencia("no-fecha")).toBe("no-fecha");
   });
 });

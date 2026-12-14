@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VistaCotizacion } from "@/modules/cotizaciones/ui/VistaCotizacion";
@@ -6,9 +6,14 @@ import type { CasosUsoCotizaciones } from "@/modules/cotizaciones/application/ca
 import type { Cotizacion } from "@/modules/cotizaciones/domain/modelos";
 import type { CasosUsoPerfil, PerfilTaller } from "@/modules/perfil";
 import { exito, fallo } from "@/shared/core/result";
-import type { CasosUsoCompartir } from "../application/casosUso";
+import { crearCasosUsoCompartir as crearCasosUsoCompartirReal, type CasosUsoCompartir } from "../application/casosUso";
+import type { CompartirGateway } from "../application/puertos";
 import type { CompartidoCotizacion } from "../domain/modelos";
 import { PLANTILLA_DEFECTO } from "../domain/reglas";
+import { BotonCompartir } from "./BotonCompartir";
+import { CampoCliente } from "./CampoCliente";
+import { DialogoCompartir } from "./DialogoCompartir";
+import { PanelPendientes } from "./PanelPendientes";
 
 const ID = "01JFA1234567890ABCDEFGHJKM";
 const TOKEN_1 = "A".repeat(43);
@@ -305,5 +310,308 @@ describe("Flujo de compartir en VistaCotizacion (CA-007-03..08)", () => {
         ),
       ).not.toBeInTheDocument();
     });
+  });
+
+  it("DialogoCompartir_TecladoEscapeTabShareNativoErroresCopiarYConfirmaciones", async () => {
+    const user = userEvent.setup();
+    const onCerrar = vi.fn();
+    const onNuevoEnlace = vi.fn(async () => ({
+      ...COMPARTIDO_1,
+      token: TOKEN_2,
+      ruta: `/c/${TOKEN_2}`,
+      folio: undefined,
+      total: undefined,
+    }));
+    const onRevocar = vi.fn(async () => false);
+    const shareSpy = vi.fn<(datos: { title?: string; text?: string; url?: string }) => Promise<void>>(
+      async () => undefined,
+    );
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    const origShare = (navigator as unknown as { share?: unknown }).share;
+    Object.defineProperty(navigator, "share", { value: shareSpy, configurable: true });
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValueOnce(new Error("sin permiso"))
+      .mockResolvedValue(undefined);
+
+    try {
+      const { unmount } = render(
+        <DialogoCompartir
+          compartido={COMPARTIDO_1}
+          origenApp="https://app.ejemplo.com///"
+          cliente="Sra. López"
+          folio="CL-FALLBACK"
+          taller="Vidriería Norte"
+          total={1740}
+          actualizado={false}
+          onNuevoEnlace={onNuevoEnlace}
+          onRevocar={onRevocar}
+          onCerrar={onCerrar}
+        />,
+      );
+
+      const dialogo = screen.getByRole("dialog");
+      const textarea = screen.getByLabelText(/Mensaje para tu cliente/i) as HTMLTextAreaElement;
+      expect(document.activeElement).toBe(textarea);
+      expect(textarea.value).toContain(`https://app.ejemplo.com/c/${TOKEN_1}`);
+      expect(textarea.value).not.toContain("//c/");
+      expect(dialogo).toHaveTextContent("Enlace activo · vence el");
+      expect(dialogo).toHaveTextContent("4 vistas");
+
+      // Teléfono inválido muestra alerta y no abre window.open
+      const inputTel = screen.getByLabelText(/WhatsApp del cliente/i);
+      await user.type(inputTel, "123");
+      await user.click(screen.getByRole("button", { name: /Enviar por WhatsApp/i }));
+      expect(screen.getByRole("alert")).toHaveTextContent("10 dígitos");
+      expect(openSpy).not.toHaveBeenCalled();
+
+      // Limpia teléfono (solo espacios) -> abre wa.me/?text= sin error
+      await user.clear(inputTel);
+      await user.type(inputTel, "   ");
+      await user.click(screen.getByRole("button", { name: /Enviar por WhatsApp/i }));
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      expect(String(openSpy.mock.calls[0][0])).toMatch(/^https:\/\/wa\.me\/\?text=/);
+
+      // Copiar enlace cuando falla clipboard mantiene el botón sin marcar "Copiado"; cuando pasa cambia a "Copiado"
+      await user.click(within(dialogo).getByRole("button", { name: /Copiar enlace/i }));
+      expect(within(dialogo).queryByRole("button", { name: "Copiado" })).not.toBeInTheDocument();
+
+      await user.click(within(dialogo).getByRole("button", { name: /Copiar enlace/i }));
+      expect(await within(dialogo).findByRole("button", { name: "Copiado" })).toBeInTheDocument();
+      expect(writeText).toHaveBeenLastCalledWith(`https://app.ejemplo.com/c/${TOKEN_1}`);
+
+      await user.click(within(dialogo).getByRole("button", { name: /Copiar mensaje/i }));
+      expect(within(dialogo).getByRole("button", { name: "Copiado" })).toBeInTheDocument();
+
+      // Compartir nativo con navigator.share
+      await user.click(within(dialogo).getByRole("button", { name: /Más opciones/i }));
+      expect(shareSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Cotización CL-FALLBACK",
+          url: `https://app.ejemplo.com/c/${TOKEN_1}`,
+        }),
+      );
+      expect(shareSpy.mock.calls[0]?.[0]?.text).not.toContain(`https://app.ejemplo.com/c/${TOKEN_1}`);
+
+      // Confirmación nuevo enlace -> Cancelar vuelve a vista normal; Confirmar usa fallback folio/total
+      await user.click(within(dialogo).getByRole("button", { name: /Generar enlace nuevo/i }));
+      await user.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+      expect(screen.queryByText("El enlace anterior dejará de funcionar")).not.toBeInTheDocument();
+
+      await user.click(within(dialogo).getByRole("button", { name: /Generar enlace nuevo/i }));
+      await user.click(within(dialogo).getByRole("button", { name: /Confirmar enlace nuevo/i }));
+      expect(
+        await screen.findByText("Generamos un enlace nuevo y actualizamos el mensaje."),
+      ).toBeInTheDocument();
+      expect(textarea.value).toContain("CL-FALLBACK");
+      expect(textarea.value).toContain("$1,740.00");
+
+      // Confirmación revocar -> Cancelar cierra confirmación; Confirmar con false NO llama onCerrar
+      await user.click(within(dialogo).getByRole("button", { name: /Dejar de compartir/i }));
+      await user.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+      await user.click(within(dialogo).getByRole("button", { name: /Dejar de compartir/i }));
+      await user.click(within(dialogo).getByRole("button", { name: /Confirmar dejar de compartir/i }));
+      expect(onRevocar).toHaveBeenCalledTimes(1);
+      expect(onCerrar).not.toHaveBeenCalled();
+
+      // Focus trap Tab / Shift+Tab y Escape
+      const enfocables = Array.from(
+        dialogo.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      const primero = enfocables[0];
+      const ultimo = enfocables[enfocables.length - 1];
+      primero.focus();
+      fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+      expect(document.activeElement).toBe(ultimo);
+
+      fireEvent.keyDown(document, { key: "Tab", shiftKey: false });
+      expect(document.activeElement).toBe(primero);
+
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(onCerrar).toHaveBeenCalledTimes(1);
+
+      unmount();
+    } finally {
+      Object.defineProperty(navigator, "share", { value: origShare, configurable: true });
+    }
+  });
+
+  it("CampoCliente_PanelPendientes_BotonCompartir_y_CasosUsoCompartir", async () => {
+    const user = userEvent.setup();
+
+    // CampoCliente: soloLectura con y sin cliente
+    const { container: contCliente, rerender: rerenderCliente } = render(
+      <CampoCliente cliente="Arq. Pérez" soloLectura={true} onGuardar={vi.fn(async () => null)} />,
+    );
+    expect(screen.getByText("Arq. Pérez")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Editar/i })).not.toBeInTheDocument();
+
+    rerenderCliente(
+      <CampoCliente cliente={null} soloLectura={true} onGuardar={vi.fn(async () => null)} />,
+    );
+    expect(contCliente.firstChild).toBeNull();
+
+    // CampoCliente editable: abrir, validar vacío / >120, error de guardado, cancelar, guardar 120 exactos
+    const guardarCliente = vi
+      .fn<((c: string) => Promise<string | null>)>()
+      .mockResolvedValueOnce("Fallo en servidor")
+      .mockResolvedValueOnce(null);
+    rerenderCliente(
+      <CampoCliente cliente="Inicial" soloLectura={false} onGuardar={guardarCliente} />,
+    );
+    await user.click(screen.getByRole("button", { name: /Editar/i }));
+    const input = screen.getByLabelText(/Cliente:/i);
+    expect(input).toHaveValue("Inicial");
+    await user.clear(input);
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Escribe el nombre del cliente (1 a 120 caracteres).",
+    );
+
+    await user.type(input, "A".repeat(120));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Fallo en servidor")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => {
+      expect(screen.queryByLabelText(/Cliente:/i)).not.toBeInTheDocument();
+    });
+
+    // Abrir y cancelar
+    await user.click(screen.getByRole("button", { name: /Editar/i }));
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByLabelText(/Cliente:/i)).not.toBeInTheDocument();
+
+    // PanelPendientes: vacío -> null; todos los tipos -> mensajes exactos y click en partida
+    const onEnfocarPartida = vi.fn();
+    const { container: contPend, rerender: rerenderPend } = render(
+      <PanelPendientes
+        pendientes={[]}
+        cotizacionId={ID}
+        ordenPartidas={["p1", "p2"]}
+        onEnfocarCliente={vi.fn()}
+        onEnfocarPartida={onEnfocarPartida}
+        onCerrar={vi.fn()}
+      />,
+    );
+    expect(contPend.firstChild).toBeNull();
+
+    rerenderPend(
+      <PanelPendientes
+        pendientes={[
+          { tipo: "sin_partidas" },
+          { tipo: "partida_incompleta", partidaId: "p2" },
+          { tipo: "partida_sin_precio", partidaId: "desconocida" },
+        ]}
+        cotizacionId={ID}
+        ordenPartidas={["p1", "p2"]}
+        onEnfocarCliente={vi.fn()}
+        onEnfocarPartida={onEnfocarPartida}
+        onCerrar={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("La cotización no tiene partidas para compartir.")).toBeInTheDocument();
+    expect(screen.getByText("La partida 2 tiene datos pendientes.")).toBeInTheDocument();
+    expect(screen.getByText("La partida 1 tiene materiales sin precio.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Completar partida 2" }));
+    expect(onEnfocarPartida).toHaveBeenCalledWith("p2");
+
+    // BotonCompartir: archivada, cargando, tienePendientes, normal
+    const { rerender: rerenderBtn } = render(
+      <BotonCompartir tienePendientes={true} archivada={true} onClick={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Compartir" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Compartir" })).not.toHaveAttribute("aria-disabled");
+
+    rerenderBtn(<BotonCompartir tienePendientes={false} cargando={true} onClick={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Preparando..." })).toBeDisabled();
+
+    rerenderBtn(<BotonCompartir tienePendientes={false} onClick={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Compartir" }).className).toContain("bg-marca-azul");
+
+    // crearCasosUsoCompartir directo (validación 120 chars, obtenerCompartido, errores, opciones defecto)
+    const gw: CompartirGateway = {
+      cambiarCliente: vi.fn(async (_id, c) => exito({ id: ID, cliente: c })),
+      obtenerCompartido: vi.fn(async () =>
+        fallo({ codigo: "ERROR_INTERNO" as const, mensaje: "Fallo get" }),
+      ),
+      compartir: vi.fn(async () =>
+        fallo({ codigo: "ERROR_INTERNO" as const, mensaje: "Fallo put" }),
+      ),
+      revocar: vi.fn(async () => exito(undefined)),
+    };
+    const casos = crearCasosUsoCompartirReal(gw);
+    expect(await casos.cambiarCliente(ID, "   ")).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "El nombre del cliente debe tener entre 1 y 120 caracteres.",
+      },
+    });
+    expect((await casos.cambiarCliente(ID, "A".repeat(120))).ok).toBe(true);
+    expect((await casos.obtenerCompartido(ID)).ok).toBe(false);
+    expect((await casos.prepararCompartido(ID)).ok).toBe(false);
+    expect((await casos.actualizarEnlace(ID)).ok).toBe(false);
+    expect(gw.compartir).toHaveBeenCalledWith(ID, {});
+  });
+
+  it("VistaCotizacion_AbrirCompartirInicial_ErroresDeAccionesYDesactualizadoAlGuardar", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+
+    const cot = crearCotizacion();
+    const casosCot = crearCasosCotizacion(cot);
+    const casosComp = crearCasosCompartir({
+      obtenerCompartido: vi.fn(async () => exito(COMPARTIDO_1)),
+      cambiarCliente: vi.fn(async () =>
+        fallo({ codigo: "ERROR_INTERNO" as const, mensaje: "No se pudo guardar cliente" }),
+      ),
+      actualizarEnlace: vi.fn(async () =>
+        fallo({ codigo: "ERROR_INTERNO" as const, mensaje: "No se pudo actualizar enlace" }),
+      ),
+      nuevoEnlace: vi.fn(async () =>
+        fallo({ codigo: "ERROR_INTERNO" as const, mensaje: "No se pudo generar nuevo" }),
+      ),
+      revocar: vi.fn(async () =>
+        fallo({ codigo: "ERROR_INTERNO" as const, mensaje: "No se pudo revocar" }),
+      ),
+    });
+
+    render(
+      <VistaCotizacion
+        id={ID}
+        abrirCompartirInicial={true}
+        casosUso={casosCot}
+        casosUsoCompartir={casosComp}
+        casosUsoPerfil={crearCasosPerfil(PERFIL_OK)}
+      />,
+    );
+
+    // abrirCompartirInicial abre el diálogo automáticamente al terminar de cargar
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    // Cerrar diálogo enfoca de vuelta el botón Compartir
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Compartir" }));
+
+    // Guardar partidas cuando ya existe compartido marca desactualizado=true y muestra aviso
+    const botonesEditar = screen.getAllByRole("button", { name: /Editar/i });
+    await user.click(botonesEditar[botonesEditar.length - 1]);
+    await user.click(screen.getByRole("button", { name: /Guardar y recalcular/i }));
+    expect(
+      await screen.findByText(
+        "Editaste la cotización después de compartirla. El cliente ve la versión anterior.",
+      ),
+    ).toBeInTheDocument();
+
+    // Error al actualizar enlace muestra alerta
+    await user.click(screen.getByRole("button", { name: /Actualizar enlace/i }));
+    expect(await screen.findByText("No se pudo actualizar enlace")).toBeInTheDocument();
   });
 });

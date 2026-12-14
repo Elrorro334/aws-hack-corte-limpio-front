@@ -158,4 +158,91 @@ describe("perfil/ui/FormularioPerfil (CA-007-01, CA-007-02)", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Error temporal al guardar.");
     });
   });
+
+  it("FormularioPerfil_InicializaCamposLimpiaEstadoGuardadoAlEditarYValidaAriaInvalid", async () => {
+    const user = userEvent.setup();
+    const gateway: PerfilGateway = {
+      obtenerPerfil: vi.fn(async () => exito(null)),
+      guardarPerfil: vi.fn(async (entrada) =>
+        exito({
+          nombreTaller: entrada.nombreTaller,
+          vigenciaDias: entrada.vigenciaDias ?? 15,
+          plantillaMensaje: entrada.plantillaMensaje ?? PLANTILLA_MENSAJE_DEFECTO,
+          actualizadoEn: "2026-12-13T18:00:00Z",
+        }),
+      ),
+    };
+
+    const casosUso = crearCasosUsoPerfil(gateway);
+    render(
+      <FormularioPerfil
+        perfilInicial={{
+          nombreTaller: "Taller Sur",
+          telefono: "5511223344",
+          correo: "hola@sur.mx",
+          ciudad: "Puebla",
+          vigenciaDias: 25,
+          condiciones: "Contado",
+          plantillaMensaje: "Hola {enlace}",
+          actualizadoEn: "2026-12-13T18:00:00Z",
+        }}
+        casosUso={casosUso}
+      />,
+    );
+
+    expect(screen.getByLabelText(/Teléfono/i)).toHaveValue("5511223344");
+    expect(screen.getByLabelText(/Correo electrónico/i)).toHaveValue("hola@sur.mx");
+    expect(screen.getByLabelText(/Ciudad/i)).toHaveValue("Puebla");
+    expect(screen.getByLabelText(/Vigencia de las cotizaciones/i)).toHaveValue(25);
+    expect(screen.getByLabelText(/Mensaje para WhatsApp/i)).toHaveAttribute("aria-invalid", "false");
+    expect(
+      screen.getByText(/Incluye siempre \{enlace\} para que tu cliente pueda abrir la cotización/i),
+    ).toBeInTheDocument();
+
+    // Guardar sin telefono devuelto limpia el campo y muestra status guardado
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Datos del taller guardados.");
+    expect(screen.getByLabelText(/Teléfono/i)).toHaveValue("");
+
+    // Editar cualquier campo limpia el mensaje de guardado
+    await user.type(screen.getByLabelText(/Nombre del taller/i), " X");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Teléfono/i), "5512345678");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Correo electrónico/i), "a");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Ciudad/i), "a");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    const campoVigencia = screen.getByLabelText(/Vigencia de las cotizaciones/i);
+    await user.clear(campoVigencia);
+    await user.type(campoVigencia, "20");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Condiciones comerciales/i), ".");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Mensaje para WhatsApp/i), "!");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    // Plantilla inválida activa aria-invalid=true
+    await user.clear(screen.getByLabelText(/Mensaje para WhatsApp/i));
+    await user.type(screen.getByLabelText(/Mensaje para WhatsApp/i), "Sin link");
+    expect(screen.getByLabelText(/Mensaje para WhatsApp/i)).toHaveAttribute("aria-invalid", "true");
+  });
 });

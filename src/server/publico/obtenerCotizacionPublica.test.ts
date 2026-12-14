@@ -33,10 +33,14 @@ describe("server/publico, limiteIp y middleware /c/* (T-009, CA-007-13)", () => 
     expect(await obtenerCotizacionPublica(`${"A".repeat(42)}!`)).toEqual({
       estado: "no_disponible",
     });
+    expect(await obtenerCotizacionPublica(`X${TOKEN_VALIDO}`)).toEqual({ estado: "no_disponible" });
+    expect(await obtenerCotizacionPublica(`${TOKEN_VALIDO}X`)).toEqual({ estado: "no_disponible" });
 
+    let acceptRecibido: string | null = null;
     server.use(
-      http.get(`https://api.ejemplo.com/v1/publico/cotizaciones/${TOKEN_VALIDO}`, () =>
-        HttpResponse.json({
+      http.get(`https://api.ejemplo.com/v1/publico/cotizaciones/${TOKEN_VALIDO}`, ({ request }) => {
+        acceptRecibido = request.headers.get("Accept");
+        return HttpResponse.json({
           folio: "CL-01ABCDEF",
           emitidaEn: "2026-12-13T18:00:00Z",
           vigenteHasta: "2026-12-28",
@@ -44,11 +48,12 @@ describe("server/publico, limiteIp y middleware /c/* (T-009, CA-007-13)", () => 
           cliente: "Sra. López",
           partidas: [],
           totales: { subtotal: 100, ivaTasa: 0.16, iva: 16, total: 116, moneda: "MXN" },
-        }),
-      ),
+        });
+      }),
     );
     const ok = await obtenerCotizacionPublica(TOKEN_VALIDO);
     expect(ok.estado).toBe("ok");
+    expect(acceptRecibido).toBe("application/json");
 
     server.use(
       http.get(`https://api.ejemplo.com/v1/publico/cotizaciones/${TOKEN_VALIDO}`, () =>
@@ -70,9 +75,40 @@ describe("server/publico, limiteIp y middleware /c/* (T-009, CA-007-13)", () => 
       reintentarEnSegundos: 45,
     });
 
+    // 429 sin Retry-After o con 0 usa fallback 60
+    server.use(
+      http.get(`https://api.ejemplo.com/v1/publico/cotizaciones/${TOKEN_VALIDO}`, () =>
+        HttpResponse.json(
+          { codigo: "LIMITE_EXCEDIDO", mensaje: "Mucho" },
+          { status: 429, headers: { "Retry-After": "0" } },
+        ),
+      ),
+    );
+    expect(await obtenerCotizacionPublica(TOKEN_VALIDO)).toEqual({
+      estado: "limite_excedido",
+      reintentarEnSegundos: 60,
+    });
+    server.use(
+      http.get(`https://api.ejemplo.com/v1/publico/cotizaciones/${TOKEN_VALIDO}`, () =>
+        HttpResponse.json({ codigo: "LIMITE_EXCEDIDO", mensaje: "Mucho" }, { status: 429 }),
+      ),
+    );
+    expect(await obtenerCotizacionPublica(TOKEN_VALIDO)).toEqual({
+      estado: "limite_excedido",
+      reintentarEnSegundos: 60,
+    });
+
     server.use(
       http.get(`https://api.ejemplo.com/v1/publico/cotizaciones/${TOKEN_VALIDO}`, () =>
         HttpResponse.json({ codigo: "ERROR_INTERNO", mensaje: "Boom" }, { status: 500 }),
+      ),
+    );
+    expect(await obtenerCotizacionPublica(TOKEN_VALIDO)).toEqual({ estado: "error" });
+
+    // Error de red (catch) -> estado error
+    server.use(
+      http.get(`https://api.ejemplo.com/v1/publico/cotizaciones/${TOKEN_VALIDO}`, () =>
+        HttpResponse.error(),
       ),
     );
     expect(await obtenerCotizacionPublica(TOKEN_VALIDO)).toEqual({ estado: "error" });
@@ -85,18 +121,44 @@ describe("server/publico, limiteIp y middleware /c/* (T-009, CA-007-13)", () => 
     }
     const bloqueada = verificarLimitePublico("203.0.113.10", base + 6_500);
     expect(bloqueada.permitido).toBe(false);
-    expect(bloqueada.reintentarEnSegundos).toBeGreaterThan(0);
+    // masAntigua = base, ventana = 300_000 -> restante = 293_500 -> ceil = 294 s
+    expect(bloqueada.reintentarEnSegundos).toBe(294);
+
+    // Restante muy pequeño usa mínimo 1 s
+    const casiVencida = verificarLimitePublico("203.0.113.10", base + 299_800);
+    expect(casiVencida.permitido).toBe(false);
+    expect(casiVencida.reintentarEnSegundos).toBe(1);
+
+    // Exactamente en base + 300_000 la marca más antigua ya caducó (> corte)
+    expect(verificarLimitePublico("203.0.113.10", base + 300_000).permitido).toBe(true);
 
     // Otra IP no se ve afectada
     expect(verificarLimitePublico("203.0.113.11", base + 6_500).permitido).toBe(true);
 
-    // Tras 5 minutos vuelve a permitir
-    expect(verificarLimitePublico("203.0.113.10", base + 305_000).permitido).toBe(true);
+    // reiniciarLimitePublico limpia todos los contadores
+    reiniciarLimitePublico();
+    expect(verificarLimitePublico("203.0.113.10", base + 6_500).permitido).toBe(true);
 
-    expect(extraerIpCliente(new Headers({ "x-forwarded-for": "198.51.100.1, 10.0.0.1" }))).toBe(
+    // Evicción de la IP más antigua al llegar a MAX_IPS_SEGUIDAS (10_000)
+    reiniciarLimitePublico();
+    for (let i = 0; i < 60; i += 1) {
+      verificarLimitePublico("ip-primera", base + i);
+    }
+    expect(verificarLimitePublico("ip-primera", base + 100).permitido).toBe(false);
+    for (let j = 1; j < 10_000; j += 1) {
+      verificarLimitePublico(`ip-${j}`, base + 200);
+    }
+    // Insertar la 10_001 evicta "ip-primera"
+    expect(verificarLimitePublico("ip-nueva", base + 200).permitido).toBe(true);
+    expect(verificarLimitePublico("ip-primera", base + 200).permitido).toBe(true);
+
+    expect(extraerIpCliente(new Headers({ "x-forwarded-for": "  198.51.100.1 , 10.0.0.1" }))).toBe(
       "198.51.100.1",
     );
-    expect(extraerIpCliente(new Headers({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
+    expect(extraerIpCliente(new Headers({ "x-forwarded-for": "   ", "x-real-ip": " 198.51.100.2 " }))).toBe(
+      "198.51.100.2",
+    );
+    expect(extraerIpCliente(new Headers({ "x-real-ip": "   " }))).toBe("desconocida");
     expect(extraerIpCliente(new Headers())).toBe("desconocida");
   });
 
