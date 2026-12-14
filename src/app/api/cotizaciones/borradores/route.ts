@@ -9,6 +9,26 @@ import {
   respuestaSinCache,
   verificarAccesoBff,
 } from "@/server/api/respuestaBff";
+import {
+  TIMEOUT_MENSAJE_MS,
+  ULID_RE,
+} from "@/server/conversacion/esquemas";
+
+type BorradorConImagenes = GenerarBorradorBackendDto & { imagenes?: unknown };
+
+function imagenesValidas(valor: unknown): valor is string[] {
+  if (!Array.isArray(valor) || valor.length > 3) {
+    return false;
+  }
+  const unicos = new Set<string>();
+  for (const item of valor) {
+    if (typeof item !== "string" || !ULID_RE.test(item) || unicos.has(item)) {
+      return false;
+    }
+    unicos.add(item);
+  }
+  return true;
+}
 
 export async function POST(request: NextRequest) {
   const acceso = verificarAccesoBff(request, true);
@@ -24,12 +44,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const cuerpoLeido = await leerJsonConLimite<GenerarBorradorBackendDto>(
+  const cuerpoLeido = await leerJsonConLimite<BorradorConImagenes>(
     request,
     "DESCRIPCION_INVALIDA",
   );
   if (!cuerpoLeido.ok) {
     return cuerpoLeido.respuesta;
+  }
+
+  const imagenes = cuerpoLeido.datos?.imagenes;
+  if (imagenes !== undefined && !imagenesValidas(imagenes)) {
+    return NextResponse.json(
+      { codigo: "DESCRIPCION_INVALIDA", mensaje: "Adjunta hasta 3 imágenes válidas." },
+      { status: 400, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 
   const resultado = await llamarBackend<CotizacionBackendDto>({
@@ -38,6 +66,7 @@ export async function POST(request: NextRequest) {
     sesion: acceso.sesion,
     cuerpo: cuerpoLeido.datos,
     idempotencyKey,
+    ...(Array.isArray(imagenes) && imagenes.length > 0 ? { timeoutMs: TIMEOUT_MENSAJE_MS } : {}),
   });
 
   return respuestaSinCache(resultado);

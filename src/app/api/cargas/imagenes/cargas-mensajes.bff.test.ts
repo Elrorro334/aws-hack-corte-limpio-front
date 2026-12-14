@@ -182,6 +182,291 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
     expect(bodyErr).not.toContain("bucket-temp");
   });
 
+  it("cargaImagen_CubreValidacionesDeArchivoErroresDelBackYRedS3", async () => {
+    const cookie = stubProduccionConSesion();
+    const headers = {
+      origin: "https://app.ejemplo.com",
+      cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+    };
+
+    // Sin sesión -> 401
+    expect(
+      (
+        await postCarga(
+          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+            method: "POST",
+            headers: { origin: "https://app.ejemplo.com" },
+          }),
+        )
+      ).status,
+    ).toBe(401);
+
+    // Body que no es multipart -> 400
+    expect(
+      (
+        await postCarga(
+          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+            method: "POST",
+            headers: { ...headers, "content-type": "application/json" },
+            body: "{}",
+          }),
+        )
+      ).status,
+    ).toBe(400);
+
+    // 0 archivos -> 400
+    const formVacio = new FormData();
+    formVacio.append("campo", "texto");
+    expect(
+      (
+        await postCarga(
+          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+            method: "POST",
+            headers,
+            body: formVacio,
+          }),
+        )
+      ).status,
+    ).toBe(400);
+
+    // 2 archivos -> 400
+    const bytesJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const formDos = new FormData();
+    formDos.append("a", new File([bytesJpeg], "a.jpg", { type: "image/jpeg" }));
+    formDos.append("b", new File([bytesJpeg], "b.jpg", { type: "image/jpeg" }));
+    expect(
+      (
+        await postCarga(
+          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+            method: "POST",
+            headers,
+            body: formDos,
+          }),
+        )
+      ).status,
+    ).toBe(400);
+
+    // Tipo MIME no permitido -> 400
+    const formGif = new FormData();
+    formGif.append("a", new File([bytesJpeg], "a.gif", { type: "image/gif" }));
+    expect(
+      (
+        await postCarga(
+          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+            method: "POST",
+            headers,
+            body: formGif,
+          }),
+        )
+      ).status,
+    ).toBe(400);
+
+    // Archivo vacío (0 bytes) -> 400
+    const formCero = new FormData();
+    formCero.append("a", new File([], "vacio.jpg", { type: "image/jpeg" }));
+    expect(
+      (
+        await postCarga(
+          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+            method: "POST",
+            headers,
+            body: formCero,
+          }),
+        )
+      ).status,
+    ).toBe(400);
+
+    // Archivo > 1.5 MB -> 400
+    const grande = new Uint8Array(1_572_865);
+    grande[0] = 0xff;
+    grande[1] = 0xd8;
+    grande[2] = 0xff;
+    const formGrande = new FormData();
+    formGrande.append("a", new File([grande], "grande.jpg", { type: "image/jpeg" }));
+    expect(
+      (
+        await postCarga(
+          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+            method: "POST",
+            headers,
+            body: formGrande,
+          }),
+        )
+      ).status,
+    ).toBe(400);
+
+    // Backend devuelve 429 -> propaga error sin caché
+    server.use(
+      http.post("https://api.ejemplo.com/v1/cargas/imagenes", () =>
+        HttpResponse.json(
+          { codigo: "LIMITE_EXCEDIDO", mensaje: "Espera" },
+          { status: 429, headers: { "Retry-After": "10" } },
+        ),
+      ),
+    );
+    const formOk1 = new FormData();
+    formOk1.append("a", new File([bytesJpeg], "a.jpg", { type: "image/jpeg" }));
+    const rBackErr = await postCarga(
+      new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+        method: "POST",
+        headers,
+        body: formOk1,
+      }),
+    );
+    expect(rBackErr.status).toBe(429);
+    expect(rBackErr.headers.get("Retry-After")).toBe("10");
+
+    // Backend devuelve 201 sin cargas[0] -> 503
+    server.use(
+      http.post("https://api.ejemplo.com/v1/cargas/imagenes", () =>
+        HttpResponse.json({ cargas: [] }, { status: 201 }),
+      ),
+    );
+    const formOk2 = new FormData();
+    formOk2.append("a", new File([bytesJpeg], "a.jpg", { type: "image/jpeg" }));
+    expect(
+      (
+        await postCarga(
+          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+            method: "POST",
+            headers,
+            body: formOk2,
+          }),
+        )
+      ).status,
+    ).toBe(503);
+
+    // S3 falla con error de red -> 503
+    server.use(
+      http.post("https://api.ejemplo.com/v1/cargas/imagenes", () =>
+        HttpResponse.json(
+          {
+            cargas: [
+              {
+                id: ULID_1,
+                url: "https://s3.us-east-2.amazonaws.com/bucket-temp",
+                campos: { key: "k" },
+                expiraEn: "2026-12-13T19:00:00Z",
+              },
+            ],
+          },
+          { status: 201 },
+        ),
+      ),
+      http.post("https://s3.us-east-2.amazonaws.com/bucket-temp", () => HttpResponse.error()),
+    );
+    const formOk3 = new FormData();
+    formOk3.append("a", new File([bytesJpeg], "a.jpg", { type: "image/jpeg" }));
+    const rS3Red = await postCarga(
+      new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+        method: "POST",
+        headers,
+        body: formOk3,
+      }),
+    );
+    expect(rS3Red.status).toBe(503);
+  });
+
+  it("mensajes_ValidaOrigenSesionUlidCamposExtraYDuplicados", async () => {
+    const cookie = stubProduccionConSesion();
+    const headersBase = {
+      origin: "https://app.ejemplo.com",
+      cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+    };
+
+    // GET sin sesión -> 401
+    expect(
+      (
+        await getMensajes(
+          new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID_1}/mensajes`),
+          { params: Promise.resolve({ id: ULID_1 }) },
+        )
+      ).status,
+    ).toBe(401);
+
+    // GET con ULID inválido -> 400
+    expect(
+      (
+        await getMensajes(
+          new NextRequest("https://app.ejemplo.com/api/cotizaciones/invalido/mensajes", {
+            headers: { cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}` },
+          }),
+          { params: Promise.resolve({ id: "invalido" }) },
+        )
+      ).status,
+    ).toBe(400);
+
+    // POST sin Origin -> 403
+    expect(
+      (
+        await postMensajes(
+          new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID_1}/mensajes`, {
+            method: "POST",
+            headers: { cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}` },
+            body: "{}",
+          }),
+          { params: Promise.resolve({ id: ULID_1 }) },
+        )
+      ).status,
+    ).toBe(403);
+
+    // POST sin sesión -> 401
+    expect(
+      (
+        await postMensajes(
+          new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID_1}/mensajes`, {
+            method: "POST",
+            headers: { origin: "https://app.ejemplo.com", "Idempotency-Key": UUID_OK },
+            body: "{}",
+          }),
+          { params: Promise.resolve({ id: ULID_1 }) },
+        )
+      ).status,
+    ).toBe(401);
+
+    // POST con ULID inválido -> 400
+    expect(
+      (
+        await postMensajes(
+          new NextRequest("https://app.ejemplo.com/api/cotizaciones/mal-id/mensajes", {
+            method: "POST",
+            headers: { ...headersBase, "Idempotency-Key": UUID_OK },
+            body: JSON.stringify({ texto: "hola" }),
+          }),
+          { params: Promise.resolve({ id: "mal-id" }) },
+        )
+      ).status,
+    ).toBe(400);
+
+    // POST con imágenes duplicadas -> 400
+    expect(
+      (
+        await postMensajes(
+          new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID_1}/mensajes`, {
+            method: "POST",
+            headers: { ...headersBase, "Idempotency-Key": UUID_OK },
+            body: JSON.stringify({ imagenes: [ULID_2, ULID_2] }),
+          }),
+          { params: Promise.resolve({ id: ULID_1 }) },
+        )
+      ).status,
+    ).toBe(400);
+
+    // POST con campo extra (strict) -> 400
+    expect(
+      (
+        await postMensajes(
+          new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID_1}/mensajes`, {
+            method: "POST",
+            headers: { ...headersBase, "Idempotency-Key": UUID_OK },
+            body: JSON.stringify({ texto: "hola", extra: true }),
+          }),
+          { params: Promise.resolve({ id: ULID_1 }) },
+        )
+      ).status,
+    ).toBe(400);
+  });
+
   it("mensajes_ValidaIdempotencyKeyCuerpoLimite8KbYReenviaAlBack", async () => {
     const cookie = stubProduccionConSesion();
     const headersBase = {
