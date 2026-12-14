@@ -8,6 +8,7 @@ import { BarraFiltros } from "./BarraFiltros";
 import { ChipsFiltros } from "./ChipsFiltros";
 import { EstadoSinResultados } from "./EstadoSinResultados";
 import { useBusquedaCotizaciones } from "./useBusquedaCotizaciones";
+import { useResumen } from "./useResumen";
 
 function crearResumen(numero: number, cliente = `Cliente ${numero}`): ResumenCotizacion {
   return {
@@ -288,5 +289,250 @@ describe("BarraFiltros, ChipsFiltros, EstadoSinResultados y useBusquedaCotizacio
       await resCancel.current.aplicarEstado("completas");
     });
     expect(resCancel.current.error).toBeNull();
+  });
+
+  it("BarraFiltros_AtajosDeFecha_EnterYRangoValido_YEtiquetaSinFiltros", async () => {
+    const user = userEvent.setup();
+    const onCambiarFechas = vi.fn();
+    const onCambiarEstado = vi.fn();
+    const onCambiarTexto = vi.fn();
+    const onEnviarTexto = vi.fn();
+
+    render(
+      <BarraFiltros
+        textoBusqueda="aluminio"
+        estado="todas"
+        onCambiarTexto={onCambiarTexto}
+        onEnviarTexto={onEnviarTexto}
+        onCambiarEstado={onCambiarEstado}
+        onCambiarFechas={onCambiarFechas}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
+
+    // Escribir y enviar con Enter
+    const input = screen.getByRole("searchbox");
+    await user.type(input, "x");
+    expect(onCambiarTexto).toHaveBeenCalled();
+    fireEvent.submit(input.closest("form")!);
+    expect(onEnviarTexto).toHaveBeenCalledWith("aluminio");
+
+    // Atajos de fecha
+    await user.click(screen.getByRole("button", { name: "Este mes" }));
+    await user.click(screen.getByRole("button", { name: "Mes pasado" }));
+    await user.click(screen.getByRole("button", { name: "Últimos 90 días" }));
+    expect(onCambiarFechas).toHaveBeenCalledTimes(3);
+
+    // Rango válido aplica fechas y limpia errores previos
+    await user.click(screen.getByRole("button", { name: "Rango…" }));
+    fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-11-01" } });
+    fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2026-11-30" } });
+    await user.click(screen.getByRole("button", { name: "Aplicar rango" }));
+
+    expect(onCambiarFechas).toHaveBeenLastCalledWith({
+      desde: "2026-11-01",
+      hasta: "2026-11-30",
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("ChipsFiltros_CubreEstadoCompletas_SoloDesde_SoloHastaYVacios", () => {
+    const noop = vi.fn();
+    const { container, rerender } = render(
+      <ChipsFiltros
+        filtros={{ estado: "todas" }}
+        onQuitarBusqueda={noop}
+        onQuitarEstado={noop}
+        onQuitarFechas={noop}
+        onLimpiarTodo={noop}
+      />,
+    );
+    expect(container.firstChild).toBeNull();
+
+    rerender(
+      <ChipsFiltros
+        filtros={{ estado: "completas", desde: "2026-12-01" }}
+        onQuitarBusqueda={noop}
+        onQuitarEstado={noop}
+        onQuitarFechas={noop}
+        onLimpiarTodo={noop}
+      />,
+    );
+    expect(screen.getByText("Completas")).toBeInTheDocument();
+    expect(screen.getByText("Desde 2026-12-01")).toBeInTheDocument();
+
+    rerender(
+      <ChipsFiltros
+        filtros={{ hasta: "2026-12-13" }}
+        onQuitarBusqueda={noop}
+        onQuitarEstado={noop}
+        onQuitarFechas={noop}
+        onLimpiarTodo={noop}
+      />,
+    );
+    expect(screen.getByText("Hasta 2026-12-13")).toBeInTheDocument();
+  });
+
+  it("useBusquedaCotizaciones_CubreFechas_Limpiar_Reintentar_401_UnCaracter_QuitarRestaurarYRerender", async () => {
+    const assignMock = vi.fn();
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
+    Object.defineProperty(window, "location", {
+      writable: true,
+      value: {
+        href: "http://localhost:3000/cotizaciones",
+        origin: "http://localhost:3000",
+        assign: assignMock,
+      },
+    });
+
+    try {
+      const r1 = crearResumen(1, "Cliente Uno");
+      const r2 = crearResumen(2, "Cliente Dos");
+      const buscarCotizaciones = vi
+        .fn()
+        .mockResolvedValueOnce(exito({ cotizaciones: [], revisionCompleta: true }))
+        .mockResolvedValueOnce(fallo({ codigo: "ERROR_INTERNO", mensaje: "Falla temporal" }))
+        .mockResolvedValueOnce(exito({ cotizaciones: [r2], revisionCompleta: true }))
+        .mockResolvedValueOnce(fallo({ codigo: "NO_AUTENTICADO", mensaje: "Expiró" }));
+      const listarCotizaciones = vi.fn(async () => exito({ cotizaciones: [r1] }));
+      const casos = crearCasosFalsos({ buscarCotizaciones, listarCotizaciones });
+
+      const { result, rerender } = renderHook(
+        ({
+          pagina,
+          archivadas,
+        }: {
+          pagina: { cotizaciones: ResumenCotizacion[]; siguienteCursor?: string };
+          archivadas: boolean;
+        }) => useBusquedaCotizaciones(pagina, { archivadas, estado: "todas" }, casos),
+        {
+          initialProps: {
+            pagina: { cotizaciones: [r1], siguienteCursor: "c1" } as {
+              cotizaciones: ResumenCotizacion[];
+              siguienteCursor?: string;
+            },
+            archivadas: true,
+          },
+        },
+      );
+
+      // 1 carácter se ignora tanto en debounce como en envío inmediato
+      act(() => {
+        result.current.actualizarTextoBusqueda("a");
+      });
+      await act(async () => {
+        await result.current.enviarBusquedaInmediata("a");
+      });
+      expect(buscarCotizaciones).not.toHaveBeenCalled();
+
+      // aplicarFechas sincroniza URL con vista=archivadas, desde y hasta y anuncia 0 resultados
+      await act(async () => {
+        await result.current.aplicarFechas({ desde: "2026-12-01", hasta: "2026-12-13" });
+      });
+      expect(result.current.anuncio).toBe("No se encontraron cotizaciones.");
+      expect(replaceStateSpy).toHaveBeenCalledWith(
+        null,
+        "",
+        "/cotizaciones?vista=archivadas&desde=2026-12-01&hasta=2026-12-13",
+      );
+
+      // Error y reintentar con ultimaPeticionRef
+      await act(async () => {
+        await result.current.aplicarEstado("completas");
+      });
+      expect(result.current.error?.codigo).toBe("ERROR_INTERNO");
+
+      await act(async () => {
+        await result.current.reintentar();
+      });
+      expect(result.current.error).toBeNull();
+      expect(result.current.tarjetas).toHaveLength(1);
+      expect(result.current.anuncio).toBe("Se encontraron 1 cotizaciones.");
+
+      // quitarTarjeta y restaurarTarjetaEnLista (normal y duplicado)
+      act(() => {
+        result.current.quitarTarjeta(r2.id);
+      });
+      expect(result.current.tarjetas).toHaveLength(0);
+      act(() => {
+        result.current.restaurarTarjetaEnLista(r2, 0);
+        result.current.restaurarTarjetaEnLista(r2, 0);
+      });
+      expect(result.current.tarjetas).toHaveLength(1);
+
+      // limpiarFiltros vuelve a listarCotizaciones
+      await act(async () => {
+        await result.current.limpiarFiltros();
+      });
+      expect(listarCotizaciones).toHaveBeenCalledWith({ archivadas: true, cursor: undefined });
+
+      // 401 redirige a /sesion-cerrada
+      await act(async () => {
+        await result.current.aplicarEstado("por_completar");
+      });
+      expect(assignMock).toHaveBeenCalledWith("http://localhost:3000/sesion-cerrada");
+
+      // Sin cursor, cargarMas es no-op; al cambiar props se reinicia todo
+      rerender({ pagina: { cotizaciones: [r2] }, archivadas: false });
+      expect(result.current.tarjetas[0]?.id).toBe(r2.id);
+      expect(result.current.anuncio).toBe("");
+      const llamadasAntes = listarCotizaciones.mock.calls.length;
+      await act(async () => {
+        await result.current.cargarMas();
+      });
+      expect(listarCotizaciones).toHaveBeenCalledTimes(llamadasAntes);
+    } finally {
+      replaceStateSpy.mockRestore();
+    }
+  });
+
+  it("useResumen_SincronizaInicial_RefrescaEnExitoYNoPisaEnError", async () => {
+    const inicial = {
+      activas: 5,
+      porCompletar: 2,
+      archivadas: 1,
+      mes: { periodo: "2026-12", totalCotizado: 10000, cotizaciones: 4, moneda: "MXN" as const },
+      completo: true,
+    };
+    const actualizado = { ...inicial, activas: 4 };
+    const otroInicial = { ...inicial, activas: 9 };
+
+    const obtenerResumen = vi
+      .fn()
+      .mockResolvedValueOnce(exito(actualizado))
+      .mockResolvedValueOnce(fallo({ codigo: "ERROR_INTERNO", mensaje: "Falla" }));
+    const casos = crearCasosFalsos({ obtenerResumen });
+
+    const { result, rerender } = renderHook(
+      ({ res }: { res?: typeof inicial }) => useResumen(casos, res),
+      { initialProps: { res: undefined as typeof inicial | undefined } },
+    );
+
+    // Sin resumen inicial, refrescarResumen no llama al caso de uso
+    await act(async () => {
+      await result.current.refrescarResumen();
+    });
+    expect(obtenerResumen).not.toHaveBeenCalled();
+
+    // Al recibir resumen inicial por props se sincroniza
+    rerender({ res: inicial });
+    expect(result.current.resumen?.activas).toBe(5);
+
+    // Éxito actualiza el resumen
+    await act(async () => {
+      await result.current.refrescarResumen();
+    });
+    expect(result.current.resumen?.activas).toBe(4);
+
+    // Error conserva el resumen actual
+    await act(async () => {
+      await result.current.refrescarResumen();
+    });
+    expect(result.current.resumen?.activas).toBe(4);
+
+    // Rerender con nuevo resumenInicial actualiza estado
+    rerender({ res: otroInicial });
+    expect(result.current.resumen?.activas).toBe(9);
   });
 });

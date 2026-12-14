@@ -259,4 +259,83 @@ describe("server/cotizaciones/obtenerListaInicial", () => {
       vi.useRealTimers();
     }
   });
+
+  it("conFiltrosActivosUsaPostBusquedasYPropagarErroresY401", async () => {
+    configurarProduccion();
+    let cuerpoRecibido: unknown = null;
+
+    server.use(
+      http.post("https://api.ejemplo.com/v1/cotizaciones/busquedas", async ({ request }) => {
+        cuerpoRecibido = await request.json();
+        return HttpResponse.json({
+          cotizaciones: [
+            {
+              id: "01JF0000000000000000000009",
+              cliente: "Sr. Pérez",
+              descripcionCorta: "Puerta abatible",
+              estado: "borrador",
+              archivada: false,
+              numeroPartidas: 1,
+              partidasPendientes: 1,
+              total: 2500,
+              moneda: "MXN",
+              creadaEn: "2026-12-10T10:00:00Z",
+              actualizadaEn: null,
+            },
+          ],
+          siguienteCursor: "cur-busq",
+          revisionCompleta: false,
+        });
+      }),
+    );
+
+    const res = await obtenerListaInicial({
+      archivadas: false,
+      estado: "por_completar",
+      desde: "2026-12-01",
+      hasta: "2026-12-13",
+    });
+
+    expect(cuerpoRecibido).toEqual({
+      archivadas: false,
+      limite: 20,
+      estado: "por_completar",
+      desde: "2026-12-01",
+      hasta: "2026-12-13",
+    });
+    expect(res.cotizaciones).toHaveLength(1);
+    expect(res.siguienteCursor).toBe("cur-busq");
+    expect(res.revisionCompleta).toBe(false);
+
+    // estado === "todas" sin fechas sigue usando GET /v1/cotizaciones
+    let usoGet = false;
+    server.use(
+      http.get("https://api.ejemplo.com/v1/cotizaciones", () => {
+        usoGet = true;
+        return HttpResponse.json({ cotizaciones: [] });
+      }),
+    );
+    await obtenerListaInicial({ archivadas: false, estado: "todas" });
+    expect(usoGet).toBe(true);
+
+    // 401 en POST /v1/cotizaciones/busquedas redirige a /sesion-cerrada
+    server.use(
+      http.post("https://api.ejemplo.com/v1/cotizaciones/busquedas", () =>
+        HttpResponse.json({ codigo: "NO_AUTENTICADO", mensaje: "No" }, { status: 401 }),
+      ),
+    );
+    await expect(
+      obtenerListaInicial({ archivadas: false, desde: "2026-12-01" }),
+    ).rejects.toThrow("NEXT_REDIRECT:/sesion-cerrada");
+
+    // 500 en POST /v1/cotizaciones/busquedas lanza error para ErrorBoundary
+    server.use(
+      http.post("https://api.ejemplo.com/v1/cotizaciones/busquedas", () =>
+        HttpResponse.json({ codigo: "ERROR_INTERNO", mensaje: "Falla" }, { status: 500 }),
+      ),
+    );
+    await expect(
+      obtenerListaInicial({ archivadas: false, hasta: "2026-12-13" }),
+    ).rejects.toThrow("No fue posible cargar las cotizaciones.");
+  });
 });

@@ -1,11 +1,10 @@
-import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { exito, fallo } from "@/shared/core/result";
 import type { CasosUsoCotizaciones } from "../application/casosUso";
 import type { PaginaCotizaciones, ResumenCotizacion } from "../domain/modelos";
 import { ListaCotizaciones } from "./ListaCotizaciones";
-import { useListaCotizaciones } from "./useListaCotizaciones";
 
 function crearResumen(numero: number, overrides?: Partial<ResumenCotizacion>): ResumenCotizacion {
   return {
@@ -231,75 +230,70 @@ describe("ListaCotizaciones (/cotizaciones)", () => {
     });
   });
 
-  it("useListaCotizaciones_AnunciaNuevas_IgnoraSinCursorODuplicadas_YReiniciaAlCambiarProps", async () => {
-    const r1 = crearResumen(1);
-    const r2 = crearResumen(2);
-    let resolver!: (val: ReturnType<typeof exito<PaginaCotizaciones>>) => void;
-    const listarCotizaciones = vi
-      .fn()
-      .mockImplementationOnce(
-        () =>
-          new Promise<ReturnType<typeof exito<PaginaCotizaciones>>>((res) => {
-            resolver = res;
-          }),
-      )
-      .mockResolvedValueOnce(exito({ cotizaciones: [r2] }));
-    const casos = crearCasosFalsos({ listarCotizaciones });
+  it("integraResumen_BarraFiltros_Chips_EstadoSinResultadosYSeguirBuscando", async () => {
+    const user = userEvent.setup();
+    const r1 = crearResumen(1, { cliente: "Martínez" });
+    const r2 = crearResumen(2, { cliente: "López" });
 
-    const { result, rerender } = renderHook(
-      ({ pagina, archivadas }: { pagina: PaginaCotizaciones; archivadas: boolean }) =>
-        useListaCotizaciones(pagina, archivadas, casos),
-      { initialProps: { pagina: { cotizaciones: [r1], siguienteCursor: "c1" } as PaginaCotizaciones, archivadas: false } },
+    const buscarCotizaciones = vi
+      .fn()
+      .mockResolvedValueOnce(exito({ cotizaciones: [r1], siguienteCursor: "c-busq", revisionCompleta: false }))
+      .mockResolvedValueOnce(exito({ cotizaciones: [r2], revisionCompleta: true }))
+      .mockResolvedValueOnce(exito({ cotizaciones: [], revisionCompleta: true }))
+      .mockResolvedValue(exito({ cotizaciones: [r1], revisionCompleta: true }));
+
+    const listarCotizaciones = vi.fn(async () => exito({ cotizaciones: [r1, r2] }));
+    const casos = crearCasosFalsos({ buscarCotizaciones, listarCotizaciones });
+
+    render(
+      <ListaCotizaciones
+        paginaInicial={{ cotizaciones: [r1] }}
+        archivadas={false}
+        casosUso={casos}
+        resumenInicial={{
+          activas: 5,
+          porCompletar: 2,
+          archivadas: 0,
+          mes: { periodo: "2026-12", totalCotizado: 15000, cotizaciones: 4, moneda: "MXN" },
+          completo: true,
+        }}
+      />,
     );
 
-    expect(result.current.anuncio).toBe("");
-
-    // Mientras carga, segunda llamada se ignora y cargandoMas es true
-    let promesa!: Promise<void>;
-    act(() => {
-      promesa = result.current.cargarMas();
+    // Clic en tarjeta "Por completar" dispara búsqueda con revisionCompleta=false -> aparece "Seguir buscando"
+    await user.click(screen.getByRole("button", { name: /cotizaciones por completar/i }));
+    const botonSeguir = await screen.findByRole("button", { name: "Seguir buscando" });
+    await user.click(botonSeguir);
+    await waitFor(() => {
+      expect(screen.getAllByRole("link", { name: /Ventana corrediza/ })).toHaveLength(2);
     });
-    expect(result.current.cargandoMas).toBe(true);
-    await act(async () => {
-      await result.current.cargarMas();
+
+    // Clic en tarjeta "Mes en curso" devuelve vacío -> muestra EstadoSinResultados y "Limpiar filtros"
+    await user.click(screen.getByRole("button", { name: /cotizado en diciembre/i }));
+    const limpiarSinResultados = await screen.findByRole("button", { name: "Limpiar filtros" });
+    await user.click(limpiarSinResultados);
+    await waitFor(() => {
+      expect(listarCotizaciones).toHaveBeenCalled();
     });
-    expect(listarCotizaciones).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
-      resolver(exito({ cotizaciones: [r1, r2], siguienteCursor: "c2" }));
-      await promesa;
+    // Enviar búsqueda por Enter + filtro estado + quitar chips individuales y "Limpiar todo"
+    const input = screen.getByRole("searchbox");
+    await user.type(input, "martinez{enter}");
+    await user.click(screen.getByRole("button", { name: "Completas" }));
+    await user.click(screen.getByRole("button", { name: "Este mes" }));
+
+    await user.click(await screen.findByRole("button", { name: "Quitar búsqueda" }));
+    await user.click(await screen.findByRole("button", { name: "Quitar filtro de estado" }));
+    await user.click(await screen.findByRole("button", { name: "Quitar filtro de fechas" }));
+
+    // Re-aplicar estado y pulsar "Limpiar todo" en ChipsFiltros
+    await user.click(screen.getByRole("button", { name: "Completas" }));
+    await user.click(await screen.findByRole("button", { name: "Limpiar todo" }));
+
+    // Clic en tarjeta "Activas" limpia filtros
+    await user.click(screen.getByRole("button", { name: /cotizaciones activas/i }));
+    await waitFor(() => {
+      expect(listarCotizaciones.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
-    expect(result.current.tarjetas).toHaveLength(2);
-    expect(result.current.anuncio).toBe("Se cargaron 1 cotizaciones más.");
-
-    // restaurarTarjetaEnLista ignora si el id ya existe
-    act(() => {
-      result.current.restaurarTarjetaEnLista(r1, 0);
-    });
-    expect(result.current.tarjetas).toHaveLength(2);
-
-    // Página con solo duplicados no cambia anuncio a 0
-    await act(async () => {
-      await result.current.cargarMas();
-    });
-    expect(result.current.siguienteCursor).toBeUndefined();
-
-    // Sin cursor, cargarMas no llama al caso de uso
-    const llamadasAntes = listarCotizaciones.mock.calls.length;
-    await act(async () => {
-      await result.current.cargarMas();
-    });
-    expect(listarCotizaciones).toHaveBeenCalledTimes(llamadasAntes);
-
-    // Al cambiar paginaInicial se reinician tarjetas y anuncio
-    const nuevaPagina: PaginaCotizaciones = { cotizaciones: [crearResumen(9)] };
-    rerender({ pagina: nuevaPagina, archivadas: false });
-    expect(result.current.tarjetas).toHaveLength(1);
-    expect(result.current.tarjetas[0]?.id).toBe(crearResumen(9).id);
-    expect(result.current.anuncio).toBe("");
-
-    // Al cambiar solo archivadas también reinicia
-    rerender({ pagina: nuevaPagina, archivadas: true });
-    expect(result.current.anuncio).toBe("");
   });
 });
