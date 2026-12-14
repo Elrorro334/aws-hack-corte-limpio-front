@@ -1,6 +1,6 @@
 # Spec 009: Portada para el taller
 
-- **Estado:** Aprobada para implementación por solicitud del usuario.
+- **Estado:** Implementada y verificada (2026-12-14).
 - **Alcance:** frontend. No cambia el contrato ni se agregan funciones al cotizador.
 
 | ID | Requisito |

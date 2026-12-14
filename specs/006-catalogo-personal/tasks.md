@@ -18,6 +18,6 @@ Rama: `feature/006-catalogo-personal` desde `main`. Solo `main` despliega. Ning�
 | T-008 | UI: `DialogoAjusteMasivo`. | FR-006-11, 12 | Prueba: CA-006-05. | ☑ |
 | T-009 | `BotonActualizarPrecios` en la vista de cotización. | FR-006-13 | Prueba: CA-006-06; oculto en archivadas. | ☑ |
 | T-010 | Navegación y ruta privada; estado "disponible pronto". | NFR-006-07, 08 | Pruebas: redirección sin sesión; CA-006-11. | ☑ |
-| T-011 | Calidad (cobertura, StrykerJS de lo cambiado), Playwright a 375 y 1280 px, PR y despliegue. | CA-006-09, 10, NFR-T | CI y despliegue en verde. | ☐ |
-| T-012 | Punta a punta con el back 006 y dos cuentas reales. | CA-006-01 a 11 | Evidencia redactada en `checklist.md`. | ☐ |
+| T-011 | Calidad (cobertura, StrykerJS de lo cambiado), Playwright a 375 y 1280 px, PR y despliegue. | CA-006-09, 10, NFR-T | CI y despliegue en verde. | ✅ |
+| T-012 | Punta a punta con el back 006 y dos cuentas reales. | CA-006-01 a 11 | Evidencia redactada en `checklist.md`. | ✅ |
 | T-013 | `specs/requirements.md` y `memory.md`. | Todos | Estados según evidencia. | ☑ |

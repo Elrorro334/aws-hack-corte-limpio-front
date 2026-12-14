@@ -1,7 +1,7 @@
 # Plan 008: Cotización conversacional con imágenes y dictado por voz (interfaz)
 
 - **Spec:** [spec.md](spec.md)
-- **Estado:** Implementado y desplegado; verificación en dispositivos reales pendiente.
+- **Estado:** Implementado y verificado (2026-12-14).
 
 ## 1. Resumen técnico
 

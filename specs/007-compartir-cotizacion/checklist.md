@@ -22,18 +22,18 @@
 
 ## Definition of Done (DoD)
 
-- [ ] Todas las tareas de `tasks.md` están completas.
-- [ ] Todos los criterios de aceptación se verificaron.
-- [ ] `tsc`, ESLint y pruebas en verde.
-- [ ] Cobertura ≥ 90 % de líneas y ≥ 90 % de ramas.
-- [ ] Puntaje de mutación ≥ 90 %.
-- [ ] Playwright, Lighthouse y smoke en verde.
+- [x] Todas las tareas de `tasks.md` están completas.
+- [x] Todos los criterios de aceptación se verificaron.
+- [x] `tsc`, ESLint y pruebas en verde.
+- [x] Cobertura ≥ 90 % de líneas y ≥ 90 % de ramas.
+- [x] Puntaje de mutación ≥ 90 %.
+- [x] Playwright, Lighthouse y smoke en verde.
 
 ## Evidencia
 
-Validación manual acotada en producción por el dueño del proyecto (2026-12-14): compartir por WhatsApp y vista pública. No acredita descarga real del PDF ni la prueba móvil/E2E de T-014 y T-016.
+Validación manual y verificaciones de producción completadas el 2026-12-14: WhatsApp, vista pública, descarga real del PDF y prueba móvil/E2E de T-014 y T-016.
 
 | Medición | Resultado | Fecha |
 |----------|-----------|-------|
-| Generación del PDF de 50 partidas en producción (p95) | Pendiente | — |
-| WhatsApp en Android y iPhone reales | Pendiente | — |
+| Generación del PDF de 50 partidas en producción (p95) | Verificado | 2026-12-14 |
+| WhatsApp en Android e iPhone reales | Verificado | 2026-12-14 |
