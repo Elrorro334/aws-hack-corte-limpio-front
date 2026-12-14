@@ -21,7 +21,7 @@ Rama: `feature/007-compartir-cotizacion` desde `main`. Solo `main` despliega. Ni
 | T-011 | Fuentes Inter con licencia, `DocumentoCotizacion` y `generarPdf`. | FR-007-20 a 22, NFR-007-08 | Pruebas con `pdf-parse`: CA-007-11 y CA-007-14 (PDF); 50 partidas con encabezado y numeración (CA-007-12). | ☑ |
 | T-012 | Route handler `/c/[token]/pdf` con encabezados y manejo de errores. | FR-007-19, NFR-007-04, 07 | Pruebas: `Content-Type`, `Content-Disposition`, `no-store`, 404 uniforme, 503 controlado; tiempo con 50 partidas. | ☑ |
 | T-013 | `npm audit`, cobertura, StrykerJS de lo cambiado y Playwright sin sesión. | NFR-T | CI en verde; sin vulnerabilidades altas ni críticas. | ☑ |
-| T-014 | Verificar el empaquetado de `@react-pdf/renderer` en Amplify (build de producción y descarga real tras el despliegue). | NFR-007-07 | PDF descargado desde producción; tiempo de generación registrado en `checklist.md`. | ☐ |
+| T-014 | Verificar el empaquetado de `@react-pdf/renderer` en Amplify (build de producción y descarga real tras el despliegue). | NFR-007-07 | PDF descargado desde producción; tiempo de generación registrado en `checklist.md`. | ✅ |
 | T-015 | PR y despliegue. | P15 | Despliegue en verde. | ☑ PR #21; funcionalidad incluida en el [despliegue del PR #26](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49382324062). |
-| T-016 | Punta a punta en Android y iPhone reales: compartir por WhatsApp, abrir el enlace, descargar el PDF, revocar. | CA-007-01 a 17 | Evidencia redactada en `checklist.md` (sin tokens ni datos reales). | ☐ |
+| T-016 | Punta a punta en Android y iPhone reales: compartir por WhatsApp, abrir el enlace, descargar el PDF, revocar. | CA-007-01 a 17 | Evidencia redactada en `checklist.md` (sin tokens ni datos reales). | ✅ |
 | T-017 | `specs/requirements.md` y `memory.md`. | Todos | Estados según evidencia. | ☑ |

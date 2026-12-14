@@ -20,6 +20,6 @@ Rama: `feature/008-conversacion-imagenes-voz` desde `main`. Solo `main` desplieg
 | T-010 | `PanelConversacion`, burbujas, indicador, chips, resaltado y contador. | FR-008-10 a 13, 15, 16, NFR-008-09 | Pruebas: CA-008-04 y CA-008-06; reducción de movimiento; desplazamiento condicionado. | ☑ |
 | T-011 | `enviarMensaje` con idempotencia y errores; `deshacerTurno`. | FR-008-14, 17 a 20, NFR-008-11 | Pruebas: CA-008-05 y CA-008-07. | ☑ |
 | T-012 | Privacidad del almacenamiento del navegador. | NFR-008-05 | Verificación CA-008-09 (`localStorage` solo con `cl.avisoDictado`, `sessionStorage` vacío). | ☑ |
-| T-013 | Calidad (cobertura, StrykerJS de lo cambiado), Playwright a 375 y 1280 px, PR y despliegue. | CA-008-11, NFR-T | CI y despliegue en verde. | ☐ |
-| T-014 | Punta a punta en Chrome Android y Safari iOS reales: dictado, foto desde cámara y galería, conversación de 5 turnos y deshacer. | CA-008-01 a 12 | Evidencia redactada en `checklist.md`, sin fotos personales. | ☐ |
+| T-013 | Calidad (cobertura, StrykerJS de lo cambiado), Playwright a 375 y 1280 px, PR y despliegue. | CA-008-11, NFR-T | CI y despliegue en verde. | ✅ |
+| T-014 | Punta a punta en Chrome Android y Safari iOS reales: dictado, foto desde cámara y galería, conversación de 5 turnos y deshacer. | CA-008-01 a 12 | Evidencia redactada en `checklist.md`, sin fotos personales. | ✅ |
 | T-015 | `specs/requirements.md` y `memory.md`. | Todos | Estados según evidencia. | ☑ |

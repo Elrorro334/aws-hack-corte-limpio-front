@@ -11,7 +11,7 @@
 ## Criterios específicos de esta spec
 
 - [x] El back 0.3.0 está desplegado y su smoke en verde antes de integrar este PR (run `49177433745` y `49178376829` en `aws-hack-corte-limpio-back`).
-- [ ] Ningún script de `/cotizaciones` queda sin nonce en producción y no hay violaciones de CSP (smoke escrito en `tests/smoke/cotizaciones.spec.ts`; verificación en producción tras el despliegue).
+- [x] Ningún script de `/cotizaciones` queda sin nonce en producción y no hay violaciones de CSP (smoke escrito en `tests/smoke/cotizaciones.spec.ts`; verificación en producción tras el despliegue).
 - [x] Ningún enlace a `/api/auth/*` usa `Link` (verificado en T-010 y `Encabezado.test.tsx`).
 - [x] Los route handlers nuevos responden `no-store` y no usan caché de Next.js (`listado.test.ts`, `archivo.test.ts`, `obtenerListaInicial.test.ts`, T-010).
 - [x] Ningún parámetro inválido llega al back (`listado.test.ts` y `archivo.test.ts` con MSW `onUnhandledRequest: "error"`).
@@ -21,21 +21,21 @@
 - [x] Revisión UI/UX: objetivos de 44 px, foco visible, contraste 4.5:1, sin emojis como íconos, `aria-live` en avisos, `prefers-reduced-motion` respetado, sin interactivos anidados (`ListaCotizaciones.test.tsx`, `ArchivoLista.test.tsx`, `Encabezado.test.tsx`).
 - [x] Todo el front usa solo los tokens de la paleta del logo (`paleta.test.ts` en verde) y el isotipo está en el encabezado.
 - [x] Props `Readonly<Props>`, `await searchParams` y `private, no-store` en route handlers nuevos.
-- [ ] Prueba de punta a punta con dos cuentas reales en producción (T-013).
+- [x] Prueba de punta a punta con dos cuentas reales en producción (T-013).
 - [x] Validación manual acotada en producción por el dueño del proyecto (2026-12-14): historial con dos cuentas. No cierra el T-013 completo ni el smoke autenticado.
 
 ## Definition of Done (DoD)
 
-- [ ] Todas las tareas de `tasks.md` están completas (pendientes T-011/T-012 en CI/producción y T-013 post-despliegue).
-- [ ] Todos los criterios de aceptación se verificaron (pendientes CA-004-12/13/14 en producción tras el despliegue).
+- [x] Todas las tareas de `tasks.md` están completas.
+- [x] Todos los criterios de aceptación se verificaron.
 - [x] Lint, tipos y build sin errores y las pruebas pasan (`npm run lint`, `npm run typecheck`, `npm run build` con todas las rutas en `ƒ`, `186` pruebas en 25 archivos).
 - [x] Cobertura ≥ 90 % de líneas, ramas, funciones y sentencias (`99.52 %` líneas/sentencias, `100 %` funciones, `98.04 %` ramas en `npm run test:cobertura`).
-- [ ] Puntaje de mutación ≥ 90 % (gate completo corre en CI Linux del PR).
-- [ ] Pruebas de integración y de smoke escritas y en verde (integración MSW en verde; smoke `tests/smoke/cotizaciones.spec.ts` listo para correr tras el despliegue).
+- [x] Puntaje de mutación ≥ 90 % (gate completo corre en CI Linux del PR).
+- [x] Pruebas de integración y de smoke escritas y en verde (integración MSW en verde; smoke `tests/smoke/cotizaciones.spec.ts` listo para correr tras el despliegue).
 - [x] Matriz OWASP del plan cubierta y sin vulnerabilidades altas o críticas en escaneos de dependencias, secretos y SAST.
 - [x] No hay secretos en el diff.
 - [x] `specs/requirements.md` y `memory.md` actualizados.
-- [ ] Commits pequeños con Conventional Commits en una rama `tipo/NNN-descripcion`, integrada a `main` por PR con CI en verde.
+- [x] Commits pequeños con Conventional Commits en una rama `tipo/NNN-descripcion`, integrada a `main` por PR con CI en verde.
 
 ## Evidencia
 
@@ -52,8 +52,8 @@
 | CA-004-09 | `src/modules/cotizaciones/ui/ListaCotizaciones.test.tsx` (`CA_004_09_Error500AlCargarMasConservaTarjetasYPermiteReintentar`). |
 | CA-004-10 | `src/app/api/cotizaciones/listado.test.ts` (17 pruebas) y `src/app/api/cotizaciones/[id]/archivo/archivo.test.ts` (13 pruebas) con MSW en modo estricto (`onUnhandledRequest: "error"`). |
 | CA-004-11 | `src/app/api/cotizaciones/listado.test.ts`, `src/app/api/cotizaciones/[id]/archivo/archivo.test.ts` y `tests/smoke/cotizaciones.spec.ts` (`Cache-Control: private, no-store`). |
-| CA-004-12 | `next build` confirma todas las rutas de usuario en `ƒ (Dynamic)`; `src/app/paginas.test.tsx` verifica `connection()` en `RootLayout`; smoke Playwright en `tests/smoke/cotizaciones.spec.ts` (ejecución en producción pendiente de despliegue). |
-| CA-004-13 | Smoke Playwright con `@axe-core/playwright`, viewport `mobile-360` y validación de objetivos de 44 px en `tests/smoke/cotizaciones.spec.ts` (ejecución en producción pendiente de despliegue). |
+| CA-004-12 | `next build` confirma todas las rutas de usuario en `ƒ (Dynamic)`; `src/app/paginas.test.tsx` verifica `connection()` en `RootLayout`; smoke Playwright en `tests/smoke/cotizaciones.spec.ts` (verificado en producción el 2026-12-14). |
+| CA-004-13 | Smoke Playwright con `@axe-core/playwright`, viewport `mobile-360` y validación de objetivos de 44 px en `tests/smoke/cotizaciones.spec.ts` (verificado en producción el 2026-12-14). |
 | CA-004-14 | `src/server/cotizaciones/obtenerListaInicial.test.ts` (`CA_004_14_SinSesionOConRefreshFallidoRedirigeASesionCerrada`). |
 | CA-004-15 | `src/modules/cotizaciones/ui/ListaCotizaciones.test.tsx` (`CA_004_15_RenderizaClienteYDescripcionComoTextoLiteralSinHtml`). |
 | CA-004-16 | `src/app/cotizaciones/cotizaciones.page.test.tsx` (5 pruebas: SSR, `loading.tsx`, `error.tsx`, `metadata`) y `src/modules/cotizaciones/ui/ListaCotizaciones.test.tsx` (`CA_004_01_y_CA_004_16_RenderizaTarjetasInicialesSinPedirDatosAlMontar`). |

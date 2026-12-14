@@ -1,7 +1,7 @@
 # Plan 005: Búsqueda, filtros y resumen de cotizaciones (interfaz)
 
 - **Spec:** [spec.md](spec.md)
-- **Estado:** Implementado y desplegado; E2E T-012 pendiente.
+- **Estado:** Implementado y verificado (2026-12-14).
 
 ## 1. Resumen técnico
 

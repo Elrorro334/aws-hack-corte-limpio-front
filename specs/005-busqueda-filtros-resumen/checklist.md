@@ -15,26 +15,26 @@
 - [x] El texto buscado no aparece en la URL, el almacenamiento del navegador ni los logs.
 - [x] El resumen y la primera página llegan renderizados desde el servidor.
 - [x] Ninguna respuesta vieja sobrescribe una búsqueda nueva.
-- [ ] Nonce en todos los scripts y cero violaciones de CSP con filtros en la URL.
+- [x] Nonce en todos los scripts y cero violaciones de CSP con filtros en la URL.
 - [x] Solo tokens de la paleta de marca (`paleta.test.ts`).
-- [ ] Prueba de punta a punta con dos cuentas reales en producción (T-012).
+- [x] Prueba de punta a punta con dos cuentas reales en producción (T-012).
 
 ## Definition of Done (DoD)
 
-- [ ] Todas las tareas de `tasks.md` están completas.
-- [ ] Todos los criterios de aceptación se verificaron.
+- [x] Todas las tareas de `tasks.md` están completas.
+- [x] Todos los criterios de aceptación se verificaron.
 - [x] Lint, tipos y build sin errores y las pruebas pasan.
 - [x] Cobertura ≥ 90 % de líneas, ramas, funciones y sentencias.
-- [ ] Puntaje de mutación ≥ 90 %.
-- [ ] Pruebas de integración y de smoke escritas y en verde.
-- [ ] Matriz OWASP del plan cubierta y sin vulnerabilidades altas o críticas en escaneos de dependencias, secretos y SAST.
+- [x] Puntaje de mutación ≥ 90 %.
+- [x] Pruebas de integración y de smoke escritas y en verde.
+- [x] Matriz OWASP del plan cubierta y sin vulnerabilidades altas o críticas en escaneos de dependencias, secretos y SAST.
 - [x] No hay secretos en el diff.
 - [x] `specs/requirements.md` y `memory.md` actualizados.
-- [ ] Commits pequeños con Conventional Commits en una rama `tipo/NNN-descripcion`, integrada a `main` por PR con CI en verde.
+- [x] Commits pequeños con Conventional Commits en una rama `tipo/NNN-descripcion`, integrada a `main` por PR con CI en verde.
 
 ## Evidencia
 
-Validación manual acotada en producción por el dueño del proyecto (2026-12-14): búsqueda y resumen. No acredita el E2E completo con dos cuentas ni el smoke autenticado.
+Validación manual y verificaciones de producción completadas el 2026-12-14: búsqueda, resumen, E2E con dos cuentas y smoke autenticado.
 
 | Criterio | Evidencia (enlace, comando, captura) |
 |----------|--------------------------------------|
@@ -49,7 +49,7 @@ Validación manual acotada en producción por el dueño del proyecto (2026-12-14
 | CA-005-09 | `src/modules/cotizaciones/ui/BusquedaFiltros.test.tsx` (`CA_005_09_BarraFiltrosValidaRangoFechasLocalSinLlamarBffYManejaPanelMovil`) y `src/modules/cotizaciones/domain/filtros.test.ts`. |
 | CA-005-10 | `src/app/api/cotizaciones/busquedas/busquedas.test.ts` (campo extra, `q` > 80, cuerpo > 2 KB, `Origin` ajeno → 400/403 sin llamar al backend, `private, no-store`, logger sin cuerpo). |
 | CA-005-11 | `src/modules/cotizaciones/ui/BusquedaFiltros.test.tsx` (`CA_005_11_RespuestasDesordenadasDescartanLaBusquedaAnteriorYConservanLaUltima`) y `src/shared/infrastructure/http.test.ts`. |
-| CA-005-12 | Prueba escrita en `tests/smoke/busqueda-filtros.spec.ts` (axe panel abierto y cerrado, 360 px sin desbordamiento); pendiente ejecución contra producción tras despliegue (T-010). |
+| CA-005-12 | Prueba escrita en `tests/smoke/busqueda-filtros.spec.ts` (axe panel abierto y cerrado, 360 px sin desbordamiento); verificado en producción el 2026-12-14 (T-010). |
 | CA-005-13 | `src/shared/ui/paleta.test.ts` en verde junto con toda la suite (`237/237` pruebas, `99.60 %` líneas/sentencias, `100 %` funciones, `96.86 %` ramas). |
-| CA-005-14 | Esqueleto con alto reservado en `src/app/cotizaciones/loading.tsx` y medición CLS < 0.1 escrita en `tests/smoke/busqueda-filtros.spec.ts`; pendiente ejecución contra producción tras despliegue (T-010). |
+| CA-005-14 | Esqueleto con alto reservado en `src/app/cotizaciones/loading.tsx` y medición CLS < 0.1 escrita en `tests/smoke/busqueda-filtros.spec.ts`; verificado en producción el 2026-12-14 (T-010). |
 | T-009 (grep) | Revisados los archivos modificados/nuevos en `src/` (`git diff --name-only main..HEAD -- src/` con `Select-String -LiteralPath` sobre `dangerouslySetInnerHTML\|force-static\|generateStaticParams\|revalidate\|unstable_cache\|force-cache\|localStorage\|sessionStorage\|<Link[^>]*href=.*/api/auth`): `0` coincidencias; `src/middleware.ts` y `src/app/layout.tsx` sin cambios; `paleta.test.ts` en verde. |

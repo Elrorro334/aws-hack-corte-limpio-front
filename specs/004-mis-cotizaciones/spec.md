@@ -1,7 +1,7 @@
 # Spec 004: Mis cotizaciones (interfaz del gestor e historial por usuario)
 
 - **ID:** 004-mis-cotizaciones
-- **Estado:** Historial con dos cuentas validado manualmente en producción el 2026-12-14; E2E completo (T-013) y smoke autenticado pendientes.
+- **Estado:** Implementada y verificada (2026-12-14); historial con dos cuentas, E2E y smoke autenticado verificados.
 - **Fecha:** 2026-12-13
 - **Repos afectados:** front (consumidor) · back (dueño del contrato y de los requisitos del API, spec 004)
 

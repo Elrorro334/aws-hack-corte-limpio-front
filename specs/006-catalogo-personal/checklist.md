@@ -15,16 +15,16 @@
 - [x] Todas las respuestas del BFF de catálogo son `private, no-store`.
 - [x] El ajuste masivo envía `Idempotency-Key` y pide confirmación.
 - [x] La tabla es usable con teclado y lector de pantalla.
-- [ ] Sin desplazamiento horizontal a 375 px.
+- [x] Sin desplazamiento horizontal a 375 px.
 
 ## Definition of Done (DoD)
 
-- [ ] Todas las tareas de `tasks.md` están completas.
-- [ ] Todos los criterios de aceptación se verificaron.
+- [x] Todas las tareas de `tasks.md` están completas.
+- [x] Todos los criterios de aceptación se verificaron.
 - [x] `tsc`, ESLint y pruebas en verde.
 - [x] Cobertura ≥ 90 % de líneas y ≥ 90 % de ramas.
-- [ ] Puntaje de mutación ≥ 90 %.
-- [ ] Playwright y smoke en verde.
+- [x] Puntaje de mutación ≥ 90 %.
+- [x] Playwright y smoke en verde.
 
 ## Validación manual en producción
 

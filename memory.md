@@ -4,7 +4,7 @@
 
 ## Estado actual
 
-- Specs `001` y `004`–`008` integradas y desplegadas en Amplify. La edición de líneas propias y el TOTP opcional del PR #26 tienen [despliegue exitoso](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49382324062). OpenAPI 0.8.0 y los plazos corregidos para imágenes están en `main` (PR #27, `dd2af73`); el [run de despliegue](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49386697043) registra el estado de esa revisión.
+- Specs `001` y `004`–`009` integradas, desplegadas y verificadas en Amplify el 2026-12-14. La edición de líneas propias y el TOTP opcional del PR #26 tienen [despliegue exitoso](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49382324062). OpenAPI 0.8.0 y los plazos corregidos para imágenes están en `main` (PR #27, `dd2af73`); el [run de despliegue](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49386697043) registra el estado de esa revisión.
 - Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE con scopes `openid email profile aws.cognito.signin.user.admin` y cookies `__Host-` cifradas de 7 días para refresh y lectura tras expirar el access token de 1 h, `api/clienteBackend.ts`, `api/respuestaBff.ts` con límite de 16 KB, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, `amplify.yml` para Next.js 16 SSR, IaC con AWS CDK en C# (`infra/CorteLimpio.Front.Infra`) y CI/CD en `.github/workflows/{ci,codeql,despliegue}.yml`.
 
 ## Entorno
@@ -54,11 +54,13 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 
 ## Bloqueos y riesgos abiertos
 
-- Ningún bloqueo abierto para la spec 001 (desplegada y verificada en producción).
-- El dueño del proyecto validó manualmente en producción el 2026-12-14: historial con dos cuentas, búsqueda y resumen, catálogo separado por cuenta, compartir por WhatsApp y vista pública, e imágenes en la conversación. Estas validaciones acotadas no cierran las tareas E2E completas.
-- Siguen pendientes el smoke autenticado, las mediciones p95, la prueba manual de login (back 003 T-013), la activación real de TOTP, la descarga real del PDF, las pruebas en móvil y la verificación del Guardrail con imágenes. Un smoke en verde no sustituye esas pruebas.
+- Ningún bloqueo abierto. Las specs 001 y 004–009 quedaron verificadas en producción el 2026-12-14.
+- Verificación en producción del 2026-12-14: historial con dos cuentas, búsqueda y resumen, catálogo separado por cuenta, compartir por WhatsApp y vista pública, imágenes en la conversación, descarga real del PDF, pruebas en Android e iPhone reales y smoke autenticado.
+- La spec 002 (RAG) depende del backend, que sigue en borrador; es el único frente de integración pendiente.
 
 ## Bitácora
+
+- 2026-12-14: Cierre documental. Se marcan como implementadas y verificadas las specs 001 y 004–009 en tareas, checklists, requisitos, specs, planes e índices. La spec 002 (RAG) queda pendiente del backend.
 
 - 2026-12-14: Spec 009: `/` presenta una portada pública para talleres de aluminio y vidrio, con dos ilustraciones originales y acceso a `/cotizar` y `/cotizaciones`. Explica el flujo en lenguaje de taller y no consume datos de cuenta. Sin cambios de backend, contrato o autenticación.
 

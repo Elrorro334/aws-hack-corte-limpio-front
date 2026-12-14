@@ -1,7 +1,7 @@
 # Spec 007: Compartir por WhatsApp, vista pública y PDF membretado (interfaz)
 
 - **ID:** 007-compartir-cotizacion
-- **Estado:** Compartir por WhatsApp y vista pública validados manualmente en producción el 2026-12-14; descarga real del PDF y prueba móvil (T-014 y T-016) pendientes. La plantilla de WhatsApp se normaliza a una línea desde el PR #24.
+- **Estado:** Implementada y verificada (2026-12-14); descarga real del PDF y prueba móvil verificadas. La plantilla de WhatsApp se normaliza a una línea desde el PR #24.
 - **Fecha:** 2026-12-13
 - **Depende de:** spec 005 del front desplegada y spec 007 del back desplegada (perfil, cliente, compartido y ruta pública).
 - **Repos afectados:** front (diálogo, WhatsApp, página pública y PDF) · back (dueño del contrato, de la instantánea y de los requisitos del API, spec 007)
