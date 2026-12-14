@@ -178,6 +178,18 @@ describe("perfil/domain/reglas (T-004)", () => {
       },
     });
 
+    const mensajeControl = "El mensaje para WhatsApp no puede tener saltos de línea ni caracteres de control.";
+    for (const caracter of ["\n", "\r", "\t", "\u0000", "\u007f", "\u0085", "\u2028", "\u2029", "\u200e", "\u202a", "\u2066"]) {
+      expect(validarPlantillaPerfil(`Hola${caracter}{enlace}`)).toEqual({
+        ok: false,
+        error: { codigo: "PARAMETROS_INVALIDOS", mensaje: mensajeControl },
+      });
+    }
+    expect(validarPlantillaPerfil("Hola\n{enlace}").ok).toBe(false);
+    expect(validarPlantillaPerfil("\n Hola {enlace} \n")).toEqual({ ok: true, valor: "Hola {enlace}" });
+    expect(PLANTILLA_MENSAJE_DEFECTO).not.toMatch(/[\u0000-\u001f]/);
+    expect(validarPlantillaPerfil(PLANTILLA_MENSAJE_DEFECTO).ok).toBe(true);
+
     const preview = construirVistaPreviaPlantilla(
       "{cliente} | {folio} | {taller} | {total} | {enlace}",
       "Mi Taller",
@@ -190,6 +202,34 @@ describe("perfil/domain/reglas (T-004)", () => {
 
     expect(construirVistaPreviaPlantilla("{taller}", "   ")).toBe("Aluminios del Centro");
     expect(construirVistaPreviaPlantilla("{taller}", undefined)).toBe("Aluminios del Centro");
+  });
+
+  it("validarPerfilEntrada_rechazaCaracteresDeControlComoElBackend", () => {
+    const base = { nombreTaller: "AluVil" };
+    expect(validarPerfilEntrada({ ...base, condiciones: "50 % anticipo\nEntrega en 8 días" })).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "Las condiciones comerciales no pueden tener saltos de línea ni caracteres de control.",
+      },
+    });
+    expect(validarPerfilEntrada({ ...base, ciudad: "Jilotepec\u0000" })).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "La ciudad no puede tener caracteres de control.",
+      },
+    });
+    expect(validarPerfilEntrada({ nombreTaller: "Alu\tVil" })).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "El nombre del taller no puede tener caracteres de control.",
+      },
+    });
+    expect(
+      validarPerfilEntrada({ ...base, condiciones: "50 % anticipo. Entrega en 8 días.", ciudad: "Jilotepec" }).ok,
+    ).toBe(true);
   });
 
   it("sanitizarVolverCotizacionYAgregarParametroCompartir", () => {
