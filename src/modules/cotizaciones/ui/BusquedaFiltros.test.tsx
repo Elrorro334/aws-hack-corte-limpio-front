@@ -7,6 +7,7 @@ import type { ResultadoBusquedaCotizaciones, ResumenCotizacion } from "../domain
 import { BarraFiltros } from "./BarraFiltros";
 import { ChipsFiltros } from "./ChipsFiltros";
 import { EstadoSinResultados } from "./EstadoSinResultados";
+import { rangoAtajo } from "../domain/filtros";
 import { useBusquedaCotizaciones } from "./useBusquedaCotizaciones";
 import { useResumen } from "./useResumen";
 
@@ -534,5 +535,320 @@ describe("BarraFiltros, ChipsFiltros, EstadoSinResultados y useBusquedaCotizacio
     // Rerender con nuevo resumenInicial actualiza estado
     rerender({ res: otroInicial });
     expect(result.current.resumen?.activas).toBe(9);
+  });
+
+  it("BarraFiltros_EstilosActivosInactivos_PanelMovil_AtajosExactosYInputsIniciales", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-14T03:00:00Z"));
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const onCambiarFechas = vi.fn();
+      const onCambiarEstado = vi.fn();
+      const onCambiarTexto = vi.fn();
+      const onEnviarTexto = vi.fn();
+
+      const { rerender, container } = render(
+        <BarraFiltros
+          textoBusqueda=""
+          estado="todas"
+          onCambiarTexto={onCambiarTexto}
+          onEnviarTexto={onEnviarTexto}
+          onCambiarEstado={onCambiarEstado}
+          onCambiarFechas={onCambiarFechas}
+        />,
+      );
+
+      // Sin texto no hay botón "Limpiar búsqueda"
+      expect(screen.queryByRole("button", { name: "Limpiar búsqueda" })).not.toBeInTheDocument();
+
+      // Clases activas vs inactivas en estado, atajos y Rango…
+      const btnTodas = screen.getByRole("button", { name: "Todas" });
+      const btnCompletas = screen.getByRole("button", { name: "Completas" });
+      const btnEsteMes = screen.getByRole("button", { name: "Este mes" });
+      const btnRango = screen.getByRole("button", { name: "Rango…" });
+      expect(btnTodas).toHaveAttribute("aria-pressed", "true");
+      expect(btnTodas.className).toContain("bg-marca-azul-suave");
+      expect(btnCompletas).toHaveAttribute("aria-pressed", "false");
+      expect(btnCompletas.className).toContain("bg-superficie");
+      expect(btnEsteMes.className).toContain("bg-superficie");
+      expect(btnRango.className).toContain("bg-superficie");
+
+      await user.click(btnTodas);
+      expect(onCambiarEstado).toHaveBeenCalledWith("todas");
+
+      // Panel móvil cambia de hidden a flex
+      const panel = container.querySelector("div.border-t");
+      expect(panel?.className).toContain("hidden");
+      await user.click(screen.getByRole("button", { name: "Filtros" }));
+      expect(panel?.className).toContain("flex");
+      expect(panel?.className).not.toContain("hidden");
+
+      // Al abrir Rango… sin fechas previas los inputs parten vacíos y el botón Rango… pasa a activo
+      await user.click(btnRango);
+      expect(btnRango.className).toContain("bg-marca-azul-suave");
+      expect(screen.getByLabelText("Desde")).toHaveValue("");
+      expect(screen.getByLabelText("Hasta")).toHaveValue("");
+      await user.click(btnRango);
+      expect(btnRango.className).toContain("bg-superficie");
+
+      // Atajos exactos en CDMX
+      await user.click(btnEsteMes);
+      expect(onCambiarFechas).toHaveBeenLastCalledWith(rangoAtajo("este_mes"));
+      await user.click(screen.getByRole("button", { name: "Mes pasado" }));
+      expect(onCambiarFechas).toHaveBeenLastCalledWith(rangoAtajo("mes_pasado"));
+      await user.click(screen.getByRole("button", { name: "Últimos 90 días" }));
+      expect(onCambiarFechas).toHaveBeenLastCalledWith(rangoAtajo("ultimos_90_dias"));
+
+      // Solo desde -> Filtros (1) y Rango… activo
+      rerender(
+        <BarraFiltros
+          textoBusqueda=""
+          estado="todas"
+          desde="2026-12-01"
+          onCambiarTexto={onCambiarTexto}
+          onEnviarTexto={onEnviarTexto}
+          onCambiarEstado={onCambiarEstado}
+          onCambiarFechas={onCambiarFechas}
+        />,
+      );
+      expect(screen.getByRole("button", { name: "Filtros (1)" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Rango…" }).className).toContain(
+        "bg-marca-azul-suave",
+      );
+
+      // Solo hasta -> Filtros (1) y Rango… activo
+      rerender(
+        <BarraFiltros
+          textoBusqueda=""
+          estado="todas"
+          hasta="2026-12-13"
+          onCambiarTexto={onCambiarTexto}
+          onEnviarTexto={onEnviarTexto}
+          onCambiarEstado={onCambiarEstado}
+          onCambiarFechas={onCambiarFechas}
+        />,
+      );
+      expect(screen.getByRole("button", { name: "Filtros (1)" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Rango…" }).className).toContain(
+        "bg-marca-azul-suave",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ChipsFiltros_FronteraDosCaracteresYClases", () => {
+    const noop = vi.fn();
+    const { container, rerender } = render(
+      <ChipsFiltros
+        filtros={{ q: "  a  " }}
+        onQuitarBusqueda={noop}
+        onQuitarEstado={noop}
+        onQuitarFechas={noop}
+        onLimpiarTodo={noop}
+      />,
+    );
+    expect(container.firstChild).toBeNull();
+
+    rerender(
+      <ChipsFiltros
+        filtros={{ q: "  ab  " }}
+        onQuitarBusqueda={noop}
+        onQuitarEstado={noop}
+        onQuitarFechas={noop}
+        onLimpiarTodo={noop}
+      />,
+    );
+    expect(screen.getByText("Búsqueda: ab")).toBeInTheDocument();
+    const chip = screen.getByText("Búsqueda: ab").parentElement;
+    expect(chip?.className).toContain("bg-marca-azul-suave");
+    expect(screen.getByRole("button", { name: "Quitar búsqueda" }).className).toContain("h-9 w-9");
+  });
+
+  it("useBusquedaCotizaciones_DebounceCancelacionAbortUrlAnunciosYRerenderCompleto", async () => {
+    vi.useFakeTimers();
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
+    try {
+      const r1 = crearResumen(1, "Uno");
+      const r2 = crearResumen(2, "Dos");
+      const signals: AbortSignal[] = [];
+      let resolverPendiente!: (v: ReturnType<typeof exito<ResultadoBusquedaCotizaciones>>) => void;
+
+      const buscarCotizaciones = vi.fn((consulta) => {
+        if (consulta.signal) signals.push(consulta.signal);
+        if (consulta.q === "lenta") {
+          return new Promise<ReturnType<typeof exito<ResultadoBusquedaCotizaciones>>>((res) => {
+            resolverPendiente = res;
+          });
+        }
+        return Promise.resolve(
+          exito({ cotizaciones: [r1], siguienteCursor: "c-next", revisionCompleta: false }),
+        );
+      });
+      const listarCotizaciones = vi.fn(async () => exito({ cotizaciones: [r1] }));
+      const casos = crearCasosFalsos({ buscarCotizaciones, listarCotizaciones });
+
+      const { result, rerender, unmount } = renderHook(
+        ({
+          pagina,
+          filtrosIn,
+        }: {
+          pagina: { cotizaciones: ResumenCotizacion[]; siguienteCursor?: string; revisionCompleta?: boolean };
+          filtrosIn: { archivadas: boolean; estado?: "todas" | "completas" | "por_completar"; desde?: string; hasta?: string };
+        }) => useBusquedaCotizaciones(pagina, filtrosIn, casos),
+        {
+          initialProps: {
+            pagina: { cotizaciones: [r1], siguienteCursor: "c0", revisionCompleta: true } as {
+              cotizaciones: ResumenCotizacion[];
+              siguienteCursor?: string;
+              revisionCompleta?: boolean;
+            },
+            filtrosIn: { archivadas: false } as {
+              archivadas: boolean;
+              estado?: "todas" | "completas" | "por_completar";
+              desde?: string;
+              hasta?: string;
+            },
+          },
+        },
+      );
+
+      expect(result.current.textoBusqueda).toBe("");
+      expect(result.current.filtros.estado).toBe("todas");
+
+      // Escribir dos veces rápido cancela el primer timer y recorta espacios (trim); nunca toca la URL
+      act(() => {
+        result.current.actualizarTextoBusqueda("  ab  ");
+        vi.advanceTimersByTime(200);
+        result.current.actualizarTextoBusqueda("  cd  ");
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(400);
+        await Promise.resolve();
+      });
+      expect(buscarCotizaciones).toHaveBeenCalledTimes(1);
+      expect(buscarCotizaciones).toHaveBeenCalledWith(expect.objectContaining({ q: "cd" }));
+      expect(replaceStateSpy).not.toHaveBeenCalled();
+
+      // Borrar texto a espacios vuelve a listarCotizaciones (q: undefined) sin tocar URL
+      act(() => {
+        result.current.actualizarTextoBusqueda("   ");
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(400);
+        await Promise.resolve();
+      });
+      expect(listarCotizaciones).toHaveBeenCalledTimes(1);
+      expect(replaceStateSpy).not.toHaveBeenCalled();
+
+      // enviarBusquedaInmediata cancela un debounce pendiente y recorta "  ef  "
+      act(() => {
+        result.current.actualizarTextoBusqueda("viejo");
+      });
+      await act(async () => {
+        await result.current.enviarBusquedaInmediata("  ef  ");
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(500);
+        await Promise.resolve();
+      });
+      expect(buscarCotizaciones).toHaveBeenLastCalledWith(expect.objectContaining({ q: "ef" }));
+      expect(buscarCotizaciones).toHaveBeenCalledTimes(2);
+      expect(replaceStateSpy).not.toHaveBeenCalled();
+
+      // Búsqueda en vuelo activa cargando=true y una nueva búsqueda aborta la anterior
+      let pLenta!: Promise<void>;
+      act(() => {
+        pLenta = result.current.enviarBusquedaInmediata("lenta");
+      });
+      expect(result.current.cargando).toBe(true);
+      const signalLenta = signals[signals.length - 1];
+      expect(signalLenta?.aborted).toBe(false);
+
+      // limpiarFiltros aborta la petición en vuelo, cancela debounce pendiente, limpia texto y sincroniza URL a /cotizaciones
+      act(() => {
+        result.current.actualizarTextoBusqueda("pendiente");
+      });
+      await act(async () => {
+        await result.current.limpiarFiltros();
+      });
+      expect(signalLenta?.aborted).toBe(true);
+      expect(result.current.textoBusqueda).toBe("");
+      expect(result.current.filtros.estado).toBe("todas");
+      expect(replaceStateSpy).toHaveBeenLastCalledWith(null, "", "/cotizaciones");
+
+      // Resolver pLenta tarde no sobrescribe
+      await act(async () => {
+        resolverPendiente(exito({ cotizaciones: [r2], revisionCompleta: true }));
+        await pLenta;
+      });
+      expect(result.current.tarjetas[0]?.id).toBe(r1.id);
+
+      // aplicarEstado y aplicarFechas actualizan URL exactamente
+      await act(async () => {
+        await result.current.aplicarEstado("completas");
+      });
+      expect(replaceStateSpy).toHaveBeenLastCalledWith(null, "", "/cotizaciones?estado=completas");
+
+      await act(async () => {
+        await result.current.aplicarFechas({ desde: "2026-12-01" });
+      });
+      expect(replaceStateSpy).toHaveBeenLastCalledWith(
+        null,
+        "",
+        "/cotizaciones?estado=completas&desde=2026-12-01",
+      );
+
+      // seguirBuscando con 1 nueva + 1 duplicada anuncia 1; solo duplicadas no anuncia 0
+      buscarCotizaciones
+        .mockResolvedValueOnce(exito({ cotizaciones: [r1, r2], siguienteCursor: "c2", revisionCompleta: false }))
+        .mockResolvedValueOnce(exito({ cotizaciones: [r1, r2], revisionCompleta: true }));
+
+      await act(async () => {
+        await result.current.seguirBuscando();
+      });
+      expect(result.current.anuncio).toBe("Se cargaron 1 cotizaciones más.");
+
+      await act(async () => {
+        await result.current.seguirBuscando();
+      });
+      expect(result.current.anuncio).toBe("Se cargaron 1 cotizaciones más.");
+
+      // restaurarTarjetaEnLista con índice negativo inserta al inicio (0)
+      act(() => {
+        result.current.quitarTarjeta(r2.id);
+        result.current.restaurarTarjetaEnLista(r2, -5);
+      });
+      expect(result.current.tarjetas[0]?.id).toBe(r2.id);
+
+      // rerender con nuevos filtros iniciales y revisionCompleta=false sincroniza todo y limpia texto
+      act(() => {
+        result.current.actualizarTextoBusqueda("borrador");
+      });
+      rerender({
+        pagina: { cotizaciones: [r2], siguienteCursor: "c9", revisionCompleta: false },
+        filtrosIn: { archivadas: false, estado: "por_completar", desde: "2026-11-01", hasta: "2026-11-30" },
+      });
+      expect(result.current.revisionCompleta).toBe(false);
+      expect(result.current.textoBusqueda).toBe("");
+      expect(result.current.filtros).toEqual({
+        archivadas: false,
+        estado: "por_completar",
+        desde: "2026-11-01",
+        hasta: "2026-11-30",
+      });
+
+      // Unmount cancela debounce y aborta petición pendiente
+      act(() => {
+        void result.current.enviarBusquedaInmediata("lenta");
+        result.current.actualizarTextoBusqueda("al-salir");
+      });
+      const ultimaSignal = signals[signals.length - 1];
+      unmount();
+      expect(ultimaSignal?.aborted).toBe(true);
+    } finally {
+      replaceStateSpy.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });

@@ -461,9 +461,11 @@ describe("HttpCotizacionesGateway (MSW)", () => {
 
     try {
       const urls: string[] = [];
+      const metodos: string[] = [];
       server.use(
         http.get("http://localhost/api/cotizaciones", ({ request }) => {
           urls.push(new URL(request.url).search);
+          metodos.push(request.method);
           return HttpResponse.json({
             cotizaciones: [
               {
@@ -502,6 +504,7 @@ describe("HttpCotizacionesGateway (MSW)", () => {
         "?limite=15&archivadas=true&cursor=cur_1",
         "?limite=20&archivadas=false",
       ]);
+      expect(metodos).toEqual(["GET", "GET", "GET"]);
 
       server.use(
         http.get("http://localhost/api/cotizaciones", () =>
@@ -530,8 +533,12 @@ describe("HttpCotizacionesGateway (MSW)", () => {
 
     try {
       let cuerpoEnviado: unknown = null;
+      let metodoArchivo = "";
+      let contentTypeArchivo: string | null = null;
       server.use(
         http.put(`http://localhost/api/cotizaciones/${COTIZACION_EJEMPLO.id}/archivo`, async ({ request }) => {
+          metodoArchivo = request.method;
+          contentTypeArchivo = request.headers.get("Content-Type");
           cuerpoEnviado = await request.json();
           return HttpResponse.json({
             ...COTIZACION_EJEMPLO,
@@ -544,6 +551,8 @@ describe("HttpCotizacionesGateway (MSW)", () => {
       const gateway = new HttpCotizacionesGateway(5000);
       const res = await gateway.cambiarArchivo(COTIZACION_EJEMPLO.id, true);
 
+      expect(metodoArchivo).toBe("PUT");
+      expect(contentTypeArchivo).toBe("application/json");
       expect(cuerpoEnviado).toEqual({ archivada: true });
       expect(res.ok).toBe(true);
       if (res.ok) {
@@ -564,8 +573,10 @@ describe("HttpCotizacionesGateway (MSW)", () => {
 
     try {
       const cuerpos: unknown[] = [];
+      let contentTypeBusq: string | null = null;
       server.use(
         http.post("http://localhost/api/cotizaciones/busquedas", async ({ request }) => {
+          contentTypeBusq = request.headers.get("Content-Type");
           cuerpos.push(await request.json());
           return HttpResponse.json({
             cotizaciones: [
@@ -605,6 +616,7 @@ describe("HttpCotizacionesGateway (MSW)", () => {
         expect(r1.valor.siguienteCursor).toBe("cur-busq");
         expect(r1.valor.revisionCompleta).toBe(false);
       }
+      expect(contentTypeBusq).toBe("application/json");
       expect(cuerpos[0]).toEqual({
         q: "martinez",
         estado: "por_completar",
@@ -613,6 +625,15 @@ describe("HttpCotizacionesGateway (MSW)", () => {
         archivadas: false,
         cursor: "cur-0",
         limite: 10,
+      });
+
+      // Valores por defecto cuando se omiten estado, archivadas y limite
+      await gateway.buscarCotizaciones({ q: "ventana" });
+      expect(cuerpos[1]).toEqual({
+        q: "ventana",
+        estado: "todas",
+        archivadas: false,
+        limite: 20,
       });
 
       // Señal ya abortada cancela sin llamar a red
@@ -654,20 +675,23 @@ describe("HttpCotizacionesGateway (MSW)", () => {
     }) as typeof fetch;
 
     try {
+      let metodoResumen = "";
       server.use(
-        http.get("http://localhost/api/cotizaciones/resumen", () =>
-          HttpResponse.json({
+        http.get("http://localhost/api/cotizaciones/resumen", ({ request }) => {
+          metodoResumen = request.method;
+          return HttpResponse.json({
             activas: 12,
             archivadas: 2,
             porCompletar: 3,
             completo: true,
             mes: { periodo: "2026-12", cotizaciones: 4, totalCotizado: 45000, moneda: "MXN" },
-          }),
-        ),
+          });
+        }),
       );
 
       const gateway = new HttpCotizacionesGateway(5000);
       const res = await gateway.obtenerResumen();
+      expect(metodoResumen).toBe("GET");
       expect(res).toEqual({
         ok: true,
         valor: {

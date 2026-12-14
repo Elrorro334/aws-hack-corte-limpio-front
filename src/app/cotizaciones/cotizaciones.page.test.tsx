@@ -91,7 +91,8 @@ describe("Ruta /cotizaciones (page, loading y error)", () => {
           actualizadaEn: null,
         },
       ],
-      revisionCompleta: true,
+      siguienteCursor: "cur-ssr",
+      revisionCompleta: false,
     });
 
     const jsx = await CotizacionesPage({
@@ -111,6 +112,7 @@ describe("Ruta /cotizaciones (page, loading y error)", () => {
     });
     expect(screen.getByText("Del 2026-12-01 al 2026-12-13")).toBeInTheDocument();
     expect(screen.getByText("Obra Sur")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Seguir buscando" })).toBeInTheDocument();
 
     // Filtros inválidos en URL se ignoran
     obtenerListaInicialMock.mockResolvedValue({ cotizaciones: [] });

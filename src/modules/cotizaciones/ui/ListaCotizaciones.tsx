@@ -242,7 +242,6 @@ export function ListaCotizaciones({
         filtros={filtros}
         onQuitarBusqueda={() => {
           void enviarBusquedaInmediata("");
-          actualizarTextoBusqueda("");
         }}
         onQuitarEstado={() => {
           void aplicarEstado("todas");

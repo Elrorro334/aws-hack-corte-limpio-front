@@ -270,10 +270,16 @@ describe("ListaCotizaciones (/cotizaciones)", () => {
 
     // Clic en tarjeta "Mes en curso" devuelve vacío -> muestra EstadoSinResultados y "Limpiar filtros"
     await user.click(screen.getByRole("button", { name: /cotizado en diciembre/i }));
+    expect(buscarCotizaciones).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        desde: expect.stringMatching(/^\d{4}-\d{2}-01$/),
+        hasta: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      }),
+    );
     const limpiarSinResultados = await screen.findByRole("button", { name: "Limpiar filtros" });
     await user.click(limpiarSinResultados);
     await waitFor(() => {
-      expect(listarCotizaciones).toHaveBeenCalled();
+      expect(listarCotizaciones).toHaveBeenCalledTimes(1);
     });
 
     // Enviar búsqueda por Enter + filtro estado + quitar chips individuales y "Limpiar todo"
@@ -283,17 +289,48 @@ describe("ListaCotizaciones (/cotizaciones)", () => {
     await user.click(screen.getByRole("button", { name: "Este mes" }));
 
     await user.click(await screen.findByRole("button", { name: "Quitar búsqueda" }));
+    expect(input).toHaveValue("");
+    expect(buscarCotizaciones).toHaveBeenLastCalledWith(
+      expect.objectContaining({ estado: "completas", q: undefined }),
+    );
+
     await user.click(await screen.findByRole("button", { name: "Quitar filtro de estado" }));
+    expect(buscarCotizaciones).toHaveBeenLastCalledWith(
+      expect.objectContaining({ estado: "todas" }),
+    );
+
+    const llamadasListarAntesFechas = listarCotizaciones.mock.calls.length;
     await user.click(await screen.findByRole("button", { name: "Quitar filtro de fechas" }));
+    await waitFor(() => {
+      expect(listarCotizaciones.mock.calls.length).toBeGreaterThan(llamadasListarAntesFechas);
+    });
 
     // Re-aplicar estado y pulsar "Limpiar todo" en ChipsFiltros
     await user.click(screen.getByRole("button", { name: "Completas" }));
+    const llamadasListarAntesLimpiarTodo = listarCotizaciones.mock.calls.length;
     await user.click(await screen.findByRole("button", { name: "Limpiar todo" }));
+    await waitFor(() => {
+      expect(listarCotizaciones.mock.calls.length).toBeGreaterThan(llamadasListarAntesLimpiarTodo);
+    });
 
     // Clic en tarjeta "Activas" limpia filtros
+    const llamadasListarAntesActivas = listarCotizaciones.mock.calls.length;
     await user.click(screen.getByRole("button", { name: /cotizaciones activas/i }));
     await waitFor(() => {
-      expect(listarCotizaciones.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(listarCotizaciones.mock.calls.length).toBeGreaterThan(llamadasListarAntesActivas);
     });
+  });
+
+  it("noMuestraSeguirBuscandoSiNoHayCursorAunqueRevisionCompletaSeaFalse", () => {
+    const casos = crearCasosFalsos();
+    render(
+      <ListaCotizaciones
+        paginaInicial={{ cotizaciones: [crearResumen(1)], revisionCompleta: false }}
+        archivadas={false}
+        casosUso={casos}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Seguir buscando" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cargar más" })).not.toBeInTheDocument();
   });
 });

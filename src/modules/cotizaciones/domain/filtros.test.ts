@@ -49,10 +49,27 @@ describe("cotizaciones/domain/filtros (T-002)", () => {
   });
 
   it("nombreMes_DevuelveMesEnEspanolDesdePeriodoYYYYMM", () => {
-    expect(nombreMes("2026-01")).toBe("enero");
-    expect(nombreMes("2026-06")).toBe("junio");
-    expect(nombreMes("2026-12")).toBe("diciembre");
+    const esperados = [
+      ["2026-01", "enero"],
+      ["2026-02", "febrero"],
+      ["2026-03", "marzo"],
+      ["2026-04", "abril"],
+      ["2026-05", "mayo"],
+      ["2026-06", "junio"],
+      ["2026-07", "julio"],
+      ["2026-08", "agosto"],
+      ["2026-09", "septiembre"],
+      ["2026-10", "octubre"],
+      ["2026-11", "noviembre"],
+      ["2026-12", "diciembre"],
+    ] as const;
+    for (const [periodo, mes] of esperados) {
+      expect(nombreMes(periodo)).toBe(mes);
+    }
+    expect(nombreMes("2026-00")).toBe("2026-00");
     expect(nombreMes("2026-13")).toBe("2026-13");
+    expect(nombreMes("x2026-01")).toBe("x2026-01");
+    expect(nombreMes("2026-01x")).toBe("2026-01x");
     expect(nombreMes("invalido")).toBe("invalido");
   });
 
@@ -69,7 +86,10 @@ describe("cotizaciones/domain/filtros (T-002)", () => {
     expect(esFechaIsoValida("2026-02-29")).toBe(false);
     expect(esFechaIsoValida("2026-04-31")).toBe(false);
     expect(esFechaIsoValida("2026-13-01")).toBe(false);
+    expect(esFechaIsoValida("2026-00-01")).toBe(false);
     expect(esFechaIsoValida("13-12-2026")).toBe(false);
+    expect(esFechaIsoValida("x2026-12-13")).toBe(false);
+    expect(esFechaIsoValida("2026-12-13x")).toBe(false);
   });
 
   it("validarFiltros_AceptaValidosYRechazaRangoInvalidoMasDe366DiasHastaFuturoYQInvalido", () => {
@@ -119,21 +139,93 @@ describe("cotizaciones/domain/filtros (T-002)", () => {
       },
     });
 
-    // desde futuro o fecha inválida
-    expect(validarFiltros({ desde: "2026-12-14" }, ahora).ok).toBe(false);
-    expect(validarFiltros({ desde: "2026-02-30" }, ahora).ok).toBe(false);
-    expect(validarFiltros({ hasta: "2026-02-30" }, ahora).ok).toBe(false);
+    // desde futuro o fecha inválida y mensajes exactos
+    expect(validarFiltros({ desde: "2026-12-14" }, ahora)).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "La fecha inicial no puede ser posterior a hoy.",
+      },
+    });
+    expect(validarFiltros({ desde: "2026-02-30" }, ahora)).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "La fecha inicial no es válida.",
+      },
+    });
+    expect(validarFiltros({ hasta: "2026-02-30" }, ahora)).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "La fecha final no es válida.",
+      },
+    });
 
-    // q demasiado corto, demasiado largo o con caracteres de control
-    expect(validarFiltros({ q: "a" }, ahora).ok).toBe(false);
-    expect(validarFiltros({ q: "a".repeat(81) }, ahora).ok).toBe(false);
-    expect(validarFiltros({ q: "hola\nmundo" }, ahora).ok).toBe(false);
+    // mismo día es válido; solo desde o solo hasta es válido; cadenas vacías se ignoran
+    expect(validarFiltros({ desde: "2026-12-13", hasta: "2026-12-13" }, ahora)).toEqual({
+      ok: true,
+      valor: { desde: "2026-12-13", hasta: "2026-12-13" },
+    });
+    expect(validarFiltros({ desde: "2026-12-13" }, ahora)).toEqual({
+      ok: true,
+      valor: { desde: "2026-12-13" },
+    });
+    expect(validarFiltros({ hasta: "2026-12-13" }, ahora)).toEqual({
+      ok: true,
+      valor: { hasta: "2026-12-13" },
+    });
+    expect(validarFiltros({ desde: "", hasta: "", archivadas: true }, ahora)).toEqual({
+      ok: true,
+      valor: { archivadas: true },
+    });
+    expect(validarFiltros({ archivadas: false }, ahora)).toEqual({
+      ok: true,
+      valor: { archivadas: false },
+    });
+
+    // q fronteras exactas (2, 80, 1, 81) y caracteres de control (0x1f, 0x7f, 0x20, 0x7e)
+    expect(validarFiltros({ q: "ab" }, ahora)).toEqual({ ok: true, valor: { q: "ab" } });
+    expect(validarFiltros({ q: "a".repeat(80) }, ahora)).toEqual({
+      ok: true,
+      valor: { q: "a".repeat(80) },
+    });
+    expect(validarFiltros({ q: "a b~" }, ahora)).toEqual({ ok: true, valor: { q: "a b~" } });
+    expect(validarFiltros({ q: "a" }, ahora)).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "El texto de búsqueda debe tener entre 2 y 80 caracteres.",
+      },
+    });
+    expect(validarFiltros({ q: "a".repeat(81) }, ahora)).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "El texto de búsqueda debe tener entre 2 y 80 caracteres.",
+      },
+    });
+    expect(validarFiltros({ q: "hola\u001fmundo" }, ahora)).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "El texto de búsqueda contiene caracteres no permitidos.",
+      },
+    });
+    expect(validarFiltros({ q: "hola\u007fmundo" }, ahora)).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "El texto de búsqueda contiene caracteres no permitidos.",
+      },
+    });
     expect(validarFiltros({ q: "   " }, ahora)).toEqual({ ok: true, valor: {} });
   });
 
   it("tieneFiltrosActivos_DetectaQEstadoYFechas", () => {
     expect(tieneFiltrosActivos({})).toBe(false);
-    expect(tieneFiltrosActivos({ estado: "todas", q: " " })).toBe(false);
+    expect(tieneFiltrosActivos({ estado: "todas", q: "   " })).toBe(false);
+    expect(tieneFiltrosActivos({ q: " a " })).toBe(false);
     expect(tieneFiltrosActivos({ q: "ma" })).toBe(true);
     expect(tieneFiltrosActivos({ estado: "completas" })).toBe(true);
     expect(tieneFiltrosActivos({ desde: "2026-12-01" })).toBe(true);

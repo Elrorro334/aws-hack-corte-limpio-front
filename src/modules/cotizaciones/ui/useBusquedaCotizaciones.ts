@@ -41,9 +41,6 @@ export interface EstadoBusquedaCotizaciones {
 }
 
 function sincronizarFiltrosEnUrl(filtros: FiltrosCotizaciones) {
-  if (typeof window === "undefined") {
-    return;
-  }
   const params = new URLSearchParams();
   if (filtros.archivadas) {
     params.set("vista", "archivadas");
@@ -62,9 +59,22 @@ function sincronizarFiltrosEnUrl(filtros: FiltrosCotizaciones) {
   window.history.replaceState(null, "", destino);
 }
 
+export interface FiltrosInicialesBusqueda extends FiltrosCotizaciones {
+  archivadas: boolean;
+}
+
+function normalizarFiltrosIniciales(filtrosIniciales: FiltrosInicialesBusqueda): FiltrosCotizaciones {
+  return {
+    archivadas: filtrosIniciales.archivadas,
+    estado: filtrosIniciales.estado ?? "todas",
+    ...(filtrosIniciales.desde ? { desde: filtrosIniciales.desde } : {}),
+    ...(filtrosIniciales.hasta ? { hasta: filtrosIniciales.hasta } : {}),
+  };
+}
+
 export function useBusquedaCotizaciones(
   paginaInicial: PaginaInicialBusqueda,
-  filtrosIniciales: FiltrosCotizaciones,
+  filtrosIniciales: FiltrosInicialesBusqueda,
   casosUso: CasosUsoCotizaciones,
 ): EstadoBusquedaCotizaciones {
   const [tarjetas, setTarjetas] = useState<ResumenCotizacion[]>(() => paginaInicial.cotizaciones);
@@ -74,26 +84,24 @@ export function useBusquedaCotizaciones(
   const [revisionCompleta, setRevisionCompleta] = useState<boolean>(
     () => paginaInicial.revisionCompleta ?? true,
   );
-  const [filtros, setFiltros] = useState<FiltrosCotizaciones>(() => ({
-    archivadas: filtrosIniciales.archivadas ?? false,
-    estado: filtrosIniciales.estado ?? "todas",
-    ...(filtrosIniciales.desde ? { desde: filtrosIniciales.desde } : {}),
-    ...(filtrosIniciales.hasta ? { hasta: filtrosIniciales.hasta } : {}),
-  }));
+  const [filtros, setFiltros] = useState<FiltrosCotizaciones>(() =>
+    normalizarFiltrosIniciales(filtrosIniciales),
+  );
   const [textoBusqueda, setTextoBusqueda] = useState("");
   const [cargando, setCargando] = useState(false);
   const [cargandoMas, setCargandoMas] = useState(false);
   const [error, setError] = useState<ErrorAplicacion | null>(null);
   const [anuncio, setAnuncio] = useState("");
 
-  const claveInicial = JSON.stringify({
-    a: filtrosIniciales.archivadas ?? false,
-    e: filtrosIniciales.estado ?? "todas",
-    d: filtrosIniciales.desde ?? "",
-    h: filtrosIniciales.hasta ?? "",
-    c: paginaInicial.siguienteCursor ?? "",
-    ids: paginaInicial.cotizaciones.map((item) => item.id),
-  });
+  const claveInicial = JSON.stringify([
+    filtrosIniciales.archivadas,
+    filtrosIniciales.estado,
+    filtrosIniciales.desde,
+    filtrosIniciales.hasta,
+    paginaInicial.siguienteCursor,
+    paginaInicial.revisionCompleta,
+    paginaInicial.cotizaciones.map((item) => item.id),
+  ]);
   const [claveAnterior, setClaveAnterior] = useState(claveInicial);
 
   const solicitudActualRef = useRef(0);
@@ -106,12 +114,7 @@ export function useBusquedaCotizaciones(
     setTarjetas(paginaInicial.cotizaciones);
     setSiguienteCursor(paginaInicial.siguienteCursor);
     setRevisionCompleta(paginaInicial.revisionCompleta ?? true);
-    setFiltros({
-      archivadas: filtrosIniciales.archivadas ?? false,
-      estado: filtrosIniciales.estado ?? "todas",
-      ...(filtrosIniciales.desde ? { desde: filtrosIniciales.desde } : {}),
-      ...(filtrosIniciales.hasta ? { hasta: filtrosIniciales.hasta } : {}),
-    });
+    setFiltros(normalizarFiltrosIniciales(filtrosIniciales));
     setTextoBusqueda("");
     setError(null);
     setAnuncio("");
@@ -162,7 +165,7 @@ export function useBusquedaCotizaciones(
             signal: controlador.signal,
           })
         : await casosUso.listarCotizaciones({
-            archivadas: nuevosFiltros.archivadas ?? false,
+            archivadas: Boolean(nuevosFiltros.archivadas),
             cursor: opciones.cursor,
           });
 
@@ -252,6 +255,7 @@ export function useBusquedaCotizaciones(
 
   const enviarBusquedaInmediata = useCallback(
     async (valor: string) => {
+      setTextoBusqueda(valor);
       if (temporizadorDebounceRef.current !== null) {
         clearTimeout(temporizadorDebounceRef.current);
         temporizadorDebounceRef.current = null;
@@ -293,7 +297,7 @@ export function useBusquedaCotizaciones(
     cancelarPendientes();
     setTextoBusqueda("");
     const base: FiltrosCotizaciones = {
-      archivadas: filtros.archivadas ?? false,
+      archivadas: Boolean(filtros.archivadas),
       estado: "todas",
     };
     await aplicarFiltros(base, true);

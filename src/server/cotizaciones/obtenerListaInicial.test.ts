@@ -307,6 +307,24 @@ describe("server/cotizaciones/obtenerListaInicial", () => {
     expect(res.siguienteCursor).toBe("cur-busq");
     expect(res.revisionCompleta).toBe(false);
 
+    // Solo desde: no debe mandar estado ni hasta en el cuerpo POST
+    cuerpoRecibido = null;
+    await obtenerListaInicial({ archivadas: true, estado: "todas", desde: "2026-12-01" });
+    expect(cuerpoRecibido).toEqual({
+      archivadas: true,
+      limite: 20,
+      desde: "2026-12-01",
+    });
+
+    // Solo estado: manda POST con estado sin desde ni hasta
+    cuerpoRecibido = null;
+    await obtenerListaInicial({ archivadas: false, estado: "completas" });
+    expect(cuerpoRecibido).toEqual({
+      archivadas: false,
+      limite: 20,
+      estado: "completas",
+    });
+
     // estado === "todas" sin fechas sigue usando GET /v1/cotizaciones
     let usoGet = false;
     server.use(
