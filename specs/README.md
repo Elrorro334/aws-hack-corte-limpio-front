@@ -13,10 +13,10 @@ Desarrollo guiado por especificaciones (SDD). Cada funcionalidad vive en `specs/
 
 | ID | Spec | Estado | Contrato |
 |----|------|--------|----------|
-| 001 | [Copiloto de cotización (interfaz)](001-cotizacion-copiloto/spec.md) | Borrador | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (copia v0.2.0) |
+| 001 | [Copiloto de cotización (interfaz)](001-cotizacion-copiloto/spec.md) | Verificada y desplegada | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (copia v0.4.0) |
 | 002 | Base de conocimiento de manuales técnicos (RAG) | Pendiente: la spec del backend está en borrador; la de interfaz se crea al aprobarla | Contrato 0.5.0 pendiente |
-| 004 | [Mis cotizaciones (gestor e historial por usuario)](004-mis-cotizaciones/spec.md) | Borrador | Copia del contrato 0.3.0 (pendiente, T-001) |
-| 005 | [Búsqueda, filtros y resumen de cotizaciones](005-busqueda-filtros-resumen/spec.md) | Borrador, después de la 004 | Copia del contrato 0.4.0 (pendiente, T-001) |
+| 004 | [Mis cotizaciones (gestor e historial por usuario)](004-mis-cotizaciones/spec.md) | Desplegada (pendiente T-013 E2E) | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (v0.3.0+) |
+| 005 | [Búsqueda, filtros y resumen de cotizaciones](005-busqueda-filtros-resumen/spec.md) | Implementada (en PR, pendiente despliegue y T-012) | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (copia v0.4.0) |
 
 ## Candidatas futuras (sin spec todavía)
 

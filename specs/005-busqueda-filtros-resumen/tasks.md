@@ -20,4 +20,4 @@ Rama: `feature/005-busqueda-filtros-resumen` desde `main` con la spec 004 del fr
 | T-010 | Smoke Playwright: nonce y cero violaciones de CSP en `/cotizaciones?estado=completas`; axe con panel abierto y cerrado; 360 px; CLS menor a 0.1; BFF sin sesión → 401 y `POST` con `Origin` ajeno → 403. | CA-005-12 a CA-005-14 | Smoke en verde contra producción. | ☐ |
 | T-011 | `npm run calidad` (StrykerJS local solo de lo cambiado), PR y merge después del back. | NFR-T-01 a 03 | CI y despliegue en verde. Un fallo externo se relanza sin tocar scripts ni umbrales. | ☐ |
 | T-012 | Punta a punta en producción con el back 005 y dos cuentas reales. | CA-005-01 a 14 | Capturas redactadas en `checklist.md`. | ☐ |
-| T-013 | `specs/requirements.md`, `memory.md` y `README.md`. | Todos | Estados según evidencia. | ☐ |
+| T-013 | `specs/requirements.md`, `memory.md` y `README.md`. | Todos | Estados según evidencia. | ☑ |

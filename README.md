@@ -4,7 +4,7 @@ Copiloto inteligente de cotización para talleres de vidriería y cancelería. P
 
 ## Rol de este repositorio
 
-Interfaz web donde el taller consulta su historial personal en `/cotizaciones` ("Mis cotizaciones", con vistas "Activas" y "Archivadas", paginación "Cargar más" y archivo reversible con "Deshacer"), describe trabajos nuevos en `/cotizar`, revisa el borrador que arma el copiloto, responde preguntas aclaratorias, corrige partidas y ve los totales. Usa un BFF propio (route handlers de Next.js) que maneja la sesión de Cognito en cookies `__Host-` httpOnly y llama al API del backend; el navegador nunca ve tokens.
+Interfaz web donde el taller consulta y filtra su historial personal en `/cotizaciones` ("Mis cotizaciones", con tablero de resumen en tres tarjetas, buscador con debounce de 400 ms, filtros por estado y fecha, vistas "Activas" y "Archivadas", paginación "Cargar más" / "Seguir buscando" y archivo reversible con "Deshacer"), describe trabajos nuevos en `/cotizar`, revisa el borrador que arma el copiloto, responde preguntas aclaratorias, corrige partidas y ve los totales. Usa un BFF propio (route handlers de Next.js) que maneja la sesión de Cognito en cookies `__Host-` httpOnly y llama al API del backend; el navegador nunca ve tokens.
 
 Repositorio hermano (backend .NET 10 + AWS CDK): https://github.com/Elrorro334/aws-hack-corte-limpio-back
 
@@ -61,8 +61,9 @@ El diagrama usa los [iconos oficiales de arquitectura de AWS](https://aws.amazon
 | `memory.md` | Estado vivo, entorno y decisiones |
 | `docs/adr/` | Registro de decisiones de arquitectura |
 | `specs/` | Especificaciones SDD, plantillas y registro de requisitos |
-| `specs/001-cotizacion-copiloto/` | Spec 001 con la copia del contrato `contracts/openapi.yaml` (v0.3.0) |
+| `specs/001-cotizacion-copiloto/` | Spec 001 con la copia del contrato `contracts/openapi.yaml` (v0.4.0) |
 | `specs/004-mis-cotizaciones/` | Spec 004: gestor e historial personal (`/cotizaciones`), archivo y navegación |
+| `specs/005-busqueda-filtros-resumen/` | Spec 005: tablero de resumen, buscador, filtros por estado/fecha y BFF de búsqueda/resumen |
 
 ## Configuración
 
