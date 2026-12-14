@@ -9,7 +9,7 @@ Rama: `feature/005-busqueda-filtros-resumen` desde `main` con la spec 004 del fr
 | ID | Tarea | Requisitos | Verificación | Estado |
 |----|-------|------------|--------------|--------|
 | T-001 | Copiar el contrato 0.4.0 del back y regenerar `tipos.ts`. | P9 | `diff` contra el back muestra solo la línea de descripción; `tsc` en verde. | ☑ |
-| T-002 | Dominio: `validarFiltros`, `rangoAtajo`, `nombreMes`, `textoContador`. | FR-005-02, 03, 11, NFR-005-10 | Pruebas con fecha fija en CDMX: este mes, mes pasado en enero, últimos 90 días, rango inválido, más de 366 días, `hasta` futuro. | ☐ |
+| T-002 | Dominio: `validarFiltros`, `rangoAtajo`, `nombreMes`, `textoContador`. | FR-005-02, 03, 11, NFR-005-10 | Pruebas con fecha fija en CDMX: este mes, mes pasado en enero, últimos 90 días, rango inválido, más de 366 días, `hasta` futuro. | ☑ |
 | T-003 | Gateway y casos de uso `buscar` y `obtenerResumen`. | FR-005-04, 08, 09, NFR-005-05 | MSW: cuerpo correcto; `AbortSignal` propagado; traducción de errores. | ☐ |
 | T-004 | BFF `POST /api/cotizaciones/busquedas`. | NFR-005-01 a 03 | Pruebas: CA-005-10 sin llamar al back; `private, no-store`; el logger no recibe el cuerpo. | ☐ |
 | T-005 | BFF `GET /api/cotizaciones/resumen` y `obtenerResumen` `server-only`. | NFR-005-03, 04 | Pruebas: `no-store`; renovación ante 401; redirección a `/sesion-cerrada`. | ☐ |
