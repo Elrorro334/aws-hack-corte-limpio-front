@@ -67,6 +67,8 @@ function crearCasos(overrides?: Partial<CasosUsoCotizaciones>): CasosUsoCotizaci
     obtenerCatalogo: vi.fn(async () => exito([])),
     listarCotizaciones: vi.fn(async () => exito({ cotizaciones: [] })),
     cambiarArchivo: vi.fn(async () => exito(base)),
+    buscarCotizaciones: vi.fn(async () => exito({ cotizaciones: [], revisionCompleta: true })),
+    obtenerResumen: vi.fn(),
     ...overrides,
   };
 }

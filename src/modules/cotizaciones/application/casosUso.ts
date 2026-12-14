@@ -1,12 +1,15 @@
 import { fallo, type Result } from "@/shared/core/result";
+import { validarFiltros } from "../domain/filtros";
 import type {
   Cotizacion,
   MaterialCatalogo,
   PaginaCotizaciones,
   PartidaEntrada,
+  ResultadoBusquedaCotizaciones,
+  ResumenCotizacionesUsuario,
 } from "../domain/modelos";
 import { validarCliente, validarDescripcion } from "../domain/reglas";
-import type { ConsultaListado, CotizacionesGateway } from "./puertos";
+import type { ConsultaBusqueda, ConsultaListado, CotizacionesGateway } from "./puertos";
 
 export interface EntradaGenerarBorrador {
   descripcion: string;
@@ -21,6 +24,8 @@ export interface CasosUsoCotizaciones {
   obtenerCatalogo(): Promise<Result<MaterialCatalogo[]>>;
   listarCotizaciones(consulta?: ConsultaListado): Promise<Result<PaginaCotizaciones>>;
   cambiarArchivo(id: string, archivada: boolean): Promise<Result<Cotizacion>>;
+  buscarCotizaciones(consulta: ConsultaBusqueda): Promise<Result<ResultadoBusquedaCotizaciones>>;
+  obtenerResumen(): Promise<Result<ResumenCotizacionesUsuario>>;
 }
 
 export function crearCasosUsoCotizaciones(gateway: CotizacionesGateway): CasosUsoCotizaciones {
@@ -101,6 +106,24 @@ export function crearCasosUsoCotizaciones(gateway: CotizacionesGateway): CasosUs
       }
 
       return gateway.cambiarArchivo(limpio, archivada);
+    },
+
+    async buscarCotizaciones(consulta) {
+      const validados = validarFiltros(consulta);
+      if (!validados.ok) {
+        return validados;
+      }
+
+      return gateway.buscarCotizaciones({
+        ...validados.valor,
+        ...(consulta.cursor !== undefined ? { cursor: consulta.cursor } : {}),
+        ...(consulta.limite !== undefined ? { limite: consulta.limite } : {}),
+        ...(consulta.signal !== undefined ? { signal: consulta.signal } : {}),
+      });
+    },
+
+    async obtenerResumen() {
+      return gateway.obtenerResumen();
     },
   };
 }

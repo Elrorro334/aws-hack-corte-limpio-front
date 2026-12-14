@@ -78,7 +78,17 @@ export async function ejecutarFetchJson<T>(
   init: RequestInit,
   timeoutMs = TIMEOUT_DEFECTO_MS,
 ): Promise<Result<T>> {
+  const senalExterna = init.signal;
+  if (senalExterna?.aborted) {
+    return fallo({
+      codigo: "SOLICITUD_CANCELADA",
+      mensaje: "Solicitud cancelada.",
+    });
+  }
+
   const controlador = new AbortController();
+  const alAbortarExterno = () => controlador.abort();
+  senalExterna?.addEventListener("abort", alAbortarExterno, { once: true });
   const temporizador = setTimeout(() => controlador.abort(), timeoutMs);
 
   try {
@@ -94,6 +104,13 @@ export async function ejecutarFetchJson<T>(
     const datos = (await respuesta.json()) as T;
     return exito(datos);
   } catch (error) {
+    if (senalExterna?.aborted) {
+      return fallo({
+        codigo: "SOLICITUD_CANCELADA",
+        mensaje: "Solicitud cancelada.",
+      });
+    }
+
     if (error instanceof Error && error.name === "AbortError") {
       return fallo({
         codigo: "TIEMPO_AGOTADO",
@@ -107,5 +124,6 @@ export async function ejecutarFetchJson<T>(
     });
   } finally {
     clearTimeout(temporizador);
+    senalExterna?.removeEventListener("abort", alAbortarExterno);
   }
 }

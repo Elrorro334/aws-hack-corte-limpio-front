@@ -33,6 +33,18 @@ function crearGatewayFalso(): CotizacionesGateway {
     obtenerCatalogo: vi.fn(async () => exito([])),
     listarCotizaciones: vi.fn(async () => exito({ cotizaciones: [] })),
     cambiarArchivo: vi.fn(async () => exito({ ...ejemplo, archivada: true })),
+    buscarCotizaciones: vi.fn(async () =>
+      exito({ cotizaciones: [], revisionCompleta: true }),
+    ),
+    obtenerResumen: vi.fn(async () =>
+      exito({
+        activas: 5,
+        archivadas: 1,
+        porCompletar: 2,
+        completo: true,
+        mes: { periodo: "2026-12", cotizaciones: 3, totalCotizado: 12000, moneda: "MXN" as const },
+      }),
+    ),
   };
 }
 
@@ -179,5 +191,43 @@ describe("cotizaciones/application", () => {
     const ok = await casos.cambiarArchivo(" 01ABC ", true);
     expect(ok.ok).toBe(true);
     expect(gateway.cambiarArchivo).toHaveBeenCalledWith("01ABC", true);
+  });
+
+  it("buscarCotizaciones_ValidaFiltrosYDelegaEnGateway", async () => {
+    const gateway = crearGatewayFalso();
+    const casos = crearCasosUsoCotizaciones(gateway);
+
+    const invalida = await casos.buscarCotizaciones({ desde: "2026-12-13", hasta: "2026-12-01" });
+    expect(invalida.ok).toBe(false);
+    expect(gateway.buscarCotizaciones).not.toHaveBeenCalled();
+
+    const controller = new AbortController();
+    const ok = await casos.buscarCotizaciones({
+      q: "  martinez ",
+      estado: "por_completar",
+      cursor: "cur-1",
+      limite: 15,
+      signal: controller.signal,
+    });
+    expect(ok.ok).toBe(true);
+    expect(gateway.buscarCotizaciones).toHaveBeenCalledWith({
+      q: "martinez",
+      estado: "por_completar",
+      cursor: "cur-1",
+      limite: 15,
+      signal: controller.signal,
+    });
+  });
+
+  it("obtenerResumen_DelegaEnGateway", async () => {
+    const gateway = crearGatewayFalso();
+    const casos = crearCasosUsoCotizaciones(gateway);
+
+    const res = await casos.obtenerResumen();
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.valor.activas).toBe(5);
+    }
+    expect(gateway.obtenerResumen).toHaveBeenCalledTimes(1);
   });
 });

@@ -5,7 +5,9 @@ import type {
   PaginaCotizaciones,
   Partida,
   PartidaEntrada,
+  ResultadoBusquedaCotizaciones,
   ResumenCotizacion,
+  ResumenCotizacionesUsuario,
 } from "../domain/modelos";
 
 export type CotizacionDto = components["schemas"]["Cotizacion"];
@@ -15,6 +17,8 @@ export type CatalogoDto = components["schemas"]["Catalogo"];
 export type MaterialDto = components["schemas"]["Material"];
 export type ResumenCotizacionDto = components["schemas"]["ResumenCotizacion"];
 export type ListaCotizacionesDto = components["schemas"]["ListaCotizaciones"];
+export type ResultadoBusquedaDto = components["schemas"]["ResultadoBusqueda"];
+export type ResumenCotizacionesDto = components["schemas"]["ResumenCotizaciones"];
 
 export function mapearPartida(dto: PartidaDto): Partida {
   return {
@@ -71,6 +75,29 @@ export function mapearPaginaCotizaciones(dto: ListaCotizacionesDto): PaginaCotiz
   return {
     cotizaciones: dto.cotizaciones.map(mapearResumenCotizacion),
     ...(dto.siguienteCursor ? { siguienteCursor: dto.siguienteCursor } : {}),
+  };
+}
+
+export function mapearResultadoBusqueda(dto: ResultadoBusquedaDto): ResultadoBusquedaCotizaciones {
+  return {
+    cotizaciones: dto.cotizaciones.map(mapearResumenCotizacion),
+    ...(dto.siguienteCursor ? { siguienteCursor: dto.siguienteCursor } : {}),
+    revisionCompleta: dto.revisionCompleta,
+  };
+}
+
+export function mapearResumenUsuario(dto: ResumenCotizacionesDto): ResumenCotizacionesUsuario {
+  return {
+    activas: dto.activas,
+    archivadas: dto.archivadas,
+    porCompletar: dto.porCompletar,
+    completo: dto.completo,
+    mes: {
+      periodo: dto.mes.periodo,
+      cotizaciones: dto.mes.cotizaciones,
+      totalCotizado: dto.mes.totalCotizado,
+      moneda: dto.mes.moneda,
+    },
   };
 }
 
