@@ -18,14 +18,11 @@ const UNO_O_DOS_DIGITOS_RE = /^\d{1,2}$/;
 
 function esMilesConPunto(texto: string): boolean {
   const partesPunto = texto.split(".");
-  if (partesPunto.length > 2) {
-    return false;
-  }
-  if (partesPunto.length === 2 && !UNO_O_DOS_DIGITOS_RE.test(partesPunto[1])) {
+  if (partesPunto.length !== 2 || !UNO_O_DOS_DIGITOS_RE.test(partesPunto[1])) {
     return false;
   }
   const grupos = partesPunto[0].split(",");
-  if (grupos.length < 2 || !UN_A_TRES_DIGITOS_RE.test(grupos[0])) {
+  if (!UN_A_TRES_DIGITOS_RE.test(grupos[0])) {
     return false;
   }
   return grupos.slice(1).every((g) => TRES_DIGITOS_RE.test(g));
@@ -54,7 +51,7 @@ function errorParametros(mensaje: string): Result<never> {
 }
 
 export function interpretarPrecio(texto: string): Result<number> {
-  const sinSimbolo = texto.trim().replace(/^\$\s*/, "").trim();
+  const sinSimbolo = texto.trim().replace(/^\$\s*/, "");
   if (sinSimbolo.length === 0) {
     return errorParametros("Escribe un precio entre 0.01 y 999,999.99.");
   }
@@ -88,7 +85,7 @@ export function interpretarPrecio(texto: string): Result<number> {
 }
 
 export function validarPorcentaje(entrada: string | number): Result<number> {
-  const textoCrudo = typeof entrada === "number" ? String(entrada) : entrada;
+  const textoCrudo = String(entrada);
   const limpio = textoCrudo
     .trim()
     .replace(/%$/, "")
@@ -125,10 +122,7 @@ export function validarNombreMaterial(
 }
 
 function capitalizarPalabra(texto: string): string {
-  if (texto.length === 0) {
-    return "";
-  }
-  return texto[0].toUpperCase() + texto.slice(1);
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 function formatearClaveLegible(clave: string): string {

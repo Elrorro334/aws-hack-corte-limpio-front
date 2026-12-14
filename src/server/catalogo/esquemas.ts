@@ -8,7 +8,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 function tieneHastaDosDecimales(valor: number): boolean {
   const texto = valor.toFixed(6).replace(/0+$/, "");
   const punto = texto.indexOf(".");
-  return punto === -1 || texto.length - punto - 1 <= 2;
+  return texto.length - punto - 1 <= 2;
 }
 
 const ESQUEMA_PRECIO = z

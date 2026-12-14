@@ -485,16 +485,166 @@ describe("catalogo/ui/PaginaCatalogo (T-005 a T-008)", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    // Estados vacíos de categorías
-    render(
+    // Estados vacíos de categorías (sin catalogoInicial usa CATALOGO_VACIO)
+    const { container: vacioContainer } = render(
       <PaginaCatalogo
         disponible
-        catalogoInicial={{ materiales: [], limites: { propios: 0, maximoPropios: 200 } }}
         casosUso={crearCasosUsoCatalogo(crearGatewayMock())}
       />,
     );
-    expect(screen.getByText(/No hay materiales registrados en esta categoría/i)).toBeInTheDocument();
-    await user.click(screen.getAllByRole("tab", { name: "Líneas de aluminio" })[2]);
-    expect(screen.getByText(/No hay líneas de aluminio registradas/i)).toBeInTheDocument();
+    expect(
+      within(vacioContainer).getByText(/No hay materiales registrados en esta categoría/i),
+    ).toBeInTheDocument();
+    expect(within(vacioContainer).getByText("0 de 200 materiales propios")).toBeInTheDocument();
+    await user.click(within(vacioContainer).getByRole("tab", { name: "Líneas de aluminio" }));
+    expect(
+      within(vacioContainer).getByText(/No hay líneas de aluminio registradas/i),
+    ).toBeInTheDocument();
+  });
+
+  it("cubrePestanasEstilosFiltrado_AvisoPersonalizaciones_ConfirmacionesYRecargaDeMemos", async () => {
+    const user = userEvent.setup();
+    let resolverBorrado!: (v: ReturnType<typeof exito<undefined>>) => void;
+    const borradoPendiente = new Promise<ReturnType<typeof exito<undefined>>>((r) => {
+      resolverBorrado = r;
+    });
+
+    const manoObraAjustada: MaterialPersonal = {
+      ...MANO_OBRA_BASE,
+      origen: "ajustado",
+      precioBase: 450,
+      precioUnitario: 500,
+    };
+    const manoObraPropia: MaterialPersonal = {
+      ...MANO_OBRA_BASE,
+      clave: "instalacion_especial",
+      nombre: "Instalación especial",
+      origen: "propio",
+      precioUnitario: 800,
+    };
+    const perfilPropio: MaterialPersonal = {
+      clave: "eurovent_35_natural",
+      nombre: "Eurovent 35 Natural",
+      categoria: "perfil",
+      unidad: "ml",
+      precioUnitario: 310,
+      moneda: "MXN",
+      origen: "propio",
+      activo: true,
+      linea: "Eurovent 35",
+      acabado: "Natural",
+    };
+
+    const mixto: CatalogoPersonal = {
+      materiales: [VIDRIO_BASE, perfilPropio, manoObraAjustada, manoObraPropia],
+      limites: { propios: 2, maximoPropios: 200 },
+    };
+
+    const borrar = vi
+      .fn()
+      .mockImplementationOnce(() => borradoPendiente)
+      .mockResolvedValue(exito(undefined));
+    const actualizar = vi.fn(async () =>
+      exito<MaterialPersonal>({ ...manoObraAjustada, precioUnitario: 550 }),
+    );
+    const casos = crearCasosUsoCatalogo(
+      crearGatewayMock({
+        borrar,
+        actualizar,
+        obtenerPersonal: vi.fn(async () => exito(mixto)),
+      }),
+    );
+
+    render(<PaginaCatalogo disponible catalogoInicial={mixto} casosUso={casos} />);
+
+    // Como hay materiales no-base, el aviso de catálogo base NO debe mostrarse (aunque VIDRIO_BASE sea "base")
+    expect(
+      screen.queryByText(/Estás usando el catálogo base de Corte Limpio/i),
+    ).not.toBeInTheDocument();
+
+    // Verificar pestañas: Vidrios activa con estilos exactos, las otras inactivas, y solo muestra vidrios
+    const tabVidrios = screen.getByRole("tab", { name: "Vidrios" });
+    const tabLineas = screen.getByRole("tab", { name: "Líneas de aluminio" });
+    const tabManoObra = screen.getByRole("tab", { name: "Mano de obra" });
+    expect(tabVidrios).toHaveAttribute("aria-selected", "true");
+    expect(tabVidrios.className).toContain("bg-marca-azul text-superficie");
+    expect(tabLineas).toHaveAttribute("aria-selected", "false");
+    expect(tabLineas.className).toContain("border border-borde bg-superficie");
+    expect(screen.getAllByText("Vidrio claro 6 mm").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Armado ventana corrediza")).not.toBeInTheDocument();
+    expect(screen.queryByText("Eurovent 35")).not.toBeInTheDocument();
+
+    // Cambiar a Líneas de aluminio: verifica título/descripción exacta de eliminar perfil propio y estado procesando
+    await user.click(tabLineas);
+    expect(tabLineas).toHaveAttribute("aria-selected", "true");
+    expect(tabVidrios).toHaveAttribute("aria-selected", "false");
+    expect(screen.queryByText("Vidrio claro 6 mm")).not.toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: /^Eliminar$/i })[0]);
+    const dialogElim = screen.getByRole("dialog", { name: "Eliminar Eurovent 35 Natural" });
+    expect(
+      within(dialogElim).getByText(
+        'Se eliminará "Eurovent 35 Natural" de tu catálogo personal. Las cotizaciones ya creadas conservan sus importes.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialogElim).getByRole("button", { name: "Eliminar" }));
+    expect(within(dialogElim).getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    resolverBorrado(exito(undefined));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    // Cerrar diálogo de nueva línea y verificar que reabrir "Nueva línea" no conserva lineaFija
+    await user.click(screen.getByRole("button", { name: /Agregar acabado/i }));
+    expect(screen.getByRole("dialog", { name: "Agregar acabado a Eurovent 35" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cerrar diálogo" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Nueva línea/i }));
+    const dialogNueva = screen.getByRole("dialog", { name: "Nueva línea de aluminio" });
+    await user.type(within(dialogNueva).getByLabelText("Nombre de la línea"), "Cuprum 50");
+    await user.type(within(dialogNueva).getByLabelText("Acabado 1"), "Mate");
+    await user.type(within(dialogNueva).getByLabelText("Precio por ml"), "290");
+    await user.click(within(dialogNueva).getByRole("button", { name: "Crear línea" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("Cuprum 50")).toBeInTheDocument();
+
+    // Cambiar a Mano de obra: solo muestra mano de obra, actualiza precio (recalcula memo), y abre restablecer/eliminar con textos exactos
+    await user.click(tabManoObra);
+    expect(screen.queryByText("Vidrio claro 6 mm")).not.toBeInTheDocument();
+    expect(screen.queryByText("Cuprum 50")).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getAllByRole("button", { name: "Editar precio de Armado ventana corrediza" })[0],
+    );
+    const inputMo = screen.getByRole("textbox", {
+      name: "Nuevo precio de Armado ventana corrediza",
+    });
+    await user.clear(inputMo);
+    await user.type(inputMo, "550{Enter}");
+    await waitFor(() => {
+      expect(screen.getAllByText("$550.00").length).toBeGreaterThan(0);
+    });
+
+    await user.click(screen.getAllByRole("button", { name: /Restablecer precio base/i })[0]);
+    const dialogRestMo = screen.getByRole("dialog", {
+      name: "Restablecer precio base de Armado ventana corrediza",
+    });
+    expect(
+      within(dialogRestMo).getByText(
+        'El precio de "Armado ventana corrediza" volverá al valor base de Corte Limpio.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialogRestMo).getByRole("button", { name: "Cancelar" }));
+
+    await user.click(screen.getAllByRole("button", { name: /^Eliminar$/i })[0]);
+    const dialogElimMo = screen.getByRole("dialog", { name: "Eliminar Instalación especial" });
+    expect(
+      within(dialogElimMo).getByText(
+        'Se eliminará "Instalación especial" de tu catálogo personal. Las cotizaciones ya creadas conservan sus importes.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialogElimMo).getByRole("button", { name: "Cancelar" }));
   });
 });

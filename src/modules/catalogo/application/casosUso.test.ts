@@ -69,7 +69,11 @@ describe("catalogo/application/casosUso (T-003)", () => {
     });
     const casos = crearCasosUsoCatalogo(gateway);
 
-    expect((await casos.crearVidrio("a", "350")).ok).toBe(false);
+    const nombreInvalido = await casos.crearVidrio("a", "350");
+    expect(nombreInvalido.ok).toBe(false);
+    if (!nombreInvalido.ok) {
+      expect(nombreInvalido.error.mensaje).toContain("nombre");
+    }
     expect((await casos.crearVidrio("Claro 6mm", "0")).ok).toBe(false);
     expect(gateway.crearVidrio).not.toHaveBeenCalled();
 
@@ -112,17 +116,40 @@ describe("catalogo/application/casosUso (T-003)", () => {
     const casos = crearCasosUsoCatalogo(gateway);
 
     // Validaciones de línea y cantidad de acabados
-    expect((await casos.crearLinea("", [{ acabado: "Natural", precioTexto: "200" }])).ok).toBe(false);
-    expect((await casos.crearLinea("Eurovent 35", [])).ok).toBe(false);
+    const lineaVacia = await casos.crearLinea("", [{ acabado: "Natural", precioTexto: "200" }]);
+    expect(lineaVacia.ok).toBe(false);
+    if (!lineaVacia.ok) {
+      expect(lineaVacia.error.mensaje).toContain("línea");
+    }
+    expect(await casos.crearLinea("Eurovent 35", [])).toEqual(
+      fallo({
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "Agrega entre 1 y 10 acabados para la línea.",
+      }),
+    );
     expect(
-      (
-        await casos.crearLinea(
-          "Eurovent 35",
-          Array.from({ length: 11 }, (_, i) => ({ acabado: `A${i}`, precioTexto: "100" })),
-        )
-      ).ok,
-    ).toBe(false);
+      await casos.crearLinea(
+        "Eurovent 35",
+        Array.from({ length: 11 }, (_, i) => ({ acabado: `A${i}`, precioTexto: "100" })),
+      ),
+    ).toEqual(
+      fallo({
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "Agrega entre 1 y 10 acabados para la línea.",
+      }),
+    );
     expect(gateway.crearPerfil).not.toHaveBeenCalled();
+
+    // Exactamente 10 acabados está permitido (límite superior inclusivo)
+    const diezRes = await casos.crearLinea(
+      "Linea Diez",
+      Array.from({ length: 10 }, (_, i) => ({ acabado: `A${i}`, precioTexto: "100" })),
+    );
+    expect(diezRes.ok).toBe(true);
+    if (diezRes.ok) {
+      expect(diezRes.valor).toHaveLength(10);
+    }
+    orden.length = 0;
 
     // Secuencia con éxito parcial + validación por renglón + 409
     const res = await casos.crearLinea("Eurovent 35", [
@@ -144,6 +171,7 @@ describe("catalogo/application/casosUso (T-003)", () => {
         mensajeError: "Ya existe un material con ese nombre en tu catálogo",
       });
       expect(res.valor[2]?.ok).toBe(false);
+      expect(res.valor[2]?.mensajeError).toContain("acabado");
       expect(res.valor[3]?.ok).toBe(false);
     }
   });
@@ -152,10 +180,32 @@ describe("catalogo/application/casosUso (T-003)", () => {
     const gateway = crearGatewayMock();
     const casos = crearCasosUsoCatalogo(gateway);
 
-    expect((await casos.crearPerfil("", "Natural", "200")).ok).toBe(false);
-    expect((await casos.crearPerfil("Eurovent", "", "200")).ok).toBe(false);
+    const perfilLineaMal = await casos.crearPerfil("", "Natural", "200");
+    expect(perfilLineaMal.ok).toBe(false);
+    if (!perfilLineaMal.ok) {
+      expect(perfilLineaMal.error.mensaje).toContain("línea");
+    }
+    const perfilAcabadoMal = await casos.crearPerfil("Eurovent", "", "200");
+    expect(perfilAcabadoMal.ok).toBe(false);
+    if (!perfilAcabadoMal.ok) {
+      expect(perfilAcabadoMal.error.mensaje).toContain("acabado");
+    }
     expect((await casos.crearPerfil("Eurovent", "Natural", "abc")).ok).toBe(false);
-    expect((await casos.crearPerfil("Eurovent", "Natural", "250")).ok).toBe(true);
+    const perfilOk = await casos.crearPerfil("Eurovent", "Natural", "250");
+    expect(perfilOk.ok).toBe(true);
+    if (perfilOk.ok) {
+      expect(perfilOk.valor).toMatchObject({
+        categoria: "perfil",
+        linea: "Eurovent",
+        acabado: "Natural",
+        precioUnitario: 250,
+      });
+    }
+    expect(gateway.crearPerfil).toHaveBeenCalledWith({
+      linea: "Eurovent",
+      acabado: "Natural",
+      precioUnitario: 250,
+    });
 
     expect((await casos.actualizarPrecio("vidrio", "claro_6mm", "0")).ok).toBe(false);
     expect(gateway.actualizar).not.toHaveBeenCalled();

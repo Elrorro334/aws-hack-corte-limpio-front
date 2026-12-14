@@ -71,16 +71,11 @@ export class HttpCatalogoGateway implements CatalogoGateway {
     clave: string,
     entrada: ActualizarMaterialEntrada,
   ): Promise<Result<MaterialPersonal>> {
-    const cuerpo: Record<string, unknown> = {};
-    if (entrada.precioUnitario !== undefined) {
-      cuerpo.precioUnitario = entrada.precioUnitario;
-    }
-    if (entrada.activo !== undefined) {
-      cuerpo.activo = entrada.activo;
-    }
-    if (entrada.nombre !== undefined) {
-      cuerpo.nombre = entrada.nombre;
-    }
+    const cuerpo = {
+      precioUnitario: entrada.precioUnitario,
+      activo: entrada.activo,
+      nombre: entrada.nombre,
+    };
     return this.ejecutarConRenovacion<MaterialPersonal>(
       `/api/catalogo/materiales/${encodeURIComponent(categoria)}/${encodeURIComponent(clave)}`,
       {
