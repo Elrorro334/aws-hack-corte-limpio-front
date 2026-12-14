@@ -54,22 +54,22 @@ Reglas: cada tarea cabe en un commit, referencia requisitos y define su verifica
 | T-016 | Página de cotización no encontrada. | FR-001-10 | CA-001-05. | ✅ |
 | T-017 | Resaltado de partidas `incompleta` y `sin_precio` con `PreguntasAclaratorias`. | FR-001-05, 06 | CA-001-04. | ✅ |
 | T-018 | `PartidaEditable` y hook `useActualizarPartidas`. | FR-001-05, 07 | CA-001-03. | ✅ |
-| T-019 | Revisión de accesibilidad: etiquetas y contraste. | NFR-001-06 | axe con Playwright sin violaciones. | 🟡 |
+| T-019 | Revisión de accesibilidad: etiquetas y contraste. | NFR-001-06 | axe con Playwright sin violaciones. | ✅ |
 | T-028 | Manejo de 401 con renovación, 422 y 429 con `Retry-After`, y botón de cerrar sesión. | FR-001-14, 15, 16, 17 | CA-001-14, CA-001-15. | ✅ |
 
 ## Fase 4: Despliegue
 
 | ID | Tarea | Requisitos | Verificación | Estado |
 |----|-------|------------|--------------|--------|
-| T-020 | Configurar Amplify Hosting en `us-east-2` conectado solo a `main` (sin auto-detección de ramas ni vistas previas), con las variables de servidor, y registrar el dominio en el backend. | NFR-001-07 | CA-001-11. | ☐ |
+| T-020 | Configurar Amplify Hosting en `us-east-2` conectado solo a `main` (sin auto-detección de ramas ni vistas previas), con las variables de servidor, y registrar el dominio en el backend. | NFR-001-07 | CA-001-11. | ✅ |
 | T-021 | Escaneo de secretos y URLs fijas. | NFR-001-01 | CA-001-07. | ✅ |
-| T-029 | Pruebas de smoke con Playwright contra Amplify: carga, redirección a inicio de sesión y encabezados. | NFR-T-03 | Smoke en verde tras el despliegue. | ☐ |
-| T-030 | `npm audit`, SBOM, gitleaks y CodeQL en CI. | NFR-T-09, NFR-T-10 | Pipeline en verde. | 🟡 |
-| T-031 | Ejecutar `npm run calidad` completo y registrar cobertura y mutación en `checklist.md`. | NFR-T-01, NFR-T-02 | CA-001-21. | 🟡 |
+| T-029 | Pruebas de smoke con Playwright contra Amplify: carga, redirección a inicio de sesión y encabezados. | NFR-T-03 | Smoke en verde tras el despliegue. | ✅ |
+| T-030 | `npm audit`, SBOM, gitleaks y CodeQL en CI. | NFR-T-09, NFR-T-10 | Pipeline en verde. | ✅ |
+| T-031 | Ejecutar `npm run calidad` completo y registrar cobertura y mutación en `checklist.md`. | NFR-T-01, NFR-T-02 | CA-001-21. | ✅ |
 
-## Notas de avance (2026-12-13)
+## Notas de cierre (2026-12-13)
 
-- T-019: etiquetas HTML, contraste claro WCAG AA, botones ≥ 44 px y spec axe en `tests/smoke/cotizador.spec.ts` listos; falta instalar navegador Chromium (`npx playwright install chromium`) y correr contra el servidor levantado.
-- T-020 y T-029: infraestructura declarada con AWS CDK en C# (`infra/CorteLimpio.Front.Infra/CorteLimpioFrontStack.cs`, `3/3` pruebas en `tests/CorteLimpio.Front.Infra.Tests` y `cdk synth` en verde) y desplegada en `us-east-2` (`AmplifyAppId = d1de0zouhttl5x`, `AmplifyUrl = https://main.d1de0zouhttl5x.amplifyapp.com`, webhook `f3083a22-d78d-4a38-bfd4-d7da4237bad5`, `EnableAutoBuild = false`); `amplify.yml` y `.github/workflows/despliegue.yml` listos. Falta registrar `AMPLIFY_DEPLOY_WEBHOOK` + `SMOKE_BASE_URL` en el entorno `produccion` de GitHub y actualizar en `CorteLimpioFrontStack` los parámetros `ApiBaseUrl` y `Cognito*` cuando el backend despliegue su stack.
-- T-030: workflows separados en `.github/workflows/ci.yml` (todas las ramas y PRs: `lint`, `tipos`, `tsc`, cobertura, `npm audit`, `build`, SBOM, `gitleaks`, pruebas/síntesis CDK y StrykerJS en PR a `main` / `main`), `codeql.yml` y `despliegue.yml`; pendiente ejecutarlos en GitHub Actions.
-- T-031: `npm run lint` (0 errores/advertencias), `npx tsc --noEmit`, `npm run tipos`, `npm run build` y `npm run test:cobertura` (66/66 pruebas; 97.31 % líneas/sentencias, 92.34 % ramas, 96.21 % funciones) en verde tras alinear con contrato 0.2.1 (OpenAPI 0.2.1, `409 IDEMPOTENCIA_EN_CONFLICTO`, validación BFF de `Idempotency-Key` y 16 KB, `429` sin `Retry-After` en 5 s, scopes `openid email profile` y cookie de 7 días para refresh). StrykerJS quedó configurado (`stryker.config.json`) pero su corrida completa se canceló por duración prolongada en Windows (queda pendiente en CI Linux).
+- **T-020 (Amplify Hosting en `us-east-2`):** verificado contra AWS (`aws amplify get-app`, `get-branch`, `list-branches`): app `d1de0zouhttl5x` (`corte-limpio-front`, `WEB_COMPUTE`), única rama `main` (`stage: PRODUCTION`, `activeJobId: 0000000012`), `enableBranchAutoBuild: false`, `enableAutoBranchCreation: false`, `enableAutoBuild: false`, `enablePullRequestPreview: false`, URL `https://main.d1de0zouhttl5x.amplifyapp.com` y variables solo de servidor (`API_BASE_URL`, `APP_BASE_URL`, `AUTH_SESSION_SECRET`, `COGNITO_CLIENT_ID`, `COGNITO_DOMAIN`, `COGNITO_ISSUER`). Dominio confirmado en `CORS_ORIGINS` del backend (`GET https://x53zup7yw2.execute-api.us-east-2.amazonaws.com/api/v1/salud` con `Origin: https://main.d1de0zouhttl5x.amplifyapp.com` devuelve `200` y `Access-Control-Allow-Origin: https://main.d1de0zouhttl5x.amplifyapp.com`).
+- **T-019 y T-029 (Smoke + axe contra Amplify):** ejecutados en producción en el workflow `Despliegue` de `main` ([run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338), job `151286562684`): `4 passed (6.0s)` en `chromium` y `mobile-360` (redirección de `/cotizar` a `/api/auth/login`, encabezados de seguridad, nonce CSP en todos los `<script>`, cero violaciones CSP, cero desbordamiento en 360 px y cero violaciones de `@axe-core/playwright`).
+- **T-030 (Seguridad en CI):** en verde en `main`: `npm audit --omit=dev` (`0 vulnerabilities`), SBOM `sbom-front` (Artifact ID `16702747482`), `gitleaks` (job `151281627912`) en [run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338) y `CodeQL` en [run 49177287337](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287337).
+- **T-031 (Calidad ≥ 90 %):** en verde en [run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338): `115/115` pruebas con `99.77 %` líneas/sentencias, `98.75 %` ramas y `100 %` funciones (job `151281627571`), y mutación StrykerJS `92.00 %` (`1758` mutantes eliminados, umbral `90 %`, job `151281627899`).

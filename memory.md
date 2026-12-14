@@ -4,11 +4,8 @@
 
 ## Estado actual
 
-- Fase: implementación y alineación de la spec `001-cotizacion-copiloto` al contrato 0.2.1 del backend en `chore/estructura-base` (cambios de alineación sin commit en el árbol de trabajo).
-- Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE `openid email profile` con cookies `__Host-` cifradas de 7 días para refresh y lectura tras expirar el access token de 1 h, `api/clienteBackend.ts`, `api/respuestaBff.ts` con límite de 16 KB, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, rutas `/cotizar`, `/cotizaciones/[id]`, `/sesion-cerrada` y `/api/*`, `amplify.yml` para Next.js 16 SSR, IaC con AWS CDK en C# (`infra/CorteLimpio.Front.Infra` con `CorteLimpioFrontStack`: `AWS::Amplify::App` `WEB_COMPUTE` + `Branch` `main` sin auto-build/previews + `Webhook` + rol SSR de mínimo privilegio), y CI/CD en `.github/workflows/{ci,codeql,despliegue}.yml`.
-- Alineación 0.2.1: contrato OpenAPI 0.2.1 sincronizado (`409 IDEMPOTENCIA_EN_CONFLICTO` en `POST /v1/cotizaciones/borradores`), tipos regenerados, validación obligatoria de `Idempotency-Key` UUID con reuso solo ante errores reintentables sin cambio de descripción/cliente e invalidación tras edición o `409`, BFF rechazando `POST /api/cotizaciones/borradores` sin `Idempotency-Key` y cuerpos > 16 KB con `400`, y fallback de `5` segundos ante `429` sin `Retry-After`.
-- Calidad verificada: `npm run lint` (0 errores/advertencias), `npx tsc --noEmit`, `npm run build` (11 rutas) y `npm run test:cobertura` (66/66 pruebas en verde; 97.31 % líneas/sentencias, 92.34 % ramas, 96.21 % funciones).
-- Pendiente: corrida completa de StrykerJS en CI Linux, `npx playwright install chromium` para correr `tests/smoke/cotizador.spec.ts` en local, y despliegue en AWS Amplify Hosting (`T-020`, `T-029`) cuando el backend publique su URL y Cognito.
+- Fase: spec `001-cotizacion-copiloto` cerrada y desplegada en producción en AWS Amplify Hosting (`us-east-2`, `https://main.d1de0zouhttl5x.amplifyapp.com`) con CI/CD, StrykerJS (`92.00 %`), cobertura (`99.77 %` líneas, `98.75 %` ramas, `100 %` funciones), CodeQL, gitleaks, SBOM y smoke Playwright + axe en verde ([run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338)). Spec `004-mis-cotizaciones` implementada en PR #15.
+- Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE `openid email profile` con cookies `__Host-` cifradas de 7 días para refresh y lectura tras expirar el access token de 1 h, `api/clienteBackend.ts`, `api/respuestaBff.ts` con límite de 16 KB, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, `amplify.yml` para Next.js 16 SSR, IaC con AWS CDK en C# (`infra/CorteLimpio.Front.Infra`) y CI/CD en `.github/workflows/{ci,codeql,despliegue}.yml`.
 
 ## Entorno
 
@@ -20,11 +17,11 @@
 | Repo frontend | https://github.com/Elrorro334/aws-hack-corte-limpio-front.git |
 | Repo backend | https://github.com/Elrorro334/aws-hack-corte-limpio-back.git |
 | Rama principal | `main` (única que despliega) |
-| Rama de trabajo actual | `chore/estructura-base` |
+| Rama de trabajo actual | `main` |
 | Región AWS | `us-east-2` (US East, Ohio) |
 | Fecha de entrega | 2026-12-14 |
 | URL del frontend (Amplify `main`) | `https://main.d1de0zouhttl5x.amplifyapp.com` (app `d1de0zouhttl5x`, stack `CorteLimpioFrontStack`) |
-| URL del API | Pendiente hasta el primer `cdk deploy` del backend (`API_BASE_URL` en servidor) |
+| URL del API | `https://x53zup7yw2.execute-api.us-east-2.amazonaws.com/api/` (`API_BASE_URL` en servidor) |
 
 ## Stack
 
@@ -56,13 +53,13 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 
 ## Bloqueos y riesgos abiertos
 
-- Ya quedó desplegado `CorteLimpioFrontStack` en `us-east-2` (`AmplifyAppId = d1de0zouhttl5x`, `AmplifyUrl = https://main.d1de0zouhttl5x.amplifyapp.com`, webhook `f3083a22-d78d-4a38-bfd4-d7da4237bad5`, `EnableAutoBuild = false`). Falta configurar el entorno `produccion` en GitHub (`AMPLIFY_DEPLOY_WEBHOOK`, `SMOKE_BASE_URL`) y, cuando el backend despliegue su stack, actualizar los parámetros `ApiBaseUrl`, `CognitoDomain`, `CognitoClientId` y `CognitoIssuer` de `CorteLimpioFrontStack` vía `cdk deploy`.
-- El backend todavía requiere despliegue desde `main` y semilla del catálogo para pruebas punta a punta con WAF, cuota (30/h) y guardrail reales.
-- El dominio de Amplify (`https://main.d1de0zouhttl5x.amplifyapp.com`) debe registrarse en `CORS_ORIGINS` del backend y como URL de retorno (`/api/auth/callback` y `/sesion-cerrada`) del cliente de Cognito.
-- Para correr `tests/smoke/cotizador.spec.ts` en local falta instalar Chromium (`npx playwright install chromium`).
-- Falta completar la corrida de StrykerJS en CI Linux (se canceló localmente tras validar `22/243` mutantes por tiempo en Windows).
+- Ningún bloqueo abierto para la spec 001 (desplegada y verificada en producción).
+- Para la spec 004 queda pendiente integrar PR #15 y ejecutar T-013 (prueba E2E en producción con dos cuentas reales).
+- La spec 005 no se inicia hasta confirmar el despliegue del backend 0.4.0.
 
 ## Bitácora
+
+- 2026-12-13: `docs/001-cierre-front`: cerrados `T-019`, `T-020`, `T-029`, `T-030` y `T-031` de la spec 001 con evidencia real de AWS Amplify (`d1de0zouhttl5x`, única rama `main`, `enableAutoBuild: false`, `enablePullRequestPreview: false`, `CORS_ORIGINS` verificado en `GET /api/v1/salud`), GitHub Actions `Despliegue` ([run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338): `115/115` pruebas, `99.77 %` líneas, `92.00 %` StrykerJS, `0` vulnerabilidades, SBOM y smoke Playwright + axe `4 passed`) y `CodeQL` ([run 49177287337](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287337)).
 
 - 2026-12-13: `feature/004-paleta-marca` (Spec 004 T-000): tokens de la paleta del logo (`#111e2f`, `#0154d6`, `#0644a4`, `#ebf1fc`, `#f8f8f9`, `#ffffff`, `#dbdde0`, `#646d78`) definidos en `globals.css` sin `--color-acento`, migración completa de los 16 archivos UI en `src/` a tokens semánticos, isotipo con `next/image` y título en `text-marca-marino` en `Encabezado`, y `paleta.test.ts` en verde (`lint` 0 errores/avisos, `tsc`, `build`, 115 pruebas, mutación focalizada 91.73 %).
 

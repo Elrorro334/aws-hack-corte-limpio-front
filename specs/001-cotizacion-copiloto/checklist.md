@@ -7,7 +7,7 @@
 - [x] El plan tiene Constitution Check; la excepción de P5 está registrada en ADR-0001.
 - [x] La copia del contrato `contracts/openapi.yaml` está sincronizada con el backend (v0.2.1).
 - [x] Las tareas son atómicas y trazables.
-- [ ] URL del API desplegado disponible (o respuestas de ejemplo preparadas).
+- [x] URL del API desplegado disponible (`https://x53zup7yw2.execute-api.us-east-2.amazonaws.com/api/`, `GET /v1/salud` responde `200`).
 
 ## Criterios específicos de esta spec
 
@@ -19,17 +19,17 @@
 - [x] Ningún token es accesible desde JavaScript del navegador.
 - [x] Solo `src/server` habla con el backend.
 - [x] Los tipos se generan desde el contrato vigente.
-- [ ] El dominio de Amplify está en `CORS_ORIGINS` del backend.
+- [x] El dominio de Amplify está en `CORS_ORIGINS` del backend (`GET .../api/v1/salud` con `Origin: https://main.d1de0zouhttl5x.amplifyapp.com` devuelve `Access-Control-Allow-Origin: https://main.d1de0zouhttl5x.amplifyapp.com`).
 
 ## Definition of Done (DoD)
 
-- [ ] Todas las tareas de `tasks.md` están completas (faltan T-020, T-029 y ejecución en vivo de T-019, T-030, T-031).
-- [ ] CA-001-01 a CA-001-21 verificados en entorno desplegado (unitarias e integración MSW en verde).
+- [x] Todas las tareas de `tasks.md` están completas (`T-001` a `T-031`).
+- [x] CA-001-01 a CA-001-21 verificados con pruebas unitarias, integración MSW, despliegue en Amplify y smoke Playwright en producción.
 - [x] `npm run build` y `npm run lint` sin errores.
-- [x] Cobertura ≥ 90 % de líneas, ramas, funciones y sentencias (`97.31 %` líneas/sentencias, `92.34 %` ramas, `96.21 %` funciones).
-- [ ] Puntaje de mutación ≥ 90 % (StrykerJS pendiente de corrida completa en CI Linux).
-- [ ] Pruebas de integración (MSW) en verde y de smoke (Playwright) pendientes tras despliegue.
-- [x] Matriz OWASP verificada en código y `npm audit --omit=dev` sin vulnerabilidades altas o críticas (`0` encontradas); gitleaks, CodeQL y SBOM configurados en `.github/workflows/{ci,codeql}.yml`.
+- [x] Cobertura ≥ 90 % de líneas, ramas, funciones y sentencias (`99.77 %` líneas/sentencias, `98.75 %` ramas, `100 %` funciones en [run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338)).
+- [x] Puntaje de mutación ≥ 90 % (`92.00 %` en StrykerJS CI Linux, `1758` mutantes eliminados, job `151281627899` de [run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338)).
+- [x] Pruebas de integración (MSW) y de smoke (Playwright + axe contra Amplify) en verde (`4 passed` en job `151286562684` de [run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338)).
+- [x] Matriz OWASP verificada en código y escaneos en verde: `npm audit --omit=dev` (`0` vulnerabilidades), SBOM (`sbom-front`, Artifact ID `16702747482`), `gitleaks` (job `151281627912`) y `CodeQL` ([run 49177287337](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287337)).
 - [x] No hay secretos en el diff.
 - [x] `specs/requirements.md` y `memory.md` actualizados.
 - [x] Commits pequeños con Conventional Commits.
@@ -46,9 +46,9 @@
 | CA-001-06 | `FormularioDescripcion.test.tsx` (`CA_001_06_Ante503ConservaTextoYReintentaConMismaClaveIdempotencia`) |
 | CA-001-07 | Escaneo sobre `src/` sin secretos, `NEXT_PUBLIC_API_BASE_URL` ni URLs fijas (T-021) |
 | CA-001-08 | Escaneo sobre `src/` sin variantes `dark:` (T-021) y pruebas en `componentes.test.tsx` |
-| CA-001-09 | `overflow-x-hidden` y grillas responsivas; prueba smoke en `tests/smoke/cotizador.spec.ts` pendiente de navegador |
+| CA-001-09 | `overflow-x-hidden` y grillas responsivas; verificado en producción a `360 px` (`mobile-360`, cero desbordamiento y cero violaciones axe) en [run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338) job `151286562684` (`4 passed`). |
 | CA-001-10 | `FormularioDescripcion.test.tsx` (`CA_001_10_ValidaDescripcionVaciaYExcedidaDe2000Caracteres`) |
-| CA-001-11 | Pendiente de despliegue en Amplify Hosting (T-020) |
+| CA-001-11 | Desplegado en AWS Amplify Hosting `us-east-2` (`appId: d1de0zouhttl5x`, única rama `main`, `enableAutoBuild: false`, `enablePullRequestPreview: false`, `https://main.d1de0zouhttl5x.amplifyapp.com`, variables solo de servidor) y verificado en [run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338). |
 | CA-001-12 | `seguridad.test.ts` (redirect a `/api/auth/login?returnTo=...`) y `auth.test.ts` (PKCE + callback) |
 | CA-001-13 | `auth.test.ts` (`POST /api/auth/logout` revoca token, borra cookies y muestra `/sesion-cerrada`) |
 | CA-001-14 | `HttpCotizacionesGateway.test.ts` (reintento tras `POST /api/auth/refresh`) y `FormularioDescripcion.test.tsx` |
@@ -58,6 +58,6 @@
 | CA-001-18 | `seguridad.test.ts` (`Content-Security-Policy` con nonce, HSTS, `X-Content-Type-Options`, etc.) |
 | CA-001-19 | `bff.test.ts` (`POST`/`PUT` con `Origin` ajeno responde 403) |
 | CA-001-20 | `bff.test.ts` y `catalogo.test.ts` (5 min de caché para catálogo; `private, no-store` en cotizaciones) |
-| CA-001-21 | `npm run test:cobertura` (66/66 pruebas); StrykerJS pendiente en CI Linux |
-| Cobertura | Líneas `97.31 %`, Sentencias `97.31 %`, Funciones `96.21 %`, Ramas `92.34 %` (`vitest run --coverage`) |
-| Puntaje de mutación | Pendiente corrida completa de StrykerJS en CI Linux (`stryker.config.json` configurado en 90 %) |
+| CA-001-21 | [run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338): `115/115` pruebas (cobertura ≥ 90 %), StrykerJS `92.00 %` (job `151281627899`) y smoke Playwright `4 passed` (job `151286562684`). |
+| Cobertura | Líneas `99.77 %`, Sentencias `99.77 %`, Funciones `100 %`, Ramas `98.75 %` ([run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338), job `151281627571`). |
+| Puntaje de mutación | `92.00 %` (`1758` mutantes eliminados, umbral `90 %`, [run 49177287338](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49177287338), job `151281627899`). |
