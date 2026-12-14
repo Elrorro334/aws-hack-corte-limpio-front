@@ -146,6 +146,7 @@ describe("server/cotizaciones/obtenerListaInicial", () => {
       expiresAt: Date.now() - 10_000,
     });
     let authRecibido: string | null = null;
+    let urlRecibida = "";
     server.use(
       http.post("https://auth.ejemplo.com/oauth2/token", () =>
         HttpResponse.json({
@@ -155,12 +156,14 @@ describe("server/cotizaciones/obtenerListaInicial", () => {
         }),
       ),
       http.get("https://api.ejemplo.com/v1/cotizaciones", ({ request }) => {
+        urlRecibida = request.url;
         authRecibido = request.headers.get("Authorization");
         return HttpResponse.json({ cotizaciones: [] });
       }),
     );
 
     const datos = await obtenerListaInicial({ archivadas: true });
+    expect(urlRecibida).toBe("https://api.ejemplo.com/v1/cotizaciones?limite=20&archivadas=true");
     expect(authRecibido).toBe("Bearer jwt-nuevo");
     expect(datos.cotizaciones).toEqual([]);
   });
@@ -229,5 +232,31 @@ describe("server/cotizaciones/obtenerListaInicial", () => {
     await expect(obtenerListaInicial({ archivadas: false })).rejects.toThrow(
       "NEXT_REDIRECT:/sesion-cerrada",
     );
+
+    // Frontera exacta expiresAt === Date.now() renueva el token en Cognito
+    vi.useFakeTimers();
+    try {
+      const ahora = new Date("2026-12-13T18:00:00Z");
+      vi.setSystemTime(ahora);
+      configurarProduccion({
+        accessToken: "jwt-borde",
+        refreshToken: "ref-borde",
+        expiresAt: ahora.getTime(),
+      });
+      let authBorde: string | null = null;
+      server.use(
+        http.post("https://auth.ejemplo.com/oauth2/token", () =>
+          HttpResponse.json({ access_token: "jwt-renovado-borde", expires_in: 3600 }),
+        ),
+        http.get("https://api.ejemplo.com/v1/cotizaciones", ({ request }) => {
+          authBorde = request.headers.get("Authorization");
+          return HttpResponse.json({ cotizaciones: [] });
+        }),
+      );
+      await obtenerListaInicial({ archivadas: false });
+      expect(authBorde).toBe("Bearer jwt-renovado-borde");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

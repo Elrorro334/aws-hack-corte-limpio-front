@@ -38,8 +38,11 @@ describe("shared/ui/Encabezado (EncabezadoApp)", () => {
 
     expect(enlaceLista).toHaveAttribute("href", "/cotizaciones");
     expect(enlaceLista).toHaveAttribute("aria-current", "page");
+    expect(enlaceLista.className).toContain("bg-marca-azul-suave");
+    expect(enlaceLista.className).toContain("text-marca-azul");
     expect(enlaceNueva).toHaveAttribute("href", "/cotizar");
     expect(enlaceNueva).not.toHaveAttribute("aria-current");
+    expect(enlaceNueva.className).toContain("bg-fondo");
 
     // NFR-004-06 y CA-004-07: "Cerrar sesión" debe ser un <a> común hacia /api/auth/logout
     expect(enlaceSalir.tagName).toBe("A");
@@ -57,6 +60,17 @@ describe("shared/ui/Encabezado (EncabezadoApp)", () => {
     );
     expect(screen.getByRole("link", { name: "Mis cotizaciones" })).not.toHaveAttribute(
       "aria-current",
+    );
+
+    pathnameMock.mockReturnValue("/cotizar/borrador");
+    rerender(<Encabezado />);
+
+    expect(screen.getByRole("link", { name: "Nueva cotización" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Nueva cotización" }).className).toContain(
+      "bg-marca-azul-suave",
     );
 
     pathnameMock.mockReturnValue("/cotizaciones/01JFA1234567890ABCDEFGHJKM");

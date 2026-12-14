@@ -62,13 +62,17 @@ describe("Archivar y restaurar en ListaCotizaciones (T-007)", () => {
     );
     const casos = crearCasosFalsos({ cambiarArchivo });
 
-    render(
+    const { container } = render(
       <ListaCotizaciones
         paginaInicial={{ cotizaciones: [r1, r2, r3] }}
         archivadas={false}
         casosUso={casos}
       />,
     );
+
+    expect(screen.getByRole("heading", { name: "Mis cotizaciones" })).toHaveAttribute("tabIndex", "-1");
+    const regionLive = container.querySelector('[aria-live="polite"].sr-only');
+    expect(regionLive).toHaveTextContent("");
 
     const botonArchivar1 = screen.getByRole("button", { name: "Archivar cotización de Cliente 1" });
     await user.click(botonArchivar1);
@@ -80,6 +84,7 @@ describe("Archivar y restaurar en ListaCotizaciones (T-007)", () => {
     await waitFor(() => {
       expect(screen.queryByText("Cliente 1")).not.toBeInTheDocument();
     });
+    expect(regionLive).toHaveTextContent("");
 
     // El foco pasa al enlace de la siguiente tarjeta (Cliente 2)
     const enlaceCliente2 = screen.getByRole("link", { name: /Cliente 2/ });
@@ -91,7 +96,7 @@ describe("Archivar y restaurar en ListaCotizaciones (T-007)", () => {
     expect(aviso).toHaveTextContent("Cotización archivada");
     expect(aviso.className).toContain("motion-reduce:transition-none");
 
-    // Deshacer la regresa a su lugar original (índice 0)
+    // Deshacer la regresa a su lugar original (índice 0) y anuncia "Cotización restaurada."
     await user.click(screen.getByRole("button", { name: "Deshacer" }));
     expect(cambiarArchivo).toHaveBeenNthCalledWith(2, r1.id, false);
 
@@ -100,6 +105,7 @@ describe("Archivar y restaurar en ListaCotizaciones (T-007)", () => {
       expect(enlaces).toHaveLength(3);
       expect(enlaces[0]).toHaveAttribute("href", `/cotizaciones/${r1.id}`);
     });
+    expect(regionLive).toHaveTextContent("Cotización restaurada.");
   });
 
   it("AvisoDeshacer_DesapareceExactamenteALos8SegundosConTemporizadorFalso", () => {
@@ -129,6 +135,22 @@ describe("Archivar y restaurar en ListaCotizaciones (T-007)", () => {
         vi.advanceTimersByTime(1);
       });
       expect(onCerrar).toHaveBeenCalledTimes(1);
+
+      // Desmontar antes de los 8 s cancela el temporizador
+      const onCerrarDesmontado = vi.fn();
+      const { unmount } = render(
+        <AvisoDeshacer
+          mensaje="Cotización archivada"
+          procesando={false}
+          onDeshacer={onDeshacer}
+          onCerrar={onCerrarDesmontado}
+        />,
+      );
+      unmount();
+      act(() => {
+        vi.advanceTimersByTime(9000);
+      });
+      expect(onCerrarDesmontado).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -143,21 +165,24 @@ describe("Archivar y restaurar en ListaCotizaciones (T-007)", () => {
         }),
     );
     const r1 = crearResumen(1);
+    const r2 = crearResumen(2);
     const casos = crearCasosFalsos({ cambiarArchivo });
 
     render(
       <ListaCotizaciones
-        paginaInicial={{ cotizaciones: [r1] }}
+        paginaInicial={{ cotizaciones: [r1, r2] }}
         archivadas={false}
         casosUso={casos}
       />,
     );
 
     const boton = screen.getByRole("button", { name: "Archivar cotización de Cliente 1" });
+    const boton2 = screen.getByRole("button", { name: "Archivar cotización de Cliente 2" });
     fireEvent.click(boton);
 
     expect(boton).toBeDisabled();
     expect(boton).toHaveAttribute("aria-busy", "true");
+    expect(boton2).toBeDisabled();
 
     await act(async () => {
       resolver(exito(crearCotizacionResultado(r1.id, true)));
@@ -213,7 +238,7 @@ describe("Archivar y restaurar en ListaCotizaciones (T-007)", () => {
     );
     const casos = crearCasosFalsos({ cambiarArchivo });
 
-    render(
+    const { container } = render(
       <ListaCotizaciones
         paginaInicial={{ cotizaciones: [r1, r2] }}
         archivadas={true}
@@ -227,6 +252,10 @@ describe("Archivar y restaurar en ListaCotizaciones (T-007)", () => {
     await waitFor(() => {
       expect(screen.queryByText("Cliente 2")).not.toBeInTheDocument();
     });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(container.querySelector('[aria-live="polite"].sr-only')).toHaveTextContent(
+      "Cotización restaurada.",
+    );
     // Si era la última tarjeta, el foco pasa a la anterior (Cliente 1)
     expect(document.activeElement).toBe(screen.getByRole("link", { name: /Cliente 1/ }));
   });
@@ -283,5 +312,52 @@ describe("Archivar y restaurar en ListaCotizaciones (T-007)", () => {
     await waitFor(() => {
       expect(assignMock).toHaveBeenCalledWith("http://localhost:3000/sesion-cerrada");
     });
+  });
+
+  it("AvisoDeshacer_SeOcultaALos8sEnListaYAlCambiarDeVistaLimpiaAvisoYError", async () => {
+    vi.useFakeTimers();
+    try {
+      const r1 = crearResumen(1);
+      const r2 = crearResumen(2);
+      const casos = crearCasosFalsos();
+
+      const { rerender, container } = render(
+        <ListaCotizaciones
+          paginaInicial={{ cotizaciones: [r1, r2] }}
+          archivadas={false}
+          casosUso={casos}
+        />,
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Archivar cotización de Cliente 1" }));
+        await Promise.resolve();
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("Cotización archivada");
+
+      act(() => {
+        vi.advanceTimersByTime(8000);
+      });
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+      // Archiva la segunda y cambia de pestaña: limpia AvisoDeshacer y anuncio
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Archivar cotización de Cliente 2" }));
+        await Promise.resolve();
+      });
+      expect(screen.getByRole("status")).toBeInTheDocument();
+
+      rerender(
+        <ListaCotizaciones
+          paginaInicial={{ cotizaciones: [] }}
+          archivadas={true}
+          casosUso={casos}
+        />,
+      );
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(container.querySelector('[aria-live="polite"].sr-only')).toHaveTextContent("");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -76,7 +76,10 @@ describe("BFF GET /api/cotizaciones", () => {
 
     expect(res.status).toBe(400);
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(await res.json()).toMatchObject({ codigo: "PARAMETROS_INVALIDOS" });
+    expect(await res.json()).toEqual({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "Los parámetros de consulta no son válidos.",
+    });
   });
 
   it("CA_004_11_ReenviaSoloParametrosValidosConBearerYRequestIdYRespondeNoStore", async () => {
@@ -114,6 +117,36 @@ describe("BFF GET /api/cotizaciones", () => {
     expect(authRecibido).toBe("Bearer jwt-123");
     expect(requestId).toBeTruthy();
     expect(await res.json()).toEqual({ cotizaciones: [], siguienteCursor: "eyJ2IjoxfQ" });
+
+    // Sin parámetros no agrega "?" y permite GET sin validar Origin de mutación; archivadas=false se reenvía
+    const urls: string[] = [];
+    server.use(
+      http.get("https://api.ejemplo.com/v1/cotizaciones", ({ request }) => {
+        urls.push(request.url);
+        return HttpResponse.json({ cotizaciones: [] });
+      }),
+    );
+
+    const resSinParams = await GET(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones", {
+        headers: {
+          origin: "https://otro.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+        },
+      }),
+    );
+    expect(resSinParams.status).toBe(200);
+
+    const resFalse = await GET(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones?archivadas=false", {
+        headers: { cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}` },
+      }),
+    );
+    expect(resFalse.status).toBe(200);
+    expect(urls).toEqual([
+      "https://api.ejemplo.com/v1/cotizaciones",
+      "https://api.ejemplo.com/v1/cotizaciones?archivadas=false",
+    ]);
   });
 
   it("ante401DelBack_RenuevaUnaVezYReintentaConNuevoToken", async () => {

@@ -3,6 +3,7 @@ import { ETIQUETAS_TIPO_PIEZA, TIPOS_PIEZA, type ResumenCotizacion } from "./mod
 import {
   LONGITUD_MAXIMA_CLIENTE,
   LONGITUD_MAXIMA_DESCRIPCION,
+  ZONA_HORARIA_MX,
   formatearFechaAbsoluta,
   formatearFechaRelativa,
   formatearMedida,
@@ -112,21 +113,30 @@ describe("cotizaciones/domain", () => {
     expect(formatearFechaRelativa("2026-12-13T17:45:00Z", ahora)).toBe("Hace 15 minutos");
     expect(formatearFechaRelativa("2026-12-13T17:00:00Z", ahora)).toBe("Hace 1 hora");
     expect(formatearFechaRelativa("2026-12-13T13:00:00Z", ahora)).toBe("Hace 5 horas");
+    expect(formatearFechaRelativa("2026-12-12T18:00:00Z", ahora)).toBe("Ayer");
     expect(formatearFechaRelativa("2026-12-12T16:00:00Z", ahora)).toBe("Ayer");
     expect(formatearFechaRelativa("2026-12-08T18:00:00Z", ahora)).toBe("Hace 5 días");
+    expect(formatearFechaRelativa("2026-11-13T18:00:00Z", ahora)).toBe("Hace 1 mes");
     expect(formatearFechaRelativa("2026-10-29T18:00:00Z", ahora)).toBe("Hace 1 mes");
     expect(formatearFechaRelativa("2026-09-14T18:00:00Z", ahora)).toBe("Hace 3 meses");
+
+    const exactoUnAnio = formatearFechaRelativa("2025-12-13T18:00:00Z", ahora);
+    expect(exactoUnAnio).toContain("2025");
+    expect(exactoUnAnio.toLowerCase()).toContain("dic");
 
     const masDeUnAnio = formatearFechaRelativa("2025-11-01T02:30:00Z", ahora);
     expect(masDeUnAnio).toContain("2025");
     expect(masDeUnAnio).toContain("31");
+    expect(masDeUnAnio.toLowerCase()).toContain("oct");
     expect(formatearFechaRelativa("fecha-invalida", ahora)).toBe("");
   });
 
   it("formatearFechaAbsoluta_UsaZonaAmericaMexicoCity", () => {
+    expect(ZONA_HORARIA_MX).toBe("America/Mexico_City");
     // 2026-12-14T02:30:00Z corresponde al 13 dic 2026 20:30 en America/Mexico_City (UTC-6)
     const texto = formatearFechaAbsoluta("2026-12-14T02:30:00Z");
     expect(texto).toContain("13");
+    expect(texto.toLowerCase()).toContain("dic");
     expect(texto).toContain("2026");
     expect(texto).toContain("20:30");
     expect(formatearFechaAbsoluta("invalida")).toBe("");

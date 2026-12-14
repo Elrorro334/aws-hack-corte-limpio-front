@@ -61,18 +61,18 @@ export function useListaCotizaciones(
       return;
     }
 
-    let agregadas = 0;
+    const existentes = new Set(tarjetas.map((t) => t.id));
+    const nuevas = res.valor.cotizaciones.filter((t) => !existentes.has(t.id));
     setTarjetas((previas) => {
-      const existentes = new Set(previas.map((t) => t.id));
-      const nuevas = res.valor.cotizaciones.filter((t) => !existentes.has(t.id));
-      agregadas = nuevas.length;
-      return [...previas, ...nuevas];
+      const idsPrevios = new Set(previas.map((t) => t.id));
+      const sinDuplicar = res.valor.cotizaciones.filter((t) => !idsPrevios.has(t.id));
+      return [...previas, ...sinDuplicar];
     });
     setSiguienteCursor(res.valor.siguienteCursor);
-    if (agregadas > 0) {
-      setAnuncio(`Se cargaron ${agregadas} cotizaciones más.`);
+    if (nuevas.length > 0) {
+      setAnuncio(`Se cargaron ${nuevas.length} cotizaciones más.`);
     }
-  }, [archivadas, cargandoMas, casosUso, siguienteCursor]);
+  }, [archivadas, cargandoMas, casosUso, siguienteCursor, tarjetas]);
 
   const quitarTarjeta = useCallback((id: string) => {
     setTarjetas((previas) => previas.filter((t) => t.id !== id));

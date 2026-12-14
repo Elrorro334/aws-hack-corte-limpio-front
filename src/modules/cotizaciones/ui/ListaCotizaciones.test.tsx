@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { exito, fallo } from "@/shared/core/result";
 import type { CasosUsoCotizaciones } from "../application/casosUso";
 import type { PaginaCotizaciones, ResumenCotizacion } from "../domain/modelos";
 import { ListaCotizaciones } from "./ListaCotizaciones";
+import { useListaCotizaciones } from "./useListaCotizaciones";
 
 function crearResumen(numero: number, overrides?: Partial<ResumenCotizacion>): ResumenCotizacion {
   return {
@@ -106,14 +107,22 @@ describe("ListaCotizaciones (/cotizaciones)", () => {
     const tabArchivadas = screen.getByRole("link", { name: "Archivadas" });
     expect(tabActivas).toHaveAttribute("href", "/cotizaciones");
     expect(tabActivas).toHaveAttribute("aria-current", "page");
+    expect(tabActivas.className).toContain("bg-marca-azul text-superficie");
+    expect(tabActivas.className).toContain("min-h-[44px]");
     expect(tabArchivadas).toHaveAttribute("href", "/cotizaciones?vista=archivadas");
     expect(tabArchivadas).not.toHaveAttribute("aria-current");
+    expect(tabArchivadas.className).toContain("bg-superficie text-texto");
 
     rerender(
       <ListaCotizaciones paginaInicial={{ cotizaciones: [] }} archivadas={true} casosUso={casos} />,
     );
-    expect(screen.getByRole("link", { name: "Archivadas" })).toHaveAttribute("aria-current", "page");
+    const tabArchivadasActiva = screen.getByRole("link", { name: "Archivadas" });
+    expect(tabArchivadasActiva).toHaveAttribute("aria-current", "page");
+    expect(tabArchivadasActiva.className).toContain("bg-marca-azul text-superficie");
     expect(screen.getByRole("link", { name: "Activas" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Activas" }).className).toContain(
+      "bg-superficie text-texto",
+    );
   });
 
   it("CA_004_04_EstadoVacioEnActivasYArchivadas", () => {
@@ -218,5 +227,77 @@ describe("ListaCotizaciones (/cotizaciones)", () => {
     await waitFor(() => {
       expect(assignMock).toHaveBeenCalledWith("http://localhost:3000/sesion-cerrada");
     });
+  });
+
+  it("useListaCotizaciones_AnunciaNuevas_IgnoraSinCursorODuplicadas_YReiniciaAlCambiarProps", async () => {
+    const r1 = crearResumen(1);
+    const r2 = crearResumen(2);
+    let resolver!: (val: ReturnType<typeof exito<PaginaCotizaciones>>) => void;
+    const listarCotizaciones = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<ReturnType<typeof exito<PaginaCotizaciones>>>((res) => {
+            resolver = res;
+          }),
+      )
+      .mockResolvedValueOnce(exito({ cotizaciones: [r2] }));
+    const casos = crearCasosFalsos({ listarCotizaciones });
+
+    const { result, rerender } = renderHook(
+      ({ pagina, archivadas }: { pagina: PaginaCotizaciones; archivadas: boolean }) =>
+        useListaCotizaciones(pagina, archivadas, casos),
+      { initialProps: { pagina: { cotizaciones: [r1], siguienteCursor: "c1" } as PaginaCotizaciones, archivadas: false } },
+    );
+
+    expect(result.current.anuncio).toBe("");
+
+    // Mientras carga, segunda llamada se ignora y cargandoMas es true
+    let promesa!: Promise<void>;
+    act(() => {
+      promesa = result.current.cargarMas();
+    });
+    expect(result.current.cargandoMas).toBe(true);
+    await act(async () => {
+      await result.current.cargarMas();
+    });
+    expect(listarCotizaciones).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolver(exito({ cotizaciones: [r1, r2], siguienteCursor: "c2" }));
+      await promesa;
+    });
+    expect(result.current.tarjetas).toHaveLength(2);
+    expect(result.current.anuncio).toBe("Se cargaron 1 cotizaciones más.");
+
+    // restaurarTarjetaEnLista ignora si el id ya existe
+    act(() => {
+      result.current.restaurarTarjetaEnLista(r1, 0);
+    });
+    expect(result.current.tarjetas).toHaveLength(2);
+
+    // Página con solo duplicados no cambia anuncio a 0
+    await act(async () => {
+      await result.current.cargarMas();
+    });
+    expect(result.current.siguienteCursor).toBeUndefined();
+
+    // Sin cursor, cargarMas no llama al caso de uso
+    const llamadasAntes = listarCotizaciones.mock.calls.length;
+    await act(async () => {
+      await result.current.cargarMas();
+    });
+    expect(listarCotizaciones).toHaveBeenCalledTimes(llamadasAntes);
+
+    // Al cambiar paginaInicial se reinician tarjetas y anuncio
+    const nuevaPagina: PaginaCotizaciones = { cotizaciones: [crearResumen(9)] };
+    rerender({ pagina: nuevaPagina, archivadas: false });
+    expect(result.current.tarjetas).toHaveLength(1);
+    expect(result.current.tarjetas[0]?.id).toBe(crearResumen(9).id);
+    expect(result.current.anuncio).toBe("");
+
+    // Al cambiar solo archivadas también reinicia
+    rerender({ pagina: nuevaPagina, archivadas: true });
+    expect(result.current.anuncio).toBe("");
   });
 });

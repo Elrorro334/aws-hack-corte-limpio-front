@@ -104,40 +104,36 @@ export function ListaCotizaciones({
     [cambiarArchivo, enfocarTrasQuitar, quitarTarjeta],
   );
 
-  const manejarDeshacer = useCallback(async () => {
-    if (!archivadaReciente) {
-      return;
-    }
-    const { resumen, indice } = archivadaReciente;
-    const resultado = await cambiarArchivo(resumen.id, false);
-    if (!resultado) {
-      setUltimaAccionFallida({ resumen, indice, archivada: false });
-      return;
-    }
-    setUltimaAccionFallida(null);
-    setArchivadaReciente(null);
-    restaurarTarjetaEnLista(resumen, indice);
-    setAnuncioAccion("Cotización restaurada.");
-  }, [archivadaReciente, cambiarArchivo, restaurarTarjetaEnLista]);
+  const manejarDeshacer = useCallback(
+    async (registro: RegistroArchivado) => {
+      const { resumen, indice } = registro;
+      const resultado = await cambiarArchivo(resumen.id, false);
+      if (!resultado) {
+        setUltimaAccionFallida({ resumen, indice, archivada: false });
+        return;
+      }
+      setUltimaAccionFallida(null);
+      setArchivadaReciente(null);
+      restaurarTarjetaEnLista(resumen, indice);
+      setAnuncioAccion("Cotización restaurada.");
+    },
+    [cambiarArchivo, restaurarTarjetaEnLista],
+  );
 
   const cerrarAvisoDeshacer = useCallback(() => {
     setArchivadaReciente(null);
   }, []);
 
-  const reintentarAccion = useCallback(() => {
-    if (!ultimaAccionFallida) {
-      return;
-    }
-    if (ultimaAccionFallida.archivada === false && archivadaReciente?.resumen.id === ultimaAccionFallida.resumen.id) {
-      void manejarDeshacer();
-      return;
-    }
-    void ejecutarCambioArchivo(
-      ultimaAccionFallida.resumen,
-      ultimaAccionFallida.indice,
-      ultimaAccionFallida.archivada,
-    );
-  }, [archivadaReciente, ejecutarCambioArchivo, manejarDeshacer, ultimaAccionFallida]);
+  const reintentarAccion = useCallback(
+    (accion: AccionPendiente) => {
+      if (!accion.archivada && archivadaReciente?.resumen.id === accion.resumen.id) {
+        void manejarDeshacer(archivadaReciente);
+        return;
+      }
+      void ejecutarCambioArchivo(accion.resumen, accion.indice, accion.archivada);
+    },
+    [archivadaReciente, ejecutarCambioArchivo, manejarDeshacer],
+  );
 
   const anuncioCombinado = anuncioAccion || anuncioLista;
 
@@ -169,7 +165,7 @@ export function ListaCotizaciones({
           mensaje="Cotización archivada"
           procesando={procesandoId === archivadaReciente.resumen.id}
           onDeshacer={() => {
-            void manejarDeshacer();
+            void manejarDeshacer(archivadaReciente);
           }}
           onCerrar={cerrarAvisoDeshacer}
         />
@@ -178,7 +174,13 @@ export function ListaCotizaciones({
       {errorArchivo ? (
         <AvisoError
           error={errorArchivo}
-          onReintentar={ultimaAccionFallida ? reintentarAccion : undefined}
+          onReintentar={
+            ultimaAccionFallida
+              ? () => {
+                  reintentarAccion(ultimaAccionFallida);
+                }
+              : undefined
+          }
         />
       ) : null}
 

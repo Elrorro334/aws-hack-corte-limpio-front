@@ -50,6 +50,10 @@ describe("BFF PUT /api/cotizaciones/[id]/archivo", () => {
     );
     expect(ajeno.status).toBe(403);
     expect(ajeno.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await ajeno.json()).toEqual({
+      codigo: "NO_AUTENTICADO",
+      mensaje: "Origen de solicitud no permitido.",
+    });
 
     const ausente = await PUT(
       new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID_VALIDO}/archivo`, {
@@ -63,6 +67,10 @@ describe("BFF PUT /api/cotizaciones/[id]/archivo", () => {
     );
     expect(ausente.status).toBe(403);
     expect(ausente.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await ausente.json()).toEqual({
+      codigo: "NO_AUTENTICADO",
+      mensaje: "Origen de solicitud no permitido.",
+    });
   });
 
   it("sinSesionResponde401SinLlamarAlBack", async () => {
@@ -81,7 +89,14 @@ describe("BFF PUT /api/cotizaciones/[id]/archivo", () => {
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
-  it.each(["no-es-ulid", "01jfa1234567890abcdefghjkm", "01IFA1234567890ABCDEFGHJKM", "../otro"])(
+  it.each([
+    "no-es-ulid",
+    "01jfa1234567890abcdefghjkm",
+    "01IFA1234567890ABCDEFGHJKM",
+    `X${ULID_VALIDO}`,
+    `${ULID_VALIDO}X`,
+    "../otro",
+  ])(
     "CA_004_10_IdInvalido %s Responde400SinLlamarAlBack",
     async (idInvalido) => {
       const cookie = stubProduccionConSesion();
@@ -100,7 +115,10 @@ describe("BFF PUT /api/cotizaciones/[id]/archivo", () => {
 
       expect(res.status).toBe(400);
       expect(res.headers.get("Cache-Control")).toBe("private, no-store");
-      expect(await res.json()).toMatchObject({ codigo: "PARAMETROS_INVALIDOS" });
+      expect(await res.json()).toEqual({
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "El identificador de la cotización no es válido.",
+      });
     },
   );
 
@@ -127,7 +145,9 @@ describe("BFF PUT /api/cotizaciones/[id]/archivo", () => {
 
     expect(res.status).toBe(400);
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(await res.json()).toMatchObject({ codigo: "PARAMETROS_INVALIDOS" });
+    const json = (await res.json()) as { codigo: string; mensaje: string };
+    expect(json.codigo).toBe("PARAMETROS_INVALIDOS");
+    expect(json.mensaje.length).toBeGreaterThan(5);
   });
 
   it("CA_004_10_CuerpoMayorA1KbResponde400SinLlamarAlBackYExacto1KbPasa", async () => {
