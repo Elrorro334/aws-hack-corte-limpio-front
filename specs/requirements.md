@@ -105,6 +105,123 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-005-09 | Esqueleto y CLS menor a 0.1 | 005 | Implementado | T-008, T-010 |
 | NFR-005-10 | `Readonly<Props>`, `await searchParams`, fechas en CDMX | 005 | Implementado | T-002, T-008 |
 
+## Spec 006 (borrador): Catálogo personal (interfaz)
+
+| ID | Resumen | Spec | Estado | Tareas |
+|----|---------|------|--------|--------|
+| FR-006-01 | Página `/catalogo` renderizada en servidor con pestaña Vidrios | 006 | Propuesto | T-005 |
+| FR-006-02 | Líneas agrupadas por línea y mano de obra por tipo de pieza | 006 | Propuesto | T-002, T-005 |
+| FR-006-03 | Edición en línea del precio con lo que devuelve el API | 006 | Propuesto | T-003, T-006 |
+| FR-006-04 | Validar el precio escrito sin llamar al BFF | 006 | Propuesto | T-002, T-006 |
+| FR-006-05 | Interruptor Activo con aviso de partidas sin precio | 006 | Propuesto | T-003, T-006 |
+| FR-006-06 | Restablecer precio base | 006 | Propuesto | T-003, T-007 |
+| FR-006-07 | Eliminar material propio con confirmación | 006 | Propuesto | T-003, T-007 |
+| FR-006-08 | Crear vidrio propio | 006 | Propuesto | T-003, T-007 |
+| FR-006-09 | Crear línea con varios acabados y resultado por acabado | 006 | Propuesto | T-003, T-007 |
+| FR-006-10 | Mensajes de 409 duplicado y límite | 006 | Propuesto | T-003, T-007 |
+| FR-006-11 | Ajuste masivo con confirmación e `Idempotency-Key` | 006 | Propuesto | T-002, T-003, T-008 |
+| FR-006-12 | Releer tras el ajuste masivo, sin calcular | 006 | Propuesto | T-003, T-008 |
+| FR-006-13 | "Actualizar precios" en la cotización | 006 | Propuesto | T-009 |
+| FR-006-14 | Aviso de catálogo base | 006 | Propuesto | T-005 |
+| FR-006-15 | Contador de propios y tope de 200 | 006 | Propuesto | T-005 |
+
+| ID | Resumen | Spec | Estado | Tareas |
+|----|---------|------|--------|--------|
+| NFR-006-01 | BFF con `Origin`, tamaño y `zod` `.strict()` | 006 | Propuesto | T-004 |
+| NFR-006-02 | `private, no-store` en todas las rutas de catálogo | 006 | Propuesto | T-004 |
+| NFR-006-03 | Sin aritmética con precios en el front | 006 | Propuesto | T-006 |
+| NFR-006-04 | Tabla accesible con teclado y lector de pantalla | 006 | Propuesto | T-005 |
+| NFR-006-05 | Tarjetas en móvil con objetivos de 44 px | 006 | Propuesto | T-005 |
+| NFR-006-06 | Optimista solo en Activo, con reversión | 006 | Propuesto | T-006 |
+| NFR-006-07 | `/catalogo` privada con nonce | 006 | Propuesto | T-010 |
+| NFR-006-08 | Aviso "disponible pronto" sin el back 006 | 006 | Propuesto | T-010 |
+
+## Spec 007 (borrador): Compartir por WhatsApp, vista pública y PDF (interfaz)
+
+| ID | Resumen | Spec | Estado | Tareas |
+|----|---------|------|--------|--------|
+| FR-007-01 | Formulario "Datos de mi taller" | 007 | Propuesto | T-004 |
+| FR-007-02 | Marcadores insertables y validación de la plantilla | 007 | Propuesto | T-003, T-004 |
+| FR-007-03 | Guardar perfil y regresar con `volver` interno | 007 | Propuesto | T-004 |
+| FR-007-04 | Ver y editar el nombre del cliente | 007 | Propuesto | T-006 |
+| FR-007-05 | Compartir bloqueado con panel de pendientes y acciones | 007 | Propuesto | T-003, T-006 |
+| FR-007-06 | Panel con los pendientes del 409 del back | 007 | Propuesto | T-006 |
+| FR-007-07 | Crear o actualizar el enlace al abrir el diálogo | 007 | Propuesto | T-007 |
+| FR-007-08 | Mensaje armado con la plantilla y editable | 007 | Propuesto | T-003, T-007 |
+| FR-007-09 | Reagregar el enlace si se borró del mensaje | 007 | Propuesto | T-003, T-007 |
+| FR-007-10 | Abrir WhatsApp con `wa.me` desde el gesto del usuario | 007 | Propuesto | T-003, T-007 |
+| FR-007-11 | Copiar enlace, copiar mensaje y compartir nativo | 007 | Propuesto | T-007 |
+| FR-007-12 | Estado del enlace y "Ver como cliente" | 007 | Propuesto | T-007 |
+| FR-007-13 | Dejar de compartir y generar enlace nuevo | 007 | Propuesto | T-007 |
+| FR-007-14 | Insignia de compartida y aviso de desactualizado | 007 | Propuesto | T-008 |
+| FR-007-15 | Vista pública con el diseño de Corte Limpio | 007 | Propuesto | T-010 |
+| FR-007-16 | Contacto por WhatsApp y llamada al taller | 007 | Propuesto | T-010 |
+| FR-007-17 | 404 uniforme en la vista pública | 007 | Propuesto | T-010 |
+| FR-007-18 | Vista pública en tarjetas y botón fijo en móvil | 007 | Propuesto | T-010 |
+| FR-007-19 | PDF tamaño carta como descarga | 007 | Propuesto | T-012 |
+| FR-007-20 | Diseño membretado del PDF | 007 | Propuesto | T-011 |
+| FR-007-21 | Pie con numeración y leyenda de CFDI | 007 | Propuesto | T-011 |
+| FR-007-22 | Fuentes Inter locales y formato es-MX | 007 | Propuesto | T-011 |
+
+| ID | Resumen | Spec | Estado | Tareas |
+|----|---------|------|--------|--------|
+| NFR-007-01 | Solo BFF y `wa.me`; validación en el BFF | 007 | Propuesto | T-005 |
+| NFR-007-02 | Número y mensaje no salen del navegador | 007 | Propuesto | T-005, T-007 |
+| NFR-007-03 | `/c/*` sin sesión y token validado antes del back | 007 | Propuesto | T-009 |
+| NFR-007-04 | `no-store`, `noindex`, `no-referrer` y CSP en `/c/*` | 007 | Propuesto | T-009, T-012 |
+| NFR-007-05 | Metadatos públicos sin cliente ni importes | 007 | Propuesto | T-010 |
+| NFR-007-06 | Límite de 60 por IP del cliente final en `/c/*` | 007 | Propuesto | T-009 |
+| NFR-007-07 | PDF en Node.js, < 3 s y < 1 MB | 007 | Propuesto | T-012, T-014 |
+| NFR-007-08 | Página y PDF sin recalcular importes | 007 | Propuesto | T-010, T-011 |
+| NFR-007-09 | Diálogo accesible | 007 | Propuesto | T-007 |
+| NFR-007-10 | LCP < 2.5 s y sin errores de axe | 007 | Propuesto | T-010 |
+| NFR-007-11 | Grupos de rutas sin cambiar URLs | 007 | Propuesto | T-002 |
+
+## Spec 008 (borrador): Conversación con imágenes y voz (interfaz)
+
+| ID | Resumen | Spec | Estado | Tareas |
+|----|---------|------|--------|--------|
+| FR-008-01 | Compositor con texto, adjuntar, cámara, dictado y enviar | 008 | Propuesto | T-008 |
+| FR-008-02 | Máximo 3 imágenes por mensaje | 008 | Propuesto | T-002, T-008 |
+| FR-008-03 | Preparar imagen: orientación, 1568 px y JPEG | 008 | Propuesto | T-002, T-006 |
+| FR-008-04 | Error en imágenes ilegibles o pesadas | 008 | Propuesto | T-006, T-008 |
+| FR-008-05 | Subida inmediata con estado por miniatura | 008 | Propuesto | T-006, T-008 |
+| FR-008-06 | Enviar deshabilitado mientras suben | 008 | Propuesto | T-008 |
+| FR-008-07 | Enviar texto e ids y liberar `blob:` | 008 | Propuesto | T-008 |
+| FR-008-08 | Enter según el tipo de dispositivo | 008 | Propuesto | T-008 |
+| FR-008-09 | Borrador inicial con imágenes en `/cotizar` | 008 | Propuesto | T-009 |
+| FR-008-10 | Panel "Seguir cotizando" con historial | 008 | Propuesto | T-010 |
+| FR-008-11 | Burbujas de usuario y copiloto con chips | 008 | Propuesto | T-002, T-010 |
+| FR-008-12 | Indicador del turno en proceso | 008 | Propuesto | T-002, T-010 |
+| FR-008-13 | Resaltar partidas cambiadas y ofrecer deshacer | 008 | Propuesto | T-010 |
+| FR-008-14 | Deshacer con el `PUT` de partidas | 008 | Propuesto | T-011 |
+| FR-008-15 | Contador y tope de 30 turnos | 008 | Propuesto | T-010 |
+| FR-008-16 | Sin compositor en archivadas | 008 | Propuesto | T-010 |
+| FR-008-17 | Error de imagen inválida conservando el texto | 008 | Propuesto | T-011 |
+| FR-008-18 | Conflicto: recargar y conservar el texto | 008 | Propuesto | T-011 |
+| FR-008-19 | Reintento con la misma `Idempotency-Key` | 008 | Propuesto | T-011 |
+| FR-008-20 | Mensajes de 429 y 422 | 008 | Propuesto | T-011 |
+| FR-008-21 | Botón Dictar solo con Web Speech API | 008 | Propuesto | T-007 |
+| FR-008-22 | Aviso de privacidad del dictado la primera vez | 008 | Propuesto | T-007 |
+| FR-008-23 | Reconocimiento `es-MX` con texto provisional | 008 | Propuesto | T-007 |
+| FR-008-24 | Insertar el resultado en el cursor sin enviar | 008 | Propuesto | T-007 |
+| FR-008-25 | Detener al tocar, a los 60 s o al terminar | 008 | Propuesto | T-007 |
+| FR-008-26 | Mensajes por código de error del dictado | 008 | Propuesto | T-002, T-007 |
+
+| ID | Resumen | Spec | Estado | Tareas |
+|----|---------|------|--------|--------|
+| NFR-008-01 | El navegador no habla con S3 | 008 | Propuesto | T-004 |
+| NFR-008-02 | BFF de cargas valida tamaño, tipo y firma | 008 | Propuesto | T-004 |
+| NFR-008-03 | BFF sube a S3 y confirma con 204 | 008 | Propuesto | T-004 |
+| NFR-008-04 | BFF de mensajes con idempotencia, `zod` y 29 s | 008 | Propuesto | T-005 |
+| NFR-008-05 | Nada de texto, imágenes ni audio en el navegador | 008 | Propuesto | T-012 |
+| NFR-008-06 | Micrófono solo en rutas de cotización; `blob:` en `img-src` | 008 | Propuesto | T-003 |
+| NFR-008-07 | Preparación sin bloquear más de 200 ms | 008 | Propuesto | T-006 |
+| NFR-008-08 | Compositor y historial accesibles | 008 | Propuesto | T-008 |
+| NFR-008-09 | Desplazamiento del historial condicionado | 008 | Propuesto | T-010 |
+| NFR-008-10 | Web Speech detrás de un puerto probado con doble | 008 | Propuesto | T-007 |
+| NFR-008-11 | Sin cálculo de importes en el front | 008 | Propuesto | T-011 |
+
 ## Transversales (aplican a toda spec)
 
 Redactados en EARS. Toda spec los hereda (constitución P12, P13 y P14).

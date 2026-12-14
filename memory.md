@@ -49,6 +49,7 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 
 ## Próximas specs
 
+- 006 Catálogo personal (`/catalogo`), 007 Compartir por WhatsApp con vista pública `/c/<token>` y PDF con `@react-pdf/renderer`, y 008 Conversación con imágenes y dictado (Web Speech API). Specs en borrador; cada una se integra después de su contraparte del back. La 007 mueve las rutas a los grupos `(app)` y `(publico)` sin cambiar URLs; la 008 cambia `Permissions-Policy` a `microphone=(self)` solo en rutas de cotización.
 - 002 RAG sobre manuales técnicos (backend en borrador, ADR-0008 del backend). La interfaz mostrará advertencias técnicas con citas por partida y una consulta técnica.
 
 ## Bloqueos y riesgos abiertos
@@ -59,6 +60,7 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 
 ## Bitácora
 
+- 2026-12-13: specs de interfaz 006, 007 y 008 en borrador (spec, plan, tasks y checklist), alineadas con las specs 006 a 008 del backend.
 - 2026-12-13: `feature/005-busqueda-filtros-resumen` (Spec 005 T-001 a T-010, T-013): contrato OpenAPI 0.4.0 sincronizado del backend y tipos regenerados; dominio de filtros y fechas en `America/Mexico_City` (`validarFiltros`, `rangoAtajo`, `nombreMes`, `textoContador`); casos de uso `buscarCotizaciones` y `obtenerResumen` + `AbortSignal` en `http.ts` y gateway MSW; BFF `POST /api/cotizaciones/busquedas` (`Origin`, ≤ 2 KB, `zod` `.strict()`, `private, no-store`, sin registrar cuerpo) y `GET /api/cotizaciones/resumen` + `obtenerResumen` (`server-only`, `no-store`); UI `ResumenCotizaciones` (3 tarjetas-botón), `BarraFiltros` (buscador con debounce 400 ms + panel móvil), `ChipsFiltros`, `EstadoSinResultados`, `useBusquedaCotizaciones` (cancelación con `AbortController`, descarte de respuestas desordenadas, "Seguir buscando", sin `q` en URL ni storage), `useResumen` (refresco al archivar/restaurar) y `/cotizaciones` con `Promise.all` + esqueleto de alto reservado en `loading.tsx`; auditoría T-009 (0 hallazgos) y smoke `tests/smoke/busqueda-filtros.spec.ts`. `lint`, `tsc --noEmit`, `next build` (15 rutas dinámicas `ƒ`) y `test:cobertura` (237 pruebas, 99.60 % líneas/sentencias, 100 % funciones, 96.86 % ramas) en verde.
 - 2026-12-13: PR #15 (`feature/004-mis-cotizaciones`) integrado en `main` (`7cbb843`) y desplegado en AWS Amplify Hosting con CI completo (StrykerJS `91.05 %`) y smoke Playwright en verde ([run 49189090267](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49189090267)).
 

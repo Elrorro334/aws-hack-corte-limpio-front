@@ -17,9 +17,13 @@ Desarrollo guiado por especificaciones (SDD). Cada funcionalidad vive en `specs/
 | 002 | Base de conocimiento de manuales técnicos (RAG) | Pendiente: la spec del backend está en borrador; la de interfaz se crea al aprobarla | Contrato 0.5.0 pendiente |
 | 004 | [Mis cotizaciones (gestor e historial por usuario)](004-mis-cotizaciones/spec.md) | Desplegada (pendiente T-013 E2E) | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (v0.3.0+) |
 | 005 | [Búsqueda, filtros y resumen de cotizaciones](005-busqueda-filtros-resumen/spec.md) | Implementada (en PR, pendiente despliegue y T-012) | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (copia v0.4.0) |
+| 006 | [Catálogo personal de precios, materiales y líneas](006-catalogo-personal/spec.md) | Borrador, después del back 006 | Copia del contrato con la 006 (prevista 0.6.0) |
+| 007 | [Compartir por WhatsApp, vista pública y PDF membretado](007-compartir-cotizacion/spec.md) | Borrador, después del back 007 | Copia del contrato con la 007 (prevista 0.7.0) |
+| 008 | [Cotización conversacional con imágenes y dictado por voz](008-conversacion-imagenes-voz/spec.md) | Borrador, después del back 008 | Copia del contrato con la 008 (prevista 0.8.0) |
 
 ## Candidatas futuras (sin spec todavía)
 
+- Aceptación de la cotización por el cliente final desde la vista pública.
+- Dictado en navegadores sin Web Speech API (transcripción en el back).
+
 - Multi-taller con roles (el inicio de sesión base ya está en la spec 001).
-- Exportación a PDF y envío al cliente.
-- Administración del catálogo de precios.
