@@ -42,10 +42,14 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
   it("CA_008_02_CargaImagenValidaOrdenDeCamposS3YRespondeIdSoloEn204", async () => {
     const cookie = stubProduccionConSesion();
     const ordenClavesS3: string[] = [];
+    let cuerpoEnviadoBack: unknown = null;
+    let archivoS3Nombre: string | null = null;
+    let archivoS3Bytes = 0;
 
     server.use(
-      http.post("https://api.ejemplo.com/v1/cargas/imagenes", () =>
-        HttpResponse.json(
+      http.post("https://api.ejemplo.com/v1/cargas/imagenes", async ({ request }) => {
+        cuerpoEnviadoBack = await request.json();
+        return HttpResponse.json(
           {
             cargas: [
               {
@@ -62,12 +66,16 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
             ],
           },
           { status: 201 },
-        ),
-      ),
+        );
+      }),
       http.post("https://s3.us-east-2.amazonaws.com/bucket-temp", async ({ request }) => {
         const fd = await request.formData();
-        for (const [k] of fd.entries()) {
+        for (const [k, v] of fd.entries()) {
           ordenClavesS3.push(k);
+          if (k === "file" && v instanceof File) {
+            archivoS3Nombre = v.name;
+            archivoS3Bytes = v.size;
+          }
         }
         return new HttpResponse(null, { status: 204 });
       }),
@@ -82,6 +90,7 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
         method: "POST",
         headers: {
           origin: "https://app.ejemplo.com",
+          "content-length": "1600000",
           cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
         },
         body: form,
@@ -91,6 +100,9 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
     expect(res.status).toBe(201);
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await res.json()).toEqual({ id: ULID_1 });
+    expect(cuerpoEnviadoBack).toEqual({ imagenes: [{ tipo: "image/jpeg", bytes: 6 }] });
+    expect(archivoS3Nombre).toBe("imagen");
+    expect(archivoS3Bytes).toBe(6);
     expect(ordenClavesS3).toEqual([
       "key",
       "Content-Type",
@@ -107,31 +119,48 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
       cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
     };
 
-    // Sin Origin -> 403
+    // Sin Origin -> 403 exacto
+    const rSinOrigin = await postCarga(
+      new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+        method: "POST",
+        headers: { cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}` },
+      }),
+    );
+    expect(rSinOrigin.status).toBe(403);
+    expect(await rSinOrigin.json()).toEqual({
+      codigo: "NO_AUTENTICADO",
+      mensaje: "Origen de solicitud no permitido.",
+    });
+
+    // Origin ajeno -> 403
     expect(
       (
         await postCarga(
           new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
             method: "POST",
-            headers: { cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}` },
+            headers: {
+              origin: "https://evil.com",
+              cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+            },
           }),
         )
       ).status,
     ).toBe(403);
 
-    // Content-Length > 1_600_000 -> 400 sin llamar al back
-    expect(
-      (
-        await postCarga(
-          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
-            method: "POST",
-            headers: { ...headers, "content-length": "1700000" },
-          }),
-        )
-      ).status,
-    ).toBe(400);
+    // Content-Length > 1_600_000 -> 400 exacto sin llamar al back
+    const rLen = await postCarga(
+      new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+        method: "POST",
+        headers: { ...headers, "content-length": "1600001" },
+      }),
+    );
+    expect(rLen.status).toBe(400);
+    expect(await rLen.json()).toEqual({
+      codigo: "IMAGEN_INVALIDA",
+      mensaje: "La imagen excede el tamaño máximo permitido (1.5 MB).",
+    });
 
-    // .txt renombrado a .jpg -> 400 IMAGEN_INVALIDA sin llamar al back
+    // .txt renombrado a .jpg -> 400 IMAGEN_INVALIDA exacto sin llamar al back
     const formTxt = new FormData();
     formTxt.append("archivo", new File(["no soy jpeg"], "falsa.jpg", { type: "image/jpeg" }));
     const rFalsa = await postCarga(
@@ -142,7 +171,10 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
       }),
     );
     expect(rFalsa.status).toBe(400);
-    expect((await rFalsa.json()).codigo).toBe("IMAGEN_INVALIDA");
+    expect(await rFalsa.json()).toEqual({
+      codigo: "IMAGEN_INVALIDA",
+      mensaje: "El archivo no corresponde a una imagen válida del formato declarado.",
+    });
 
     // S3 devuelve 403 -> BFF responde 502 sin filtrar URL ni firma
     server.use(
@@ -178,8 +210,12 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
       }),
     );
     expect(rS3Err.status).toBe(502);
-    const bodyErr = JSON.stringify(await rS3Err.json());
-    expect(bodyErr).not.toContain("bucket-temp");
+    const jsonS3Err = await rS3Err.json();
+    expect(jsonS3Err).toEqual({
+      codigo: "COPILOTO_NO_DISPONIBLE",
+      mensaje: "No pudimos guardar la imagen. Intenta de nuevo.",
+    });
+    expect(JSON.stringify(jsonS3Err)).not.toContain("bucket-temp");
   });
 
   it("cargaImagen_CubreValidacionesDeArchivoErroresDelBackYRedS3", async () => {
@@ -201,35 +237,37 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
       ).status,
     ).toBe(401);
 
-    // Body que no es multipart -> 400
-    expect(
-      (
-        await postCarga(
-          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
-            method: "POST",
-            headers: { ...headers, "content-type": "application/json" },
-            body: "{}",
-          }),
-        )
-      ).status,
-    ).toBe(400);
+    // Body que no es multipart -> 400 exacto
+    const rNoMulti = await postCarga(
+      new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
+    expect(rNoMulti.status).toBe(400);
+    expect(await rNoMulti.json()).toEqual({
+      codigo: "IMAGEN_INVALIDA",
+      mensaje: "La solicitud debe enviarse como multipart/form-data con una imagen.",
+    });
 
-    // 0 archivos -> 400
+    // 0 archivos (solo texto) -> 400 exacto
     const formVacio = new FormData();
     formVacio.append("campo", "texto");
-    expect(
-      (
-        await postCarga(
-          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
-            method: "POST",
-            headers,
-            body: formVacio,
-          }),
-        )
-      ).status,
-    ).toBe(400);
+    const rCeroArch = await postCarga(
+      new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+        method: "POST",
+        headers,
+        body: formVacio,
+      }),
+    );
+    expect(rCeroArch.status).toBe(400);
+    expect(await rCeroArch.json()).toEqual({
+      codigo: "IMAGEN_INVALIDA",
+      mensaje: "Envía exactamente una imagen por solicitud.",
+    });
 
-    // 2 archivos -> 400
+    // 2 archivos -> 400 exacto
     const bytesJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
     const formDos = new FormData();
     formDos.append("a", new File([bytesJpeg], "a.jpg", { type: "image/jpeg" }));
@@ -246,54 +284,94 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
       ).status,
     ).toBe(400);
 
-    // Tipo MIME no permitido -> 400
+    // Tipo MIME no permitido -> 400 exacto
     const formGif = new FormData();
     formGif.append("a", new File([bytesJpeg], "a.gif", { type: "image/gif" }));
-    expect(
-      (
-        await postCarga(
-          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
-            method: "POST",
-            headers,
-            body: formGif,
-          }),
-        )
-      ).status,
-    ).toBe(400);
+    const rGif = await postCarga(
+      new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+        method: "POST",
+        headers,
+        body: formGif,
+      }),
+    );
+    expect(rGif.status).toBe(400);
+    expect(await rGif.json()).toEqual({
+      codigo: "IMAGEN_INVALIDA",
+      mensaje: "Solo se permiten imágenes JPEG, PNG o WebP.",
+    });
 
-    // Archivo vacío (0 bytes) -> 400
+    // Archivo vacío (0 bytes) -> 400 exacto
     const formCero = new FormData();
     formCero.append("a", new File([], "vacio.jpg", { type: "image/jpeg" }));
-    expect(
-      (
-        await postCarga(
-          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
-            method: "POST",
-            headers,
-            body: formCero,
-          }),
-        )
-      ).status,
-    ).toBe(400);
+    const rCeroBytes = await postCarga(
+      new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+        method: "POST",
+        headers,
+        body: formCero,
+      }),
+    );
+    expect(rCeroBytes.status).toBe(400);
+    expect(await rCeroBytes.json()).toEqual({
+      codigo: "IMAGEN_INVALIDA",
+      mensaje: "La imagen debe pesar entre 1 byte y 1.5 MB.",
+    });
 
-    // Archivo > 1.5 MB -> 400
+    // Archivo > 1.5 MB -> 400 exacto
     const grande = new Uint8Array(1_572_865);
     grande[0] = 0xff;
     grande[1] = 0xd8;
     grande[2] = 0xff;
     const formGrande = new FormData();
     formGrande.append("a", new File([grande], "grande.jpg", { type: "image/jpeg" }));
+    const rGrande = await postCarga(
+      new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+        method: "POST",
+        headers,
+        body: formGrande,
+      }),
+    );
+    expect(rGrande.status).toBe(400);
+    expect(await rGrande.json()).toEqual({
+      codigo: "IMAGEN_INVALIDA",
+      mensaje: "La imagen debe pesar entre 1 byte y 1.5 MB.",
+    });
+
+    // Archivo de tamaño exacto 1.5 MB (1_572_864 bytes) SÍ pasa validación
+    const exacto = new Uint8Array(1_572_864);
+    exacto[0] = 0xff;
+    exacto[1] = 0xd8;
+    exacto[2] = 0xff;
+    server.use(
+      http.post("https://api.ejemplo.com/v1/cargas/imagenes", () =>
+        HttpResponse.json(
+          {
+            cargas: [
+              {
+                id: ULID_1,
+                url: "https://s3.us-east-2.amazonaws.com/bucket-temp",
+                campos: { key: "k" },
+                expiraEn: "2026-12-13T19:00:00Z",
+              },
+            ],
+          },
+          { status: 201 },
+        ),
+      ),
+      http.post("https://s3.us-east-2.amazonaws.com/bucket-temp", () => new HttpResponse(null, { status: 204 })),
+    );
+    const formExacto = new FormData();
+    formExacto.append("a", new File([exacto], "exacto.jpg", { type: "image/jpeg" }));
     expect(
       (
         await postCarga(
           new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
             method: "POST",
             headers,
-            body: formGrande,
+            body: formExacto,
           }),
         )
       ).status,
-    ).toBe(400);
+    ).toBe(201);
 
     // Backend devuelve 429 -> propaga error sin caché
     server.use(
@@ -316,27 +394,34 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
     expect(rBackErr.status).toBe(429);
     expect(rBackErr.headers.get("Retry-After")).toBe("10");
 
-    // Backend devuelve 201 sin cargas[0] -> 503
-    server.use(
-      http.post("https://api.ejemplo.com/v1/cargas/imagenes", () =>
-        HttpResponse.json({ cargas: [] }, { status: 201 }),
-      ),
-    );
-    const formOk2 = new FormData();
-    formOk2.append("a", new File([bytesJpeg], "a.jpg", { type: "image/jpeg" }));
-    expect(
-      (
-        await postCarga(
-          new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
-            method: "POST",
-            headers,
-            body: formOk2,
-          }),
-        )
-      ).status,
-    ).toBe(503);
+    // Backend devuelve 201 con firma incompleta (sin cargas, sin url, sin campos) -> 503 exacto
+    for (const respFirma of [
+      { cargas: [] },
+      { cargas: [{ id: ULID_1, campos: { key: "k" } }] },
+      { cargas: [{ id: ULID_1, url: "https://s3.us-east-2.amazonaws.com/b" }] },
+    ]) {
+      server.use(
+        http.post("https://api.ejemplo.com/v1/cargas/imagenes", () =>
+          HttpResponse.json(respFirma, { status: 201 }),
+        ),
+      );
+      const formOk2 = new FormData();
+      formOk2.append("a", new File([bytesJpeg], "a.jpg", { type: "image/jpeg" }));
+      const r503Firma = await postCarga(
+        new NextRequest("https://app.ejemplo.com/api/cargas/imagenes", {
+          method: "POST",
+          headers,
+          body: formOk2,
+        }),
+      );
+      expect(r503Firma.status).toBe(503);
+      expect(await r503Firma.json()).toEqual({
+        codigo: "COPILOTO_NO_DISPONIBLE",
+        mensaje: "No pudimos preparar la subida de la imagen. Intenta de nuevo.",
+      });
+    }
 
-    // S3 falla con error de red -> 503
+    // S3 falla con error de red -> 503 exacto
     server.use(
       http.post("https://api.ejemplo.com/v1/cargas/imagenes", () =>
         HttpResponse.json(
@@ -365,6 +450,10 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
       }),
     );
     expect(rS3Red.status).toBe(503);
+    expect(await rS3Red.json()).toEqual({
+      codigo: "COPILOTO_NO_DISPONIBLE",
+      mensaje: "La subida de la imagen tardó demasiado. Intenta de nuevo.",
+    });
   });
 
   it("mensajes_ValidaOrigenSesionUlidCamposExtraYDuplicados", async () => {
@@ -424,19 +513,68 @@ describe("BFF cargas de imágenes y mensajes (Spec 008 T-004, T-005, CA-008-02)"
       ).status,
     ).toBe(401);
 
-    // POST con ULID inválido -> 400
+    // POST con ULID/UUID con prefijo o sufijo (anclaje regex) -> 400
+    for (const idMalo of ["mal-id", `X${ULID_1}`, `${ULID_1}X`]) {
+      expect(
+        (
+          await postMensajes(
+            new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${idMalo}/mensajes`, {
+              method: "POST",
+              headers: { ...headersBase, "Idempotency-Key": UUID_OK },
+              body: JSON.stringify({ texto: "hola" }),
+            }),
+            { params: Promise.resolve({ id: idMalo }) },
+          )
+        ).status,
+      ).toBe(400);
+    }
+    for (const uuidMalo of [`X${UUID_OK}`, `${UUID_OK}X`]) {
+      expect(
+        (
+          await postMensajes(
+            new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID_1}/mensajes`, {
+              method: "POST",
+              headers: { ...headersBase, "Idempotency-Key": uuidMalo },
+              body: JSON.stringify({ texto: "hola" }),
+            }),
+            { params: Promise.resolve({ id: ULID_1 }) },
+          )
+        ).status,
+      ).toBe(400);
+    }
+
+    // POST con imagenes vacío [] y sin texto -> 400
     expect(
       (
         await postMensajes(
-          new NextRequest("https://app.ejemplo.com/api/cotizaciones/mal-id/mensajes", {
+          new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID_1}/mensajes`, {
             method: "POST",
             headers: { ...headersBase, "Idempotency-Key": UUID_OK },
-            body: JSON.stringify({ texto: "hola" }),
+            body: JSON.stringify({ imagenes: [] }),
           }),
-          { params: Promise.resolve({ id: "mal-id" }) },
+          { params: Promise.resolve({ id: ULID_1 }) },
         )
       ).status,
     ).toBe(400);
+
+    // POST solo con imagen válida (sin texto) -> 200
+    server.use(
+      http.post(`https://api.ejemplo.com/v1/cotizaciones/${ULID_1}/mensajes`, () =>
+        HttpResponse.json({ cotizacion: { id: ULID_1 }, mensaje: { turno: 2 } }),
+      ),
+    );
+    expect(
+      (
+        await postMensajes(
+          new NextRequest(`https://app.ejemplo.com/api/cotizaciones/${ULID_1}/mensajes`, {
+            method: "POST",
+            headers: { ...headersBase, "Idempotency-Key": UUID_OK },
+            body: JSON.stringify({ imagenes: [ULID_2] }),
+          }),
+          { params: Promise.resolve({ id: ULID_1 }) },
+        )
+      ).status,
+    ).toBe(200);
 
     // POST con imágenes duplicadas -> 400
     expect(

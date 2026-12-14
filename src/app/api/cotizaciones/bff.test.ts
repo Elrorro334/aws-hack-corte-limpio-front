@@ -343,6 +343,7 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
       "no-arreglo",
       [ULID_A, ULID_B, ULID_C, ULID_D],
       ["no-ulid"],
+      [123],
       [ULID_A, ULID_A],
     ]) {
       const rImg = await generarBorradorPost(
@@ -357,7 +358,11 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
         }),
       );
       expect(rImg.status).toBe(400);
-      expect((await rImg.json()).codigo).toBe("DESCRIPCION_INVALIDA");
+      expect(rImg.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(await rImg.json()).toEqual({
+        codigo: "DESCRIPCION_INVALIDA",
+        mensaje: "Adjunta hasta 3 imágenes válidas.",
+      });
     }
 
     let cuerpoConImg: unknown = null;
@@ -375,11 +380,11 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
           cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
           "Idempotency-Key": "idem-img-ok",
         },
-        body: JSON.stringify({ descripcion: "", imagenes: [ULID_A, ULID_B] }),
+        body: JSON.stringify({ descripcion: "", imagenes: [ULID_A, ULID_B, ULID_C] }),
       }),
     );
     expect(rImgOk.status).toBe(201);
-    expect(cuerpoConImg).toEqual({ descripcion: "", imagenes: [ULID_A, ULID_B] });
+    expect(cuerpoConImg).toEqual({ descripcion: "", imagenes: [ULID_A, ULID_B, ULID_C] });
   });
 
   it("obtenerYActualizarCotizacion_Maneja401_400_y_NoStore", async () => {

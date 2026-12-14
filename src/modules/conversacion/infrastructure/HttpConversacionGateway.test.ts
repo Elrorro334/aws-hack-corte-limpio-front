@@ -39,15 +39,25 @@ describe("conversacion/infrastructure gateways y preparador (Spec 008 T-006)", (
     );
 
     let keyRecibida: string | null = null;
+    let contentTypeRecibido: string | null = null;
+    let archivoSubidoNombre: string | null = null;
+    const cuerposPost: unknown[] = [];
+
     server.use(
-      http.post("http://localhost/api/cargas/imagenes", () =>
-        HttpResponse.json({ id: ID }, { status: 201 }),
-      ),
-      http.get(`http://localhost/api/cotizaciones/${ID}/mensajes`, () =>
-        HttpResponse.json({ turnos: [], maximoTurnos: 30 }),
-      ),
-      http.post(`http://localhost/api/cotizaciones/${ID}/mensajes`, ({ request }) => {
+      http.post("http://localhost/api/cargas/imagenes", async ({ request }) => {
+        const fd = await request.formData();
+        const file = fd.get("archivo");
+        archivoSubidoNombre = file instanceof File ? file.name : null;
+        return HttpResponse.json({ id: ID }, { status: 201 });
+      }),
+      http.get(`http://localhost/api/cotizaciones/${ID}/mensajes`, ({ request }) => {
+        expect(request.method).toBe("GET");
+        return HttpResponse.json({ turnos: [], maximoTurnos: 30 });
+      }),
+      http.post(`http://localhost/api/cotizaciones/${ID}/mensajes`, async ({ request }) => {
         keyRecibida = request.headers.get("Idempotency-Key");
+        contentTypeRecibido = request.headers.get("Content-Type");
+        cuerposPost.push(await request.json());
         return HttpResponse.json({
           cotizacion: { id: ID },
           mensaje: {
@@ -64,24 +74,62 @@ describe("conversacion/infrastructure gateways y preparador (Spec 008 T-006)", (
 
     const subida = await casos.subirImagen(new Blob([new Uint8Array([0xff, 0xd8, 0xff])]));
     expect(subida).toEqual({ ok: true, valor: { id: ID } });
+    expect(archivoSubidoNombre).toBe("imagen.jpg");
 
     const lista = await casos.listarMensajes(ID);
     expect(lista).toEqual({ ok: true, valor: { turnos: [], maximoTurnos: 30 } });
 
-    // Validaciones locales de casosUso antes de llamar al gateway
-    expect((await casos.enviarMensaje(ID, { texto: "   ", idempotencyKey: UUID })).ok).toBe(false);
+    // Validaciones locales de casosUso con código y mensaje exactos
+    expect(await casos.enviarMensaje(ID, { texto: "   ", idempotencyKey: UUID })).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "Escribe un mensaje o adjunta al menos una imagen.",
+      },
+    });
+    expect(await casos.enviarMensaje(ID, { idempotencyKey: UUID })).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "Escribe un mensaje o adjunta al menos una imagen.",
+      },
+    });
     expect(
-      (await casos.enviarMensaje(ID, { texto: "x".repeat(2001), idempotencyKey: UUID })).ok,
-    ).toBe(false);
+      await casos.enviarMensaje(ID, { texto: "x".repeat(2001), idempotencyKey: UUID }),
+    ).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "El mensaje no puede superar 2000 caracteres.",
+      },
+    });
     expect(
-      (
-        await casos.enviarMensaje(ID, {
-          imagenes: [ID, ID, ID, ID],
-          idempotencyKey: UUID,
-        })
-      ).ok,
-    ).toBe(false);
+      await casos.enviarMensaje(ID, { imagenes: [ID, ID, ID, ID], idempotencyKey: UUID }),
+    ).toEqual({
+      ok: false,
+      error: {
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "Puedes adjuntar hasta 3 imágenes por mensaje.",
+      },
+    });
 
+    // Solo texto (exactamente 2000 chars) omite clave `imagenes`
+    const soloTexto = await casos.enviarMensaje(ID, {
+      texto: `  ${"a".repeat(2000)}  `,
+      idempotencyKey: UUID,
+    });
+    expect(soloTexto.ok).toBe(true);
+    expect(cuerposPost[0]).toEqual({ texto: "a".repeat(2000) });
+
+    // Solo imágenes (exactamente 3) omite clave `texto`
+    const soloImgs = await casos.enviarMensaje(ID, {
+      imagenes: [ID, ID, ID],
+      idempotencyKey: UUID,
+    });
+    expect(soloImgs.ok).toBe(true);
+    expect(cuerposPost[1]).toEqual({ imagenes: [ID, ID, ID] });
+
+    // Ambos texto e imágenes
     const enviado = await casos.enviarMensaje(ID, {
       texto: "Agrega cancel",
       imagenes: [ID],
@@ -89,25 +137,30 @@ describe("conversacion/infrastructure gateways y preparador (Spec 008 T-006)", (
     });
     expect(enviado.ok).toBe(true);
     expect(keyRecibida).toBe(UUID);
+    expect(contentTypeRecibido).toBe("application/json");
+    expect(cuerposPost[2]).toEqual({ texto: "Agrega cancel", imagenes: [ID] });
   });
 
   it("PreparadorImagenCanvas_UsaOffscreenCanvasYCierraBitmap", async () => {
     const closeSpy = vi.fn();
     const fillRect = vi.fn();
     const drawImage = vi.fn();
+    const ctxTipos: string[] = [];
     const convertToBlob = vi
       .fn()
-      .mockResolvedValueOnce(new Blob([new Uint8Array(2_000_000)], { type: "image/jpeg" }))
-      .mockResolvedValueOnce(new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }));
+      .mockResolvedValueOnce(new Blob([new Uint8Array(1_572_865)], { type: "image/jpeg" }))
+      .mockResolvedValueOnce(new Blob([], { type: "image/jpeg" }))
+      .mockResolvedValueOnce(new Blob([new Uint8Array(1_572_864)], { type: "image/jpeg" }));
 
     const origCreate = globalThis.createImageBitmap;
     const origOffscreen = globalThis.OffscreenCanvas;
 
-    globalThis.createImageBitmap = vi.fn(async () => ({
+    const createBitmapSpy = vi.fn(async () => ({
       width: 4032,
       height: 3024,
       close: closeSpy,
-    })) as unknown as typeof createImageBitmap;
+    }));
+    globalThis.createImageBitmap = createBitmapSpy as unknown as typeof createImageBitmap;
 
     globalThis.OffscreenCanvas = class {
       width: number;
@@ -116,7 +169,8 @@ describe("conversacion/infrastructure gateways y preparador (Spec 008 T-006)", (
         this.width = w;
         this.height = h;
       }
-      getContext() {
+      getContext(tipo: string) {
+        ctxTipos.push(tipo);
         return { fillStyle: "", fillRect, drawImage };
       }
       convertToBlob = convertToBlob;
@@ -128,22 +182,47 @@ describe("conversacion/infrastructure gateways y preparador (Spec 008 T-006)", (
         new File([new Uint8Array([0xff, 0xd8, 0xff])], "foto.jpg", { type: "image/jpeg" }),
       );
       expect(res.ok).toBe(true);
+      expect(createBitmapSpy).toHaveBeenCalledWith(expect.any(File), {
+        imageOrientation: "from-image",
+      });
+      expect(ctxTipos).toEqual(["2d", "2d", "2d"]);
       expect(closeSpy).toHaveBeenCalledTimes(1);
       expect(fillRect).toHaveBeenCalledWith(0, 0, 1568, 1176);
       expect(convertToBlob).toHaveBeenNthCalledWith(1, { type: "image/jpeg", quality: 0.85 });
       expect(convertToBlob).toHaveBeenNthCalledWith(2, { type: "image/jpeg", quality: 0.7 });
+      expect(convertToBlob).toHaveBeenNthCalledWith(3, { type: "image/jpeg", quality: 0.55 });
 
-      // Si falla createImageBitmap (ej. HEIC no soportado) devuelve error claro
+      // Alto 0 -> IMAGEN_INVALIDA exacto
+      globalThis.createImageBitmap = vi.fn(async () => ({
+        width: 100,
+        height: 0,
+        close: vi.fn(),
+      })) as unknown as typeof createImageBitmap;
+      expect(
+        await preparador.preparar(
+          new File([new Uint8Array([0xff, 0xd8, 0xff])], "cero.jpg", { type: "image/jpeg" }),
+        ),
+      ).toEqual({
+        ok: false,
+        error: {
+          codigo: "IMAGEN_INVALIDA",
+          mensaje: "No pudimos usar esta imagen. Prueba con otra foto o una captura de pantalla",
+        },
+      });
+
+      // Si falla createImageBitmap (ej. HEIC no soportado) devuelve error exacto
       globalThis.createImageBitmap = vi.fn(async () => {
         throw new Error("Unsupported");
       }) as unknown as typeof createImageBitmap;
-      const err = await preparador.preparar(
-        new File(["heic"], "foto.heic", { type: "image/heic" }),
-      );
-      expect(err.ok).toBe(false);
-      if (!err.ok) {
-        expect(err.error.mensaje).toContain("No pudimos usar esta imagen");
-      }
+      expect(
+        await preparador.preparar(new File(["heic"], "foto.heic", { type: "image/heic" })),
+      ).toEqual({
+        ok: false,
+        error: {
+          codigo: "IMAGEN_INVALIDA",
+          mensaje: "No pudimos usar esta imagen. Prueba con otra foto o una captura de pantalla",
+        },
+      });
     } finally {
       globalThis.createImageBitmap = origCreate;
       globalThis.OffscreenCanvas = origOffscreen;

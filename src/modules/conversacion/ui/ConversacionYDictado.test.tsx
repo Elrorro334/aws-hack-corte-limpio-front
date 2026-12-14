@@ -374,9 +374,15 @@ describe("Conversación, imágenes y dictado por voz (CA-008-01..09)", () => {
 
       instanciaCreada?.onresult?.({
         resultIndex: 0,
-        results: [{ isFinal: true, 0: { transcript: "dos ventanas" } }],
+        results: [
+          { isFinal: true, 0: { transcript: "dos ventanas" } },
+          { isFinal: false, 0: { transcript: "" } },
+          { isFinal: false, 0: { transcript: "corredizas" } },
+        ],
       });
-      expect(onResultado).toHaveBeenCalledWith({ texto: "dos ventanas", esFinal: true });
+      expect(onResultado).toHaveBeenCalledTimes(2);
+      expect(onResultado).toHaveBeenNthCalledWith(1, { texto: "dos ventanas", esFinal: true });
+      expect(onResultado).toHaveBeenNthCalledWith(2, { texto: "corredizas", esFinal: false });
 
       instanciaCreada?.onerror?.({ error: "network" });
       expect(onError).toHaveBeenCalledWith("network");
@@ -386,6 +392,16 @@ describe("Conversación, imágenes y dictado por voz (CA-008-01..09)", () => {
 
       instanciaCreada?.onend?.();
       expect(onFin).toHaveBeenCalledTimes(1);
+      // detener() sin instancia activa es seguro
+      conSoporte.detener();
+      expect(stopSpy).toHaveBeenCalledTimes(1);
+
+      // Si start() lanza excepción, reporta "start-error"
+      instanciaCreada.start = () => {
+        throw new Error("boom");
+      };
+      conSoporte.iniciar({ onResultado, onError, onFin });
+      expect(onError).toHaveBeenCalledWith("start-error");
     } finally {
       win.SpeechRecognition = origStd;
       win.webkitSpeechRecognition = origWebkit;
@@ -457,17 +473,24 @@ describe("Conversación, imágenes y dictado por voz (CA-008-01..09)", () => {
       const rSinCtx = await prep.preparar(archivo);
       expect(rSinCtx.ok).toBe(false);
 
-      // Fallback a document.createElement("canvas") cuando OffscreenCanvas no existe
+      // Fallback a document.createElement("canvas") cuando OffscreenCanvas no existe (sin contexto y con contexto)
       delete glob.OffscreenCanvas;
       const origCreate = document.createElement.bind(document);
+      const getCtxHtml = vi
+        .fn()
+        .mockReturnValueOnce(null)
+        .mockReturnValue({ fillStyle: "", fillRect: vi.fn(), drawImage: vi.fn() });
+      const toBlobTipos: string[] = [];
       vi.spyOn(document, "createElement").mockImplementation(((tag: string) => {
         if (tag === "canvas") {
           return {
             width: 0,
             height: 0,
-            getContext: () => ({ fillStyle: "", fillRect: vi.fn(), drawImage: vi.fn() }),
-            toBlob: (cb: (b: Blob | null) => void) =>
-              cb(new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" })),
+            getContext: getCtxHtml,
+            toBlob: (cb: (b: Blob | null) => void, tipo: string) => {
+              toBlobTipos.push(tipo);
+              cb(new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }));
+            },
           } as unknown as HTMLCanvasElement;
         }
         return origCreate(tag);
@@ -475,6 +498,8 @@ describe("Conversación, imágenes y dictado por voz (CA-008-01..09)", () => {
 
       const rHtml = await prep.preparar(archivo);
       expect(rHtml.ok).toBe(true);
+      expect(getCtxHtml).toHaveBeenCalledWith("2d");
+      expect(toBlobTipos).toEqual(["image/jpeg"]);
 
       // Error al decodificar -> catch IMAGEN_INVALIDA
       glob.createImageBitmap = vi.fn(async () => {
@@ -567,6 +592,31 @@ describe("Conversación, imágenes y dictado por voz (CA-008-01..09)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Dictar mensaje" }));
     expect(dobleVoz.detenerSpy).toHaveBeenCalledTimes(1);
+
+    // En dispositivo táctil: aparece botón Cámara y Enter NO envía
+    const origTouch = navigator.maxTouchPoints;
+    Object.defineProperty(navigator, "maxTouchPoints", { value: 1, configurable: true });
+    try {
+      const onEnviarTactil = vi.fn();
+      const { container } = render(
+        <Compositor
+          texto="Texto tactil"
+          onCambiarTexto={vi.fn()}
+          onEnviar={onEnviarTactil}
+          preparador={{ preparar: prepararMock }}
+          cargasGateway={{ subirImagen: subirMock }}
+          reconocedor={crearDobleVoz(false).reconocedor}
+        />,
+      );
+      expect(screen.getByRole("button", { name: "Tomar foto" })).toBeInTheDocument();
+      const inputCam = screen.getByLabelText("Tomar foto con cámara") as HTMLInputElement;
+      expect(inputCam).toHaveAttribute("capture", "environment");
+      const textareas = container.querySelectorAll("textarea");
+      fireEvent.keyDown(textareas[textareas.length - 1], { key: "Enter", shiftKey: false });
+      expect(onEnviarTactil).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(navigator, "maxTouchPoints", { value: origTouch, configurable: true });
+    }
   });
 
   it("PanelConversacion_ArchivadaConflictoContenidoEImagenInvalida", async () => {

@@ -26,17 +26,3 @@ export const ESQUEMA_ENVIAR_MENSAJE = z
       (datos.imagenes !== undefined && datos.imagenes.length > 0),
     "Envía un texto o al menos una imagen.",
   );
-
-export const ESQUEMA_BORRADOR_CON_IMAGENES = z
-  .object({
-    descripcion: z.string().max(2000),
-    cliente: z.string().max(120).optional(),
-    imagenes: listaImagenesUnicas.optional(),
-  })
-  .strict()
-  .refine(
-    (datos) =>
-      datos.descripcion.trim().length > 0 ||
-      (datos.imagenes !== undefined && datos.imagenes.length > 0),
-    "Describe el trabajo o adjunta al menos una imagen.",
-  );
