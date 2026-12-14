@@ -8,42 +8,42 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
-| FR-001-01 | Formulario de descripción en `/cotizar` | 001 | Propuesto | T-013 |
-| FR-001-02 | Generar borrador y navegar a la cotización | 001 | Propuesto | T-009, T-010, T-013 |
-| FR-001-03 | Indicador de progreso y botón deshabilitado | 001 | Propuesto | T-013 |
-| FR-001-04 | Mostrar partidas con medidas, materiales, estado e importe | 001 | Propuesto | T-008, T-015 |
-| FR-001-05 | Resaltar partidas incompletas con preguntas | 001 | Propuesto | T-017, T-018 |
-| FR-001-06 | Resaltar partidas sin precio con materiales faltantes | 001 | Propuesto | T-017 |
-| FR-001-07 | Guardar partidas editadas y mostrar recálculo | 001 | Propuesto | T-009, T-010, T-018 |
-| FR-001-08 | Mostrar totales del API sin recalcular | 001 | Propuesto | T-008, T-015 |
-| FR-001-09 | Cargar cotización por ruta | 001 | Propuesto | T-009, T-010, T-015 |
-| FR-001-10 | Página de no encontrada | 001 | Propuesto | T-016 |
-| FR-001-11 | Manejo de 503 con reintento | 001 | Propuesto | T-007, T-014 |
-| FR-001-12 | Manejo de 400 junto al campo | 001 | Propuesto | T-007, T-014 |
-| FR-001-13 | Redirección a inicio de sesión y regreso | 001 | Propuesto | T-022, T-023 |
-| FR-001-14 | Cerrar sesión con revocación | 001 | Propuesto | T-023, T-028 |
-| FR-001-15 | Renovación de sesión ante 401 | 001 | Propuesto | T-023, T-028 |
-| FR-001-16 | Manejo de 422 | 001 | Propuesto | T-028 |
-| FR-001-17 | Manejo de 429 con `Retry-After` | 001 | Propuesto | T-028 |
-| FR-001-18 | `Idempotency-Key` por intento | 001 | Propuesto | T-010 |
+| FR-001-01 | Formulario de descripción en `/cotizar` | 001 | Verificado | T-013 |
+| FR-001-02 | Generar borrador y navegar a la cotización | 001 | Verificado | T-009, T-010, T-013 |
+| FR-001-03 | Indicador de progreso y botón deshabilitado | 001 | Verificado | T-013 |
+| FR-001-04 | Mostrar partidas con medidas, materiales, estado e importe | 001 | Verificado | T-008, T-015 |
+| FR-001-05 | Resaltar partidas incompletas con preguntas | 001 | Verificado | T-017, T-018 |
+| FR-001-06 | Resaltar partidas sin precio con materiales faltantes | 001 | Verificado | T-017 |
+| FR-001-07 | Guardar partidas editadas y mostrar recálculo | 001 | Verificado | T-009, T-010, T-018 |
+| FR-001-08 | Mostrar totales del API sin recalcular | 001 | Verificado | T-008, T-015 |
+| FR-001-09 | Cargar cotización por ruta | 001 | Verificado | T-009, T-010, T-015 |
+| FR-001-10 | Página de no encontrada | 001 | Verificado | T-016 |
+| FR-001-11 | Manejo de 503 con reintento | 001 | Verificado | T-007, T-014 |
+| FR-001-12 | Manejo de 400 junto al campo | 001 | Verificado | T-007, T-014 |
+| FR-001-13 | Redirección a inicio de sesión y regreso | 001 | Verificado | T-022, T-023 |
+| FR-001-14 | Cerrar sesión con revocación | 001 | Verificado | T-023, T-028 |
+| FR-001-15 | Renovación de sesión ante 401 | 001 | Verificado | T-023, T-028 |
+| FR-001-16 | Manejo de 422 | 001 | Verificado | T-028 |
+| FR-001-17 | Manejo de 429 con `Retry-After` | 001 | Verificado | T-028 |
+| FR-001-18 | `Idempotency-Key` por intento | 001 | Verificado | T-010 |
 
 ## No funcionales
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
-| NFR-001-01 | Navegador solo habla con el BFF; URL del backend en `API_BASE_URL` | 001 | Propuesto | T-005, T-021, T-024 |
-| NFR-001-02 | Solo modo claro | 001 | Propuesto | T-001, T-004 |
-| NFR-001-03 | Usable desde 360 px | 001 | Propuesto | T-012 |
-| NFR-001-04 | Validación de longitud en cliente | 001 | Propuesto | T-008, T-013 |
-| NFR-001-05 | Tipos derivados del contrato | 001 | Propuesto | T-006 |
-| NFR-001-06 | Contraste WCAG AA y etiquetas | 001 | Propuesto | T-004, T-019 |
-| NFR-001-07 | Despliegue en Amplify `us-east-2` | 001 | Propuesto | T-020 |
-| NFR-001-08 | Timeout de 20 s con reintento | 001 | Propuesto | T-010 |
-| NFR-001-09 | Tokens solo en cookies `__Host-` httpOnly | 001 | Propuesto | T-023 |
-| NFR-001-10 | CSP con nonce y encabezados de seguridad | 001 | Propuesto | T-022 |
-| NFR-001-11 | 403 por `Origin` ajeno | 001 | Propuesto | T-025 |
-| NFR-001-12 | Catálogo cacheado 5 min; cotizaciones `no-store` | 001 | Propuesto | T-025, T-026 |
-| NFR-001-13 | Cumplir los NFR transversales | 001 | Propuesto | T-031 |
+| NFR-001-01 | Navegador solo habla con el BFF; URL del backend en `API_BASE_URL` | 001 | Verificado | T-005, T-021, T-024 |
+| NFR-001-02 | Solo modo claro | 001 | Verificado | T-001, T-004 |
+| NFR-001-03 | Usable desde 360 px | 001 | Verificado | T-012 |
+| NFR-001-04 | Validación de longitud en cliente | 001 | Verificado | T-008, T-013 |
+| NFR-001-05 | Tipos derivados del contrato | 001 | Verificado | T-006 |
+| NFR-001-06 | Contraste WCAG AA y etiquetas | 001 | Verificado | T-004, T-019 |
+| NFR-001-07 | Despliegue en Amplify `us-east-2` | 001 | Verificado | T-020 |
+| NFR-001-08 | Timeout de 20 s con reintento | 001 | Verificado | T-010 |
+| NFR-001-09 | Tokens solo en cookies `__Host-` httpOnly | 001 | Verificado | T-023 |
+| NFR-001-10 | CSP con nonce y encabezados de seguridad | 001 | Verificado | T-022 |
+| NFR-001-11 | 403 por `Origin` ajeno | 001 | Verificado | T-025 |
+| NFR-001-12 | Catálogo cacheado 5 min; cotizaciones `no-store` | 001 | Verificado | T-025, T-026 |
+| NFR-001-13 | Cumplir los NFR transversales | 001 | Verificado | T-031 |
 
 ## Spec 004 (borrador)
 
