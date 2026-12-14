@@ -2,8 +2,10 @@ import type { components } from "@/shared/infrastructure/api/tipos";
 import type {
   Cotizacion,
   MaterialCatalogo,
+  PaginaCotizaciones,
   Partida,
   PartidaEntrada,
+  ResumenCotizacion,
 } from "../domain/modelos";
 
 export type CotizacionDto = components["schemas"]["Cotizacion"];
@@ -11,6 +13,8 @@ export type PartidaDto = components["schemas"]["Partida"];
 export type PartidaEntradaDto = components["schemas"]["PartidaEntrada"];
 export type CatalogoDto = components["schemas"]["Catalogo"];
 export type MaterialDto = components["schemas"]["Material"];
+export type ResumenCotizacionDto = components["schemas"]["ResumenCotizacion"];
+export type ListaCotizacionesDto = components["schemas"]["ListaCotizaciones"];
 
 export function mapearPartida(dto: PartidaDto): Partida {
   return {
@@ -42,6 +46,31 @@ export function mapearCotizacion(dto: CotizacionDto): Cotizacion {
     totales: { ...dto.totales },
     creadaEn: dto.creadaEn,
     actualizadaEn: dto.actualizadaEn ?? null,
+    archivada: dto.archivada ?? false,
+    archivadaEn: dto.archivadaEn ?? null,
+  };
+}
+
+export function mapearResumenCotizacion(dto: ResumenCotizacionDto): ResumenCotizacion {
+  return {
+    id: dto.id,
+    cliente: dto.cliente ?? null,
+    descripcionCorta: dto.descripcionCorta,
+    estado: dto.estado,
+    archivada: dto.archivada,
+    numeroPartidas: dto.numeroPartidas,
+    partidasPendientes: dto.partidasPendientes,
+    total: dto.total,
+    moneda: dto.moneda,
+    creadaEn: dto.creadaEn,
+    actualizadaEn: dto.actualizadaEn ?? null,
+  };
+}
+
+export function mapearPaginaCotizaciones(dto: ListaCotizacionesDto): PaginaCotizaciones {
+  return {
+    cotizaciones: dto.cotizaciones.map(mapearResumenCotizacion),
+    ...(dto.siguienteCursor ? { siguienteCursor: dto.siguienteCursor } : {}),
   };
 }
 

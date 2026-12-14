@@ -6,9 +6,12 @@ import type { SesionUsuario } from "../auth/sesion";
 
 export type ErrorBackendDto = components["schemas"]["Error"];
 export type CotizacionBackendDto = components["schemas"]["Cotizacion"];
+export type ResumenCotizacionBackendDto = components["schemas"]["ResumenCotizacion"];
+export type ListaCotizacionesBackendDto = components["schemas"]["ListaCotizaciones"];
 export type CatalogoBackendDto = components["schemas"]["Catalogo"];
 export type GenerarBorradorBackendDto = components["schemas"]["GenerarBorradorSolicitud"];
 export type ActualizarPartidasBackendDto = components["schemas"]["ActualizarPartidasSolicitud"];
+export type CambiarArchivoBackendDto = components["schemas"]["CambiarArchivoSolicitud"];
 
 export interface RespuestaBackend<T> {
   status: number;

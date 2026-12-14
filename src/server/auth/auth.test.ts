@@ -6,7 +6,7 @@ import { render, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as callbackGet } from "@/app/api/auth/callback/route";
 import { GET as loginGet } from "@/app/api/auth/login/route";
-import { POST as logoutPost } from "@/app/api/auth/logout/route";
+import { GET as logoutGet, POST as logoutPost } from "@/app/api/auth/logout/route";
 import { POST as refreshPost } from "@/app/api/auth/refresh/route";
 import SesionCerradaPage from "@/app/sesion-cerrada/page";
 import { obtenerConfigAuth } from "@/shared/infrastructure/config";
@@ -142,15 +142,19 @@ describe("server/auth y rutas /api/auth/*", () => {
     [""],
     ["   "],
     ["/\t/evil.com"],
+    ["\t/evil"],
     ["/\n/evil.com"],
     ["/\r/evil.com"],
     ["\t/cotizar"],
     ["/\\evil.com"],
+    ["/\\evil"],
     ["\\\\evil.com"],
     ["/cotizar\\x"],
     ["//"],
     ["//:"],
+    ["//evil"],
     ["//evil.com"],
+    ["https://evil"],
     ["https://evil.com"],
     ["javascript:alert(1)"],
     ["evil.com"],
@@ -158,10 +162,12 @@ describe("server/auth y rutas /api/auth/*", () => {
     ["/\u001f/evil.com"],
     ["/\u007f/evil.com"],
   ])("sanitizarReturnTo_RechazaEntradaInvalida(%j)", (entrada) => {
-    expect(sanitizarReturnTo(entrada)).toBe("/cotizar");
+    expect(sanitizarReturnTo(entrada)).toBe("/cotizaciones");
   });
 
   it.each([
+    ["/cotizaciones", "/cotizaciones"],
+    ["/cotizaciones?vista=archivadas", "/cotizaciones?vista=archivadas"],
     ["/cotizar", "/cotizar"],
     [" /cotizar ", "/cotizar"],
     [" /cotizaciones/123 ", "/cotizaciones/123"],
@@ -184,7 +190,7 @@ describe("server/auth y rutas /api/auth/*", () => {
       pkceCookie,
       "12345678901234567890123456789012",
     );
-    expect(pkce?.returnTo).toBe("/cotizar");
+    expect(pkce?.returnTo).toBe("/cotizaciones");
   });
 
   it("obtenerUrlBase_UsaAppBaseUrlOHeadersReenviados", () => {
@@ -676,6 +682,36 @@ describe("server/auth y rutas /api/auth/*", () => {
     const resLogoutMalo = await logoutPost(logoutOrigenMalo);
     expect(resLogoutMalo.status).toBe(403);
     expect(await resLogoutMalo.json()).toEqual({ codigo: "NO_AUTENTICADO", mensaje: "Origen no permitido." });
+
+    const logoutGetCrossSite = new NextRequest("https://app.ejemplo.com/api/auth/logout", {
+      method: "GET",
+      headers: { "sec-fetch-site": "cross-site" },
+    });
+    const resLogoutGetCross = await logoutGet(logoutGetCrossSite);
+    expect(resLogoutGetCross.status).toBe(403);
+    expect(resLogoutGetCross.headers.get("Cache-Control")).toBe("private, no-store");
+
+    let revocadoGet = false;
+    server.use(
+      http.post("https://auth.ejemplo.com/oauth2/revoke", () => {
+        revocadoGet = true;
+        return new HttpResponse(null, { status: 200 });
+      }),
+    );
+    const resLogoutGetCognito = await logoutGet(
+      new NextRequest("https://app.ejemplo.com/api/auth/logout", {
+        method: "GET",
+        headers: {
+          "sec-fetch-site": "same-origin",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookieConRefresh}`,
+        },
+      }),
+    );
+    expect(revocadoGet).toBe(true);
+    expect(resLogoutGetCognito.status).toBe(303);
+    expect(resLogoutGetCognito.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(resLogoutGetCognito.headers.get("location")).toContain("https://auth.ejemplo.com/logout?");
+    expect(resLogoutGetCognito.cookies.get(NOMBRE_COOKIE_SESION_SEGURA)?.maxAge).toBe(0);
   });
 
   it("modoLocal_LoginRefreshLogoutYSesionCerrada", async () => {
@@ -753,7 +789,7 @@ describe("server/auth y rutas /api/auth/*", () => {
 
     const cbLocal = await callbackGet(new NextRequest("http://localhost:3000/api/auth/callback"));
     expect(cbLocal.status).toBe(307);
-    expect(cbLocal.headers.get("location")).toBe("http://localhost:3000/cotizar");
+    expect(cbLocal.headers.get("location")).toBe("http://localhost:3000/cotizaciones");
 
     const refLocal = await refreshPost(
       new NextRequest("http://localhost:3000/api/auth/refresh", {
@@ -782,12 +818,20 @@ describe("server/auth y rutas /api/auth/*", () => {
     });
     expect(leerSesion(reqConLogout)).toBeNull();
 
+    const outGetLocal = await logoutGet(
+      new NextRequest("http://localhost:3000/api/auth/logout", { method: "GET" }),
+    );
+    expect(outGetLocal.status).toBe(303);
+    expect(outGetLocal.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(outGetLocal.headers.get("location")).toBe("http://localhost:3000/sesion-cerrada");
+    expect(outGetLocal.cookies.get(NOMBRE_COOKIE_LOGOUT)?.value).toBe("1");
+
     render(SesionCerradaPage());
     expect(screen.getByAltText("Corte Limpio").getAttribute("src")).toContain("logo-corte-limpio.png");
     expect(screen.getByRole("heading", { name: "Sesión cerrada" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute(
       "href",
-      "/api/auth/login?returnTo=/cotizar",
+      "/api/auth/login?returnTo=/cotizaciones",
     );
   });
 });

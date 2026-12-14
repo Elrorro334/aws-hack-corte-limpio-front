@@ -6,17 +6,19 @@ const smokeUrl = process.env.SMOKE_BASE_URL;
 test.describe("Smoke post-despliegue", () => {
   test.skip(!smokeUrl, "SMOKE_BASE_URL no está definida; las pruebas de smoke corren tras el despliegue.");
 
-  test("verifica encabezados de seguridad, redirección de /cotizar y accesibilidad en /sesion-cerrada", async ({
+  test("verifica encabezados de seguridad, redirección de /cotizaciones y /cotizar y accesibilidad en /sesion-cerrada", async ({
     page,
   }) => {
-    // /cotizar sin sesión en producción redirige a /api/auth/login conservando los encabezados del middleware
-    const respCotizar = await page.request.get("/cotizar", { maxRedirects: 0 });
-    expect([200, 307]).toContain(respCotizar.status());
-    const headersCotizar = respCotizar.headers();
-    expect(headersCotizar["x-content-type-options"]).toBe("nosniff");
-    expect(headersCotizar["referrer-policy"]).toBeDefined();
-    if (respCotizar.status() === 307) {
-      expect(headersCotizar["location"]).toContain("/api/auth/login");
+    // /cotizaciones y /cotizar sin sesión en producción redirigen a /api/auth/login conservando los encabezados del middleware
+    for (const ruta of ["/cotizaciones", "/cotizar"]) {
+      const respRuta = await page.request.get(ruta, { maxRedirects: 0 });
+      expect([200, 307]).toContain(respRuta.status());
+      const headersRuta = respRuta.headers();
+      expect(headersRuta["x-content-type-options"]).toBe("nosniff");
+      expect(headersRuta["referrer-policy"]).toBeDefined();
+      if (respRuta.status() === 307) {
+        expect(headersRuta["location"]).toContain("/api/auth/login");
+      }
     }
 
     const respuesta = await page.goto("/sesion-cerrada");

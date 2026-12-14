@@ -1,18 +1,32 @@
 import { exito, type Result } from "@/shared/core/result";
 import type { components } from "@/shared/infrastructure/api/tipos";
 import { ejecutarFetchJson, TIMEOUT_DEFECTO_MS } from "@/shared/infrastructure/http";
-import type { CotizacionesGateway, SolicitudGenerarBorrador } from "../application/puertos";
-import type { Cotizacion, MaterialCatalogo, PartidaEntrada } from "../domain/modelos";
+import type {
+  ConsultaListado,
+  CotizacionesGateway,
+  SolicitudGenerarBorrador,
+} from "../application/puertos";
+import type {
+  Cotizacion,
+  MaterialCatalogo,
+  PaginaCotizaciones,
+  PartidaEntrada,
+} from "../domain/modelos";
 import {
   mapearCatalogo,
   mapearCotizacion,
+  mapearPaginaCotizaciones,
   mapearPartidaEntradaADto,
   type CatalogoDto,
   type CotizacionDto,
+  type ListaCotizacionesDto,
 } from "./mapeadores";
 
 type GenerarBorradorBody = components["schemas"]["GenerarBorradorSolicitud"];
 type ActualizarPartidasBody = components["schemas"]["ActualizarPartidasSolicitud"];
+type CambiarArchivoBody = components["schemas"]["CambiarArchivoSolicitud"];
+
+const LIMITE_LISTADO_DEFECTO = 20;
 
 export class HttpCotizacionesGateway implements CotizacionesGateway {
   constructor(private readonly timeoutMs = TIMEOUT_DEFECTO_MS) {}
@@ -63,6 +77,36 @@ export class HttpCotizacionesGateway implements CotizacionesGateway {
   async obtenerCatalogo(): Promise<Result<MaterialCatalogo[]>> {
     const res = await this.conRenovacion<CatalogoDto>("/api/catalogo", { method: "GET" });
     return res.ok ? exito(mapearCatalogo(res.valor)) : res;
+  }
+
+  async listarCotizaciones(consulta?: ConsultaListado): Promise<Result<PaginaCotizaciones>> {
+    const params = new URLSearchParams();
+    params.set("limite", String(consulta?.limite ?? LIMITE_LISTADO_DEFECTO));
+    if (consulta?.archivadas !== undefined) {
+      params.set("archivadas", consulta.archivadas ? "true" : "false");
+    }
+    if (consulta?.cursor) {
+      params.set("cursor", consulta.cursor);
+    }
+
+    const res = await this.conRenovacion<ListaCotizacionesDto>(
+      `/api/cotizaciones?${params.toString()}`,
+      { method: "GET" },
+    );
+    return res.ok ? exito(mapearPaginaCotizaciones(res.valor)) : res;
+  }
+
+  async cambiarArchivo(id: string, archivada: boolean): Promise<Result<Cotizacion>> {
+    const cuerpo: CambiarArchivoBody = { archivada };
+    const res = await this.conRenovacion<CotizacionDto>(
+      `/api/cotizaciones/${encodeURIComponent(id)}/archivo`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cuerpo),
+      },
+    );
+    return res.ok ? exito(mapearCotizacion(res.valor)) : res;
   }
 
   private async conRenovacion<T>(url: string, init: RequestInit): Promise<Result<T>> {

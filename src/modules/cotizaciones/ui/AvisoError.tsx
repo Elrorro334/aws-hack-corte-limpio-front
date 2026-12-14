@@ -14,6 +14,7 @@ const ERRORES_REINTENTABLES = new Set([
   "COPILOTO_NO_DISPONIBLE",
   "TIEMPO_AGOTADO",
   "RED_NO_DISPONIBLE",
+  "ERROR_INTERNO",
 ]);
 
 export function AvisoError({ error, esperaSegundos = 0, onReintentar }: Readonly<AvisoErrorProps>) {

@@ -2,12 +2,30 @@ import { exito, fallo, type Result } from "@/shared/core/result";
 
 export const LONGITUD_MAXIMA_DESCRIPCION = 2000;
 export const LONGITUD_MAXIMA_CLIENTE = 120;
+export const ZONA_HORARIA_MX = "America/Mexico_City";
 
 const FORMATEADOR_MXN = new Intl.NumberFormat("es-MX", {
   style: "currency",
   currency: "MXN",
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+});
+
+const FORMATEADOR_FECHA_ABSOLUTA = new Intl.DateTimeFormat("es-MX", {
+  timeZone: ZONA_HORARIA_MX,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+const FORMATEADOR_FECHA_CORTA = new Intl.DateTimeFormat("es-MX", {
+  timeZone: ZONA_HORARIA_MX,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
 });
 
 export function validarDescripcion(descripcion: string): Result<string> {
@@ -91,4 +109,59 @@ export function formatearMxn(monto: number | null | undefined): string {
 
 export function formatearPorcentajeIva(tasa: number): string {
   return `${Math.round(tasa * 100)}%`;
+}
+
+export function formatearFechaAbsoluta(fechaIso: string): string {
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) {
+    return "";
+  }
+
+  return FORMATEADOR_FECHA_ABSOLUTA.format(fecha);
+}
+
+export function formatearFechaRelativa(fechaIso: string, ahora: Date = new Date()): string {
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) {
+    return "";
+  }
+
+  const diffSeg = Math.floor((ahora.getTime() - fecha.getTime()) / 1000);
+  if (diffSeg < 60) {
+    return "Hace un momento";
+  }
+
+  if (diffSeg < 3600) {
+    const minutos = Math.floor(diffSeg / 60);
+    return minutos === 1 ? "Hace 1 minuto" : `Hace ${minutos} minutos`;
+  }
+
+  if (diffSeg < 86400) {
+    const horas = Math.floor(diffSeg / 3600);
+    return horas === 1 ? "Hace 1 hora" : `Hace ${horas} horas`;
+  }
+
+  const dias = Math.floor(diffSeg / 86400);
+  if (dias === 1) {
+    return "Ayer";
+  }
+
+  if (dias < 30) {
+    return `Hace ${dias} días`;
+  }
+
+  if (dias < 365) {
+    const meses = Math.floor(dias / 30);
+    return meses === 1 ? "Hace 1 mes" : `Hace ${meses} meses`;
+  }
+
+  return FORMATEADOR_FECHA_CORTA.format(fecha);
+}
+
+export function textoPendientes(partidasPendientes: number): string | null {
+  if (partidasPendientes <= 0) {
+    return null;
+  }
+
+  return `${partidasPendientes} por completar`;
 }

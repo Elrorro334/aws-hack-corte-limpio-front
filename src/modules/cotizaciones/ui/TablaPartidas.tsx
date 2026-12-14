@@ -18,6 +18,7 @@ export interface TablaPartidasProps {
   partidas: Partida[];
   guardando: boolean;
   deshabilitarGuardar?: boolean;
+  soloLectura?: boolean;
   onActualizarPartidas: (partidas: PartidaEntrada[]) => Promise<boolean>;
   catalogo?: OpcionesCatalogo;
 }
@@ -60,6 +61,7 @@ export function TablaPartidas({
   partidas,
   guardando,
   deshabilitarGuardar = false,
+  soloLectura = false,
   onActualizarPartidas,
   catalogo,
 }: Readonly<TablaPartidasProps>) {
@@ -117,7 +119,7 @@ export function TablaPartidas({
                     </span>
                   </div>
 
-                  {!enEdicion ? (
+                  {!soloLectura && !enEdicion ? (
                     <Boton
                       variante="secundario"
                       disabled={guardando}
@@ -175,7 +177,7 @@ export function TablaPartidas({
                 materialesFaltantes={partida.materialesFaltantes}
               />
 
-              {enEdicion ? (
+              {!soloLectura && enEdicion ? (
                 <PartidaEditable
                   partida={partida}
                   guardando={guardando}

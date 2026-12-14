@@ -31,6 +31,8 @@ function crearGatewayFalso(): CotizacionesGateway {
     obtenerCotizacion: vi.fn(async () => exito(ejemplo)),
     actualizarPartidas: vi.fn(async () => exito(ejemplo)),
     obtenerCatalogo: vi.fn(async () => exito([])),
+    listarCotizaciones: vi.fn(async () => exito({ cotizaciones: [] })),
+    cambiarArchivo: vi.fn(async () => exito({ ...ejemplo, archivada: true })),
   };
 }
 
@@ -145,5 +147,37 @@ describe("cotizaciones/application", () => {
     const res = await casos.obtenerCatalogo();
     expect(res).toEqual(exito([]));
     expect(gateway.obtenerCatalogo).toHaveBeenCalledTimes(1);
+  });
+
+  it("listarCotizaciones_DelegaEnGatewayConConsulta", async () => {
+    const gateway = crearGatewayFalso();
+    const casos = crearCasosUsoCotizaciones(gateway);
+
+    const res = await casos.listarCotizaciones({ archivadas: true, cursor: "abc", limite: 10 });
+
+    expect(res).toEqual(exito({ cotizaciones: [] }));
+    expect(gateway.listarCotizaciones).toHaveBeenCalledWith({
+      archivadas: true,
+      cursor: "abc",
+      limite: 10,
+    });
+  });
+
+  it("cambiarArchivo_ValidaIdYDelegaEnGateway", async () => {
+    const gateway = crearGatewayFalso();
+    const casos = crearCasosUsoCotizaciones(gateway);
+
+    const vacio = await casos.cambiarArchivo("  ", true);
+    expect(vacio).toEqual(
+      fallo({
+        codigo: "COTIZACION_NO_ENCONTRADA",
+        mensaje: "No existe una cotización con ese identificador.",
+      }),
+    );
+    expect(gateway.cambiarArchivo).not.toHaveBeenCalled();
+
+    const ok = await casos.cambiarArchivo(" 01ABC ", true);
+    expect(ok.ok).toBe(true);
+    expect(gateway.cambiarArchivo).toHaveBeenCalledWith("01ABC", true);
   });
 });
