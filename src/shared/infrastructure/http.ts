@@ -1,4 +1,11 @@
-import { exito, fallo, type CodigoError, type ErrorAplicacion, type Result } from "@/shared/core/result";
+import {
+  exito,
+  fallo,
+  type CodigoError,
+  type ErrorAplicacion,
+  type PendienteCompartir,
+  type Result,
+} from "@/shared/core/result";
 
 export const TIMEOUT_DEFECTO_MS = 20_000;
 
@@ -13,6 +20,13 @@ const CODIGOS_VALIDOS = new Set<CodigoError>([
   "NO_AUTENTICADO",
   "LIMITE_EXCEDIDO",
   "IDEMPOTENCIA_EN_CONFLICTO",
+  "PERFIL_NO_ENCONTRADO",
+  "ENLACE_NO_ENCONTRADO",
+  "ENLACE_NO_DISPONIBLE",
+  "COTIZACION_INCOMPLETA",
+  "COTIZACION_ARCHIVADA",
+  "COTIZACION_EN_CONFLICTO",
+  "COTIZACION_DEMASIADO_GRANDE",
   "ERROR_INTERNO",
 ]);
 
@@ -58,11 +72,16 @@ async function parsearError(respuesta: Response): Promise<ErrorAplicacion> {
         ? cuerpo.mensaje
         : fallbackMensaje;
 
+    const pendientes = Array.isArray(cuerpo.pendientes)
+      ? (cuerpo.pendientes as PendienteCompartir[])
+      : undefined;
+
     return {
       codigo,
       mensaje,
       solicitudId: typeof cuerpo.solicitudId === "string" ? cuerpo.solicitudId : undefined,
       reintentarEnSegundos,
+      ...(pendientes ? { pendientes } : {}),
     };
   } catch {
     return {
@@ -99,6 +118,10 @@ export async function ejecutarFetchJson<T>(
 
     if (!respuesta.ok) {
       return fallo(await parsearError(respuesta));
+    }
+
+    if (respuesta.status === 204) {
+      return exito(undefined as T);
     }
 
     const datos = (await respuesta.json()) as T;

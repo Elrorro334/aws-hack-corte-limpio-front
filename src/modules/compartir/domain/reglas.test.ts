@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import {
+  MAX_LONGITUD_PLANTILLA,
+  PLANTILLA_DEFECTO,
+  armarMensaje,
+  asegurarEnlace,
+  esTokenPublicoValido,
+  normalizarTelefono,
+  pendientesLocales,
+  sanitizarVolver,
+  textoVigencia,
+  urlWhatsapp,
+  validarPlantilla,
+} from "./reglas";
+
+describe("compartir/domain/reglas (T-003)", () => {
+  it("pendientesLocales_RespetaOrdenEstrictoDelContrato", () => {
+    const res = pendientesLocales(
+      {
+        cliente: "   ",
+        partidas: [
+          { id: "p1", estado: "completa" },
+          { id: "p2", estado: "sin_precio" },
+          { id: "p3", estado: "incompleta" },
+        ],
+      },
+      false,
+    );
+    expect(res).toEqual([
+      { tipo: "falta_perfil_taller" },
+      { tipo: "falta_cliente" },
+      { tipo: "partida_incompleta", partidaId: "p3" },
+      { tipo: "partida_sin_precio", partidaId: "p2" },
+    ]);
+
+    expect(pendientesLocales({ cliente: null, partidas: [] }, true)).toEqual([
+      { tipo: "falta_cliente" },
+      { tipo: "sin_partidas" },
+    ]);
+
+    expect(
+      pendientesLocales(
+        { cliente: "Sra. López", partidas: [{ id: "p1", estado: "completa" }] },
+        true,
+      ),
+    ).toEqual([]);
+  });
+
+  it("validarPlantilla_y_armarMensaje_ManejanMarcadoresRepetidosYLlavesSueltas", () => {
+    expect(validarPlantilla(`  ${PLANTILLA_DEFECTO}  `)).toEqual({
+      ok: true,
+      valor: PLANTILLA_DEFECTO,
+    });
+    expect(validarPlantilla("Hola {cliente}, ver en {enlace} (nota: { suelta)").ok).toBe(true);
+
+    const sinEnlace = validarPlantilla("Sin enlace");
+    expect(sinEnlace.ok).toBe(false);
+    if (!sinEnlace.ok) {
+      expect(sinEnlace.error.mensaje).toContain("{enlace}");
+    }
+
+    const desconocido = validarPlantilla("Con {desconocido} y {enlace}");
+    expect(desconocido.ok).toBe(false);
+    if (!desconocido.ok) {
+      expect(desconocido.error.mensaje).toContain("{desconocido}");
+    }
+
+    expect(validarPlantilla("   ").ok).toBe(false);
+    expect(validarPlantilla(`${"a".repeat(MAX_LONGITUD_PLANTILLA - 8)}{enlace}`).ok).toBe(true);
+    expect(validarPlantilla(`${"a".repeat(MAX_LONGITUD_PLANTILLA - 7)}{enlace}`).ok).toBe(false);
+
+    const msg = armarMensaje("Hola {cliente} ({cliente}) - {folio} - {taller} - {total} - {enlace}", {
+      cliente: "Sra. López $100",
+      folio: "CL-01ABCDEF",
+      taller: "Vidriería Norte",
+      total: 4500,
+      enlace: "https://app.ejemplo.com/c/abc",
+    });
+    expect(msg).toBe(
+      "Hola Sra. López $100 (Sra. López $100) - CL-01ABCDEF - Vidriería Norte - $4,500.00 - https://app.ejemplo.com/c/abc",
+    );
+  });
+
+  it("asegurarEnlace_urlWhatsapp_y_normalizarTelefono", () => {
+    const enlace = "https://app.ejemplo.com/c/1234567890123456789012345678901234567890123";
+    expect(asegurarEnlace(`Hola ${enlace}`, enlace)).toEqual({
+      mensaje: `Hola ${enlace}`,
+      enlaceAgregado: false,
+    });
+    expect(asegurarEnlace("Hola sin link  ", enlace)).toEqual({
+      mensaje: `Hola sin link\n${enlace}`,
+      enlaceAgregado: true,
+    });
+    expect(asegurarEnlace("   ", enlace)).toEqual({
+      mensaje: enlace,
+      enlaceAgregado: true,
+    });
+
+    expect(normalizarTelefono("55 1234 5678")).toEqual({ ok: true, valor: "5512345678" });
+    expect(normalizarTelefono("+52 (55) 1234-5678")).toEqual({ ok: true, valor: "5512345678" });
+    const tel9 = normalizarTelefono("123456789");
+    expect(tel9.ok).toBe(false);
+    if (!tel9.ok) {
+      expect(tel9.error.codigo).toBe("PARAMETROS_INVALIDOS");
+    }
+    expect(normalizarTelefono("12345678901").ok).toBe(false);
+    expect(normalizarTelefono("515512345678").ok).toBe(false);
+
+    expect(urlWhatsapp("Cotización 😊 áéí")).toBe(
+      `https://wa.me/?text=${encodeURIComponent("Cotización 😊 áéí")}`,
+    );
+    expect(urlWhatsapp("Hola", "5512345678")).toBe("https://wa.me/525512345678?text=Hola");
+  });
+
+  it("sanitizarVolver_esTokenPublicoValido_y_textoVigencia", () => {
+    expect(sanitizarVolver(" /cotizaciones/01ABC?a=1#h ")).toBe("/cotizaciones/01ABC?a=1#h");
+    expect(sanitizarVolver("https://evil.com")).toBeNull();
+    expect(sanitizarVolver("//evil.com/cotizaciones/1")).toBeNull();
+    expect(sanitizarVolver("/cotizaciones/../evil")).toBeNull();
+    expect(sanitizarVolver("/cotizaciones/1\\evil")).toBeNull();
+    expect(sanitizarVolver("/\t/cotizaciones/1")).toBeNull();
+    expect(sanitizarVolver("/cotizaciones/1\u007f")).toBeNull();
+    expect(sanitizarVolver("/cotizar")).toBeNull();
+    expect(sanitizarVolver("")).toBeNull();
+    expect(sanitizarVolver(null)).toBeNull();
+    expect(sanitizarVolver(undefined)).toBeNull();
+
+    expect(esTokenPublicoValido("A".repeat(43))).toBe(true);
+    expect(esTokenPublicoValido("A".repeat(42))).toBe(false);
+    expect(esTokenPublicoValido("A".repeat(44))).toBe(false);
+    expect(esTokenPublicoValido(`${"A".repeat(42)}!`)).toBe(false);
+
+    expect(textoVigencia("2026-12-28")).toBe("28 de diciembre de 2026");
+    expect(textoVigencia("2026-12-28T18:00:00Z")).toBe("28 de diciembre de 2026");
+    expect(textoVigencia("no-fecha")).toBe("no-fecha");
+  });
+});
