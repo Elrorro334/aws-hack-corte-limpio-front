@@ -362,4 +362,42 @@ describe("Archivar y restaurar en ListaCotizaciones (T-007)", () => {
       vi.useRealTimers();
     }
   });
+
+  it("CA_005_07_ArchivarRefrescaElResumenYActualizaElContador", async () => {
+    const user = userEvent.setup();
+    const r1 = crearResumen(1);
+    const obtenerResumen = vi.fn(async () =>
+      exito({
+        activas: 11,
+        archivadas: 2,
+        porCompletar: 2,
+        completo: true,
+        mes: { periodo: "2026-12", cotizaciones: 4, totalCotizado: 45000, moneda: "MXN" as const },
+      }),
+    );
+    const casos = crearCasosFalsos({ obtenerResumen });
+
+    render(
+      <ListaCotizaciones
+        paginaInicial={{ cotizaciones: [r1] }}
+        archivadas={false}
+        casosUso={casos}
+        resumenInicial={{
+          activas: 12,
+          archivadas: 1,
+          porCompletar: 3,
+          completo: true,
+          mes: { periodo: "2026-12", cotizaciones: 4, totalCotizado: 45000, moneda: "MXN" },
+        }}
+      />,
+    );
+
+    expect(screen.getByText("3 por completar")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Archivar cotización de Cliente 1" }));
+
+    await waitFor(() => {
+      expect(obtenerResumen).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("2 por completar")).toBeInTheDocument();
+    });
+  });
 });

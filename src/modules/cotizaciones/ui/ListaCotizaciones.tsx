@@ -4,19 +4,34 @@ import { Archive, RotateCcw } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { Boton } from "@/shared/ui";
 import type { CasosUsoCotizaciones } from "../application/casosUso";
-import type { PaginaCotizaciones, ResumenCotizacion } from "../domain/modelos";
+import { rangoAtajo } from "../domain/filtros";
+import type {
+  FiltrosCotizaciones,
+  ResumenCotizacion,
+  ResumenCotizacionesUsuario,
+} from "../domain/modelos";
 import { AvisoDeshacer } from "./AvisoDeshacer";
 import { AvisoError } from "./AvisoError";
+import { BarraFiltros } from "./BarraFiltros";
+import { ChipsFiltros } from "./ChipsFiltros";
+import { EstadoSinResultados } from "./EstadoSinResultados";
 import { EstadoVacio } from "./EstadoVacio";
+import { ResumenCotizaciones } from "./ResumenCotizaciones";
 import { TarjetaCotizacion } from "./TarjetaCotizacion";
+import {
+  useBusquedaCotizaciones,
+  type PaginaInicialBusqueda,
+} from "./useBusquedaCotizaciones";
 import { useCambiarArchivo } from "./useCambiarArchivo";
-import { useListaCotizaciones } from "./useListaCotizaciones";
+import { useResumen } from "./useResumen";
 import { VistasCotizacion } from "./VistasCotizacion";
 
 export interface ListaCotizacionesProps {
-  paginaInicial: PaginaCotizaciones;
+  paginaInicial: PaginaInicialBusqueda;
   archivadas: boolean;
   casosUso: CasosUsoCotizaciones;
+  resumenInicial?: ResumenCotizacionesUsuario;
+  filtrosIniciales?: FiltrosCotizaciones;
 }
 
 interface RegistroArchivado {
@@ -34,18 +49,39 @@ export function ListaCotizaciones({
   paginaInicial,
   archivadas,
   casosUso,
+  resumenInicial,
+  filtrosIniciales,
 }: Readonly<ListaCotizacionesProps>) {
   const {
     tarjetas,
     siguienteCursor,
+    revisionCompleta,
     cargandoMas,
     error: errorLista,
     anuncio: anuncioLista,
+    textoBusqueda,
+    filtros,
+    hayFiltros,
+    actualizarTextoBusqueda,
+    enviarBusquedaInmediata,
+    aplicarEstado,
+    aplicarFechas,
+    limpiarFiltros,
     cargarMas,
+    seguirBuscando,
     reintentar: reintentarLista,
     quitarTarjeta,
     restaurarTarjetaEnLista,
-  } = useListaCotizaciones(paginaInicial, archivadas, casosUso);
+  } = useBusquedaCotizaciones(
+    paginaInicial,
+    {
+      ...filtrosIniciales,
+      archivadas,
+    },
+    casosUso,
+  );
+
+  const { resumen, refrescarResumen } = useResumen(casosUso, resumenInicial);
 
   const {
     procesandoId,
@@ -83,41 +119,43 @@ export function ListaCotizaciones({
   );
 
   const ejecutarCambioArchivo = useCallback(
-    async (resumen: ResumenCotizacion, indice: number, archivar: boolean) => {
-      const resultado = await cambiarArchivo(resumen.id, archivar);
+    async (resumenItem: ResumenCotizacion, indice: number, archivar: boolean) => {
+      const resultado = await cambiarArchivo(resumenItem.id, archivar);
       if (!resultado) {
-        setUltimaAccionFallida({ resumen, indice, archivada: archivar });
+        setUltimaAccionFallida({ resumen: resumenItem, indice, archivada: archivar });
         return;
       }
 
       setUltimaAccionFallida(null);
-      quitarTarjeta(resumen.id);
+      quitarTarjeta(resumenItem.id);
       enfocarTrasQuitar(indice);
+      void refrescarResumen();
 
       if (archivar) {
-        setArchivadaReciente({ resumen, indice });
+        setArchivadaReciente({ resumen: resumenItem, indice });
         setAnuncioAccion("");
       } else {
         setAnuncioAccion("Cotización restaurada.");
       }
     },
-    [cambiarArchivo, enfocarTrasQuitar, quitarTarjeta],
+    [cambiarArchivo, enfocarTrasQuitar, quitarTarjeta, refrescarResumen],
   );
 
   const manejarDeshacer = useCallback(
     async (registro: RegistroArchivado) => {
-      const { resumen, indice } = registro;
-      const resultado = await cambiarArchivo(resumen.id, false);
+      const { resumen: resumenItem, indice } = registro;
+      const resultado = await cambiarArchivo(resumenItem.id, false);
       if (!resultado) {
-        setUltimaAccionFallida({ resumen, indice, archivada: false });
+        setUltimaAccionFallida({ resumen: resumenItem, indice, archivada: false });
         return;
       }
       setUltimaAccionFallida(null);
       setArchivadaReciente(null);
-      restaurarTarjetaEnLista(resumen, indice);
+      restaurarTarjetaEnLista(resumenItem, indice);
       setAnuncioAccion("Cotización restaurada.");
+      void refrescarResumen();
     },
-    [cambiarArchivo, restaurarTarjetaEnLista],
+    [cambiarArchivo, refrescarResumen, restaurarTarjetaEnLista],
   );
 
   const cerrarAvisoDeshacer = useCallback(() => {
@@ -136,6 +174,19 @@ export function ListaCotizaciones({
   );
 
   const anuncioCombinado = anuncioAccion || anuncioLista;
+  const mostrarSeguirBuscando = Boolean(!revisionCompleta && siguienteCursor);
+  const mostrarCargarMas = Boolean(revisionCompleta && siguienteCursor);
+
+  let estadoSinTarjetas = <EstadoVacio archivadas={archivadas} />;
+  if (hayFiltros) {
+    estadoSinTarjetas = (
+      <EstadoSinResultados
+        onLimpiarFiltros={() => {
+          void limpiarFiltros();
+        }}
+      />
+    );
+  }
 
   return (
     <main className="space-y-6">
@@ -154,6 +205,55 @@ export function ListaCotizaciones({
         </div>
         <VistasCotizacion archivadas={archivadas} />
       </div>
+
+      {resumen ? (
+        <ResumenCotizaciones
+          resumen={resumen}
+          onSeleccionarActivas={() => {
+            void limpiarFiltros();
+          }}
+          onSeleccionarPorCompletar={() => {
+            void aplicarEstado("por_completar");
+          }}
+          onSeleccionarMes={() => {
+            void aplicarFechas(rangoAtajo("este_mes"));
+          }}
+        />
+      ) : null}
+
+      <BarraFiltros
+        textoBusqueda={textoBusqueda}
+        estado={filtros.estado ?? "todas"}
+        desde={filtros.desde}
+        hasta={filtros.hasta}
+        onCambiarTexto={actualizarTextoBusqueda}
+        onEnviarTexto={(valor) => {
+          void enviarBusquedaInmediata(valor);
+        }}
+        onCambiarEstado={(estado) => {
+          void aplicarEstado(estado);
+        }}
+        onCambiarFechas={(rango) => {
+          void aplicarFechas(rango);
+        }}
+      />
+
+      <ChipsFiltros
+        filtros={filtros}
+        onQuitarBusqueda={() => {
+          void enviarBusquedaInmediata("");
+          actualizarTextoBusqueda("");
+        }}
+        onQuitarEstado={() => {
+          void aplicarEstado("todas");
+        }}
+        onQuitarFechas={() => {
+          void aplicarFechas({});
+        }}
+        onLimpiarTodo={() => {
+          void limpiarFiltros();
+        }}
+      />
 
       <div aria-live="polite" className="sr-only">
         {anuncioCombinado}
@@ -185,12 +285,12 @@ export function ListaCotizaciones({
       ) : null}
 
       {tarjetas.length === 0 ? (
-        <EstadoVacio archivadas={archivadas} />
+        estadoSinTarjetas
       ) : (
         <ul className="space-y-3">
-          {tarjetas.map((resumen, indice) => {
-            const nombreCliente = resumen.cliente ?? "Sin cliente";
-            const cargandoTarjeta = procesandoId === resumen.id;
+          {tarjetas.map((item, indice) => {
+            const nombreCliente = item.cliente ?? "Sin cliente";
+            const cargandoTarjeta = procesandoId === item.id;
             const accion = archivadas ? (
               <Boton
                 variante="secundario"
@@ -198,7 +298,7 @@ export function ListaCotizaciones({
                 disabled={procesandoId !== null}
                 aria-label={`Restaurar cotización de ${nombreCliente}`}
                 onClick={() => {
-                  void ejecutarCambioArchivo(resumen, indice, false);
+                  void ejecutarCambioArchivo(item, indice, false);
                 }}
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -211,7 +311,7 @@ export function ListaCotizaciones({
                 disabled={procesandoId !== null}
                 aria-label={`Archivar cotización de ${nombreCliente}`}
                 onClick={() => {
-                  void ejecutarCambioArchivo(resumen, indice, true);
+                  void ejecutarCambioArchivo(item, indice, true);
                 }}
               >
                 <Archive className="h-4 w-4" aria-hidden="true" />
@@ -220,15 +320,15 @@ export function ListaCotizaciones({
             );
 
             return (
-              <li key={resumen.id}>
+              <li key={item.id}>
                 <TarjetaCotizacion
-                  resumen={resumen}
+                  resumen={item}
                   accion={accion}
                   enlaceRef={(elemento) => {
                     if (elemento) {
-                      enlacesRef.current.set(resumen.id, elemento);
+                      enlacesRef.current.set(item.id, elemento);
                     } else {
-                      enlacesRef.current.delete(resumen.id);
+                      enlacesRef.current.delete(item.id);
                     }
                   }}
                 />
@@ -240,7 +340,15 @@ export function ListaCotizaciones({
 
       {errorLista ? <AvisoError error={errorLista} onReintentar={reintentarLista} /> : null}
 
-      {siguienteCursor ? (
+      {mostrarSeguirBuscando ? (
+        <div className="flex justify-center pt-2">
+          <Boton variante="secundario" cargando={cargandoMas} onClick={seguirBuscando}>
+            Seguir buscando
+          </Boton>
+        </div>
+      ) : null}
+
+      {mostrarCargarMas ? (
         <div className="flex justify-center pt-2">
           <Boton variante="secundario" cargando={cargandoMas} onClick={cargarMas}>
             Cargar más
