@@ -11,17 +11,17 @@
 
 ## Criterios específicos de esta spec
 
-- [ ] El front no hace aritmética con precios.
-- [ ] Todas las respuestas del BFF de catálogo son `private, no-store`.
-- [ ] El ajuste masivo envía `Idempotency-Key` y pide confirmación.
-- [ ] La tabla es usable con teclado y lector de pantalla.
+- [x] El front no hace aritmética con precios.
+- [x] Todas las respuestas del BFF de catálogo son `private, no-store`.
+- [x] El ajuste masivo envía `Idempotency-Key` y pide confirmación.
+- [x] La tabla es usable con teclado y lector de pantalla.
 - [ ] Sin desplazamiento horizontal a 375 px.
 
 ## Definition of Done (DoD)
 
 - [ ] Todas las tareas de `tasks.md` están completas.
 - [ ] Todos los criterios de aceptación se verificaron.
-- [ ] `tsc`, ESLint y pruebas en verde.
-- [ ] Cobertura ≥ 90 % de líneas y ≥ 90 % de ramas.
+- [x] `tsc`, ESLint y pruebas en verde.
+- [x] Cobertura ≥ 90 % de líneas y ≥ 90 % de ramas.
 - [ ] Puntaje de mutación ≥ 90 %.
 - [ ] Playwright y smoke en verde.

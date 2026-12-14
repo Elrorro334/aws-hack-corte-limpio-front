@@ -46,6 +46,7 @@ export function verificarAccesoBff(
 export const MAX_CUERPO_BYTES = 16 * 1024;
 export const MAX_CUERPO_ARCHIVO_BYTES = 1024;
 export const MAX_CUERPO_BUSQUEDA_BYTES = 2048;
+export const MAX_CUERPO_CATALOGO_BYTES = 2048;
 
 export async function leerJsonConLimite<T>(
   request: NextRequest,
@@ -105,6 +106,9 @@ export function respuestaSinCache<T>(resultado: RespuestaBackend<T>): NextRespon
   headers.set("Cache-Control", "private, no-store");
   if (resultado.retryAfter) {
     headers.set("Retry-After", resultado.retryAfter);
+  }
+  if (resultado.status === 204) {
+    return new NextResponse(null, { status: 204, headers });
   }
   return NextResponse.json(resultado.datos, { status: resultado.status, headers });
 }

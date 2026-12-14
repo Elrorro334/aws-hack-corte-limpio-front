@@ -4,7 +4,7 @@
 
 ## Estado actual
 
-- Fase: spec `001-cotizacion-copiloto` cerrada y desplegada en producción en AWS Amplify Hosting (`us-east-2`, `https://main.d1de0zouhttl5x.amplifyapp.com`); spec `004-mis-cotizaciones` integrada (PR #15) y desplegada en producción con StrykerJS ≥ 90 % y smoke Playwright en verde ([run 49189090267](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49189090267)); spec `005-busqueda-filtros-resumen` implementada en `feature/005-busqueda-filtros-resumen` (`237` pruebas, `99.60 %` líneas/sentencias, `100 %` funciones, `96.86 %` ramas).
+- Fase: specs `001`, `004` y `005` integradas y desplegadas en producción en AWS Amplify Hosting (`us-east-2`, `https://main.d1de0zouhttl5x.amplifyapp.com`, último despliegue [run 49202300995](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49202300995) con StrykerJS `91.27 %`). Spec `006-catalogo-personal` implementada en `feature/006-catalogo-personal` (`T-002` a `T-010`, `T-013`; `268` pruebas, `98.96 %` líneas/sentencias, `96.78 %` funciones, `96.72 %` ramas), pendiente `T-001` (copia del contrato del back 006) e integración tras el despliegue del back 006.
 - Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE `openid email profile` con cookies `__Host-` cifradas de 7 días para refresh y lectura tras expirar el access token de 1 h, `api/clienteBackend.ts`, `api/respuestaBff.ts` con límite de 16 KB, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, `amplify.yml` para Next.js 16 SSR, IaC con AWS CDK en C# (`infra/CorteLimpio.Front.Infra`) y CI/CD en `.github/workflows/{ci,codeql,despliegue}.yml`.
 
 ## Entorno
@@ -17,7 +17,7 @@
 | Repo frontend | https://github.com/Elrorro334/aws-hack-corte-limpio-front.git |
 | Repo backend | https://github.com/Elrorro334/aws-hack-corte-limpio-back.git |
 | Rama principal | `main` (única que despliega) |
-| Rama de trabajo actual | `feature/005-busqueda-filtros-resumen` |
+| Rama de trabajo actual | `feature/006-catalogo-personal` |
 | Región AWS | `us-east-2` (US East, Ohio) |
 | Fecha de entrega | 2026-12-14 |
 | URL del frontend (Amplify `main`) | `https://main.d1de0zouhttl5x.amplifyapp.com` (app `d1de0zouhttl5x`, stack `CorteLimpioFrontStack`) |
@@ -59,6 +59,9 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 - Spec 005 implementada en `feature/005-busqueda-filtros-resumen` (contrato 0.4.0); queda pendiente revisión/CI/merge del PR, despliegue en Amplify y ejecutar T-010 (smoke contra producción) y T-012 (E2E con dos cuentas reales).
 
 ## Bitácora
+
+- 2026-12-13: `feature/006-catalogo-personal` (Spec 006 T-002 a T-010, T-013): módulo Clean Architecture `src/modules/catalogo/` (`domain`, `application`, `infrastructure`, `ui`, `index.ts`); `interpretarPrecio` sin aritmética ni regex inseguras, `validarPorcentaje` y `agruparPorLinea`; gateway MSW y `crearLinea` secuencial con resultado por acabado; BFF `/api/catalogo/{personal,materiales,materiales/[categoria]/[clave],ajustes-masivos}` con `Origin`, `zod .strict()`, límite 2 KB, `Idempotency-Key` UUID, `DELETE` 204 y `GET /api/catalogo` en `private, no-store`; página privada `/catalogo` con `connection()`, estado "disponible pronto" en 404, 3 pestañas, edición en línea, interruptor optimista con reversión, diálogos accesibles con trampa de foco, `BotonActualizarPrecios` en `VistaCotizacion`, enlace "Mi catálogo" en `Encabezado` y smoke Playwright `tests/smoke/catalogo.spec.ts`. Verificado: `lint` (0 errores/avisos), `tsc --noEmit`, `test:cobertura` (268 pruebas, 98.96 % líneas, 96.78 % funciones, 96.72 % ramas) y `next build` (20 rutas dinámicas `ƒ`). Pendiente `T-001` (copia de OpenAPI 0.6.0 del back) e integración tras despliegue del back 006.
+- 2026-12-13: PR #17 (`feature/005-busqueda-filtros-resumen`) integrado en `main` (`42d2494`) y desplegado en AWS Amplify Hosting con StrykerJS `91.27 %` y smoke Playwright en verde ([run 49202300995](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49202300995)).
 
 - 2026-12-13: specs de interfaz 006, 007 y 008 en borrador (spec, plan, tasks y checklist), alineadas con las specs 006 a 008 del backend.
 - 2026-12-13: `feature/005-busqueda-filtros-resumen` (Spec 005 T-001 a T-010, T-013): contrato OpenAPI 0.4.0 sincronizado del backend y tipos regenerados; dominio de filtros y fechas en `America/Mexico_City` (`validarFiltros`, `rangoAtajo`, `nombreMes`, `textoContador`); casos de uso `buscarCotizaciones` y `obtenerResumen` + `AbortSignal` en `http.ts` y gateway MSW; BFF `POST /api/cotizaciones/busquedas` (`Origin`, ≤ 2 KB, `zod` `.strict()`, `private, no-store`, sin registrar cuerpo) y `GET /api/cotizaciones/resumen` + `obtenerResumen` (`server-only`, `no-store`); UI `ResumenCotizaciones` (3 tarjetas-botón), `BarraFiltros` (buscador con debounce 400 ms + panel móvil), `ChipsFiltros`, `EstadoSinResultados`, `useBusquedaCotizaciones` (cancelación con `AbortController`, descarte de respuestas desordenadas, "Seguir buscando", sin `q` en URL ni storage), `useResumen` (refresco al archivar/restaurar) y `/cotizaciones` con `Promise.all` + esqueleto de alto reservado en `loading.tsx`; auditoría T-009 (0 hallazgos) y smoke `tests/smoke/busqueda-filtros.spec.ts`. `lint`, `tsc --noEmit`, `next build` (15 rutas dinámicas `ƒ`) y `test:cobertura` (237 pruebas, 99.60 % líneas/sentencias, 100 % funciones, 96.86 % ramas) en verde.

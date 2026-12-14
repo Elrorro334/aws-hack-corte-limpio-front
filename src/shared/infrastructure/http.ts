@@ -6,6 +6,11 @@ const CODIGOS_VALIDOS = new Set<CodigoError>([
   "DESCRIPCION_INVALIDA",
   "PARTIDAS_INVALIDAS",
   "PARAMETROS_INVALIDOS",
+  "CATEGORIA_NO_PERMITIDA",
+  "MATERIAL_DUPLICADO",
+  "LIMITE_MATERIALES",
+  "MATERIAL_NO_ENCONTRADO",
+  "CATALOGO_NO_DISPONIBLE",
   "COTIZACION_NO_ENCONTRADA",
   "COTIZACION_NO_EDITABLE",
   "COPILOTO_NO_DISPONIBLE",
@@ -99,6 +104,10 @@ export async function ejecutarFetchJson<T>(
 
     if (!respuesta.ok) {
       return fallo(await parsearError(respuesta));
+    }
+
+    if (respuesta.status === 204) {
+      return exito(undefined as T);
     }
 
     const datos = (await respuesta.json()) as T;
