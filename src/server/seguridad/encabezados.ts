@@ -17,7 +17,7 @@ export function construirCsp(nonce: string, esProduccion = process.env.NODE_ENV 
     "default-src 'self'",
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self'",
     "frame-ancestors 'none'",
@@ -31,8 +31,21 @@ export function esRutaPublicaCotizacion(pathname: string): boolean {
   return pathname === "/c" || pathname.startsWith("/c/");
 }
 
+export function permissionsPolicyPorRuta(pathname?: string): string {
+  const permiteMicrofono = Boolean(
+    pathname &&
+      (pathname === "/cotizar" ||
+        pathname.startsWith("/cotizar/") ||
+        pathname.startsWith("/cotizaciones/")),
+  );
+  return permiteMicrofono
+    ? "camera=(), microphone=(self), geolocation=()"
+    : "camera=(), microphone=(), geolocation=()";
+}
+
 export interface OpcionesEncabezadosSeguridad {
   readonly esPublicaCotizacion?: boolean;
+  readonly pathname?: string;
 }
 
 export function aplicarEncabezadosSeguridad(
@@ -48,7 +61,7 @@ export function aplicarEncabezadosSeguridad(
     "Referrer-Policy",
     opciones?.esPublicaCotizacion ? "no-referrer" : "strict-origin-when-cross-origin",
   );
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  headers.set("Permissions-Policy", permissionsPolicyPorRuta(opciones?.pathname));
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
   if (opciones?.esPublicaCotizacion) {
     headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");

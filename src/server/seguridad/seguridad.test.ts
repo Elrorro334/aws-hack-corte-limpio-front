@@ -31,7 +31,7 @@ describe("server/seguridad y middleware", () => {
     expect(cspProd).toContain(`script-src 'self' 'nonce-${nonce1}' 'strict-dynamic'`);
     expect(cspProd).not.toContain("'unsafe-eval'");
     expect(cspProd).toContain("style-src 'self' 'unsafe-inline'");
-    expect(cspProd).toContain("img-src 'self' data:");
+    expect(cspProd).toContain("img-src 'self' data: blob:");
     expect(cspProd).toContain("font-src 'self' data:");
     expect(cspProd).toContain("connect-src 'self'");
     expect(cspProd).toContain("frame-ancestors 'none'");
@@ -206,5 +206,29 @@ describe("server/seguridad y middleware", () => {
       headers: { cookie: `${NOMBRE_COOKIE_LOGOUT}=1` },
     });
     expect(middleware(reqLogout).status).toBe(307);
+  });
+
+  it("CA_008_10_PermissionsPolicyMicrofonoSoloEnRutasDeCotizacion", () => {
+    vi.stubEnv("NODE_ENV", "test");
+
+    expect(
+      middleware(new NextRequest("http://localhost:3000/cotizar")).headers.get("Permissions-Policy"),
+    ).toBe("camera=(), microphone=(self), geolocation=()");
+    expect(
+      middleware(new NextRequest("http://localhost:3000/cotizaciones/01ABC")).headers.get(
+        "Permissions-Policy",
+      ),
+    ).toBe("camera=(), microphone=(self), geolocation=()");
+    expect(
+      middleware(new NextRequest("http://localhost:3000/")).headers.get("Permissions-Policy"),
+    ).toBe("camera=(), microphone=(), geolocation=()");
+    expect(
+      middleware(new NextRequest("http://localhost:3000/catalogo")).headers.get(
+        "Permissions-Policy",
+      ),
+    ).toBe("camera=(), microphone=(), geolocation=()");
+    expect(
+      middleware(new NextRequest("http://localhost:3000/c/abc")).headers.get("Permissions-Policy"),
+    ).toBe("camera=(), microphone=(), geolocation=()");
   });
 });
