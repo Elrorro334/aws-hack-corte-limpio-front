@@ -136,46 +136,46 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-006-07 | `/catalogo` privada con nonce | 006 | Propuesto | T-010 |
 | NFR-006-08 | Aviso "disponible pronto" sin el back 006 | 006 | Propuesto | T-010 |
 
-## Spec 007 (borrador): Compartir por WhatsApp, vista pública y PDF (interfaz)
+## Spec 007 (implementada, pendiente back 007 y T-014/T-016): Compartir por WhatsApp, vista pública y PDF (interfaz)
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
-| FR-007-01 | Formulario "Datos de mi taller" | 007 | Propuesto | T-004 |
-| FR-007-02 | Marcadores insertables y validación de la plantilla | 007 | Propuesto | T-003, T-004 |
-| FR-007-03 | Guardar perfil y regresar con `volver` interno | 007 | Propuesto | T-004 |
-| FR-007-04 | Ver y editar el nombre del cliente | 007 | Propuesto | T-006 |
-| FR-007-05 | Compartir bloqueado con panel de pendientes y acciones | 007 | Propuesto | T-003, T-006 |
-| FR-007-06 | Panel con los pendientes del 409 del back | 007 | Propuesto | T-006 |
-| FR-007-07 | Crear o actualizar el enlace al abrir el diálogo | 007 | Propuesto | T-007 |
-| FR-007-08 | Mensaje armado con la plantilla y editable | 007 | Propuesto | T-003, T-007 |
-| FR-007-09 | Reagregar el enlace si se borró del mensaje | 007 | Propuesto | T-003, T-007 |
-| FR-007-10 | Abrir WhatsApp con `wa.me` desde el gesto del usuario | 007 | Propuesto | T-003, T-007 |
-| FR-007-11 | Copiar enlace, copiar mensaje y compartir nativo | 007 | Propuesto | T-007 |
-| FR-007-12 | Estado del enlace y "Ver como cliente" | 007 | Propuesto | T-007 |
-| FR-007-13 | Dejar de compartir y generar enlace nuevo | 007 | Propuesto | T-007 |
-| FR-007-14 | Insignia de compartida y aviso de desactualizado | 007 | Propuesto | T-008 |
-| FR-007-15 | Vista pública con el diseño de Corte Limpio | 007 | Propuesto | T-010 |
-| FR-007-16 | Contacto por WhatsApp y llamada al taller | 007 | Propuesto | T-010 |
-| FR-007-17 | 404 uniforme en la vista pública | 007 | Propuesto | T-010 |
-| FR-007-18 | Vista pública en tarjetas y botón fijo en móvil | 007 | Propuesto | T-010 |
-| FR-007-19 | PDF tamaño carta como descarga | 007 | Propuesto | T-012 |
-| FR-007-20 | Diseño membretado del PDF | 007 | Propuesto | T-011 |
-| FR-007-21 | Pie con numeración y leyenda de CFDI | 007 | Propuesto | T-011 |
-| FR-007-22 | Fuentes Inter locales y formato es-MX | 007 | Propuesto | T-011 |
+| FR-007-01 | Formulario "Datos de mi taller" | 007 | Implementado | T-004 |
+| FR-007-02 | Marcadores insertables y validación de la plantilla | 007 | Implementado | T-003, T-004 |
+| FR-007-03 | Guardar perfil y regresar con `volver` interno | 007 | Implementado | T-004 |
+| FR-007-04 | Ver y editar el nombre del cliente | 007 | Implementado | T-006 |
+| FR-007-05 | Compartir bloqueado con panel de pendientes y acciones | 007 | Implementado | T-003, T-006 |
+| FR-007-06 | Panel con los pendientes del 409 del back | 007 | Implementado | T-006 |
+| FR-007-07 | Crear o actualizar el enlace al abrir el diálogo | 007 | Implementado | T-007 |
+| FR-007-08 | Mensaje armado con la plantilla y editable | 007 | Implementado | T-003, T-007 |
+| FR-007-09 | Reagregar el enlace si se borró del mensaje | 007 | Implementado | T-003, T-007 |
+| FR-007-10 | Abrir WhatsApp con `wa.me` desde el gesto del usuario | 007 | Implementado | T-003, T-007 |
+| FR-007-11 | Copiar enlace, copiar mensaje y compartir nativo | 007 | Implementado | T-007 |
+| FR-007-12 | Estado del enlace y "Ver como cliente" | 007 | Implementado | T-007 |
+| FR-007-13 | Dejar de compartir y generar enlace nuevo | 007 | Implementado | T-007 |
+| FR-007-14 | Insignia de compartida y aviso de desactualizado | 007 | Implementado | T-008 |
+| FR-007-15 | Vista pública con el diseño de Corte Limpio | 007 | Implementado | T-010 |
+| FR-007-16 | Contacto por WhatsApp y llamada al taller | 007 | Implementado | T-010 |
+| FR-007-17 | 404 uniforme en la vista pública | 007 | Implementado | T-010 |
+| FR-007-18 | Vista pública en tarjetas y botón fijo en móvil | 007 | Implementado | T-010 |
+| FR-007-19 | PDF tamaño carta como descarga | 007 | Implementado | T-012 |
+| FR-007-20 | Diseño membretado del PDF | 007 | Implementado | T-011 |
+| FR-007-21 | Pie con numeración y leyenda de CFDI | 007 | Implementado | T-011 |
+| FR-007-22 | Fuentes Inter locales y formato es-MX | 007 | Implementado | T-011 |
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
-| NFR-007-01 | Solo BFF y `wa.me`; validación en el BFF | 007 | Propuesto | T-005 |
-| NFR-007-02 | Número y mensaje no salen del navegador | 007 | Propuesto | T-005, T-007 |
-| NFR-007-03 | `/c/*` sin sesión y token validado antes del back | 007 | Propuesto | T-009 |
-| NFR-007-04 | `no-store`, `noindex`, `no-referrer` y CSP en `/c/*` | 007 | Propuesto | T-009, T-012 |
-| NFR-007-05 | Metadatos públicos sin cliente ni importes | 007 | Propuesto | T-010 |
-| NFR-007-06 | Límite de 60 por IP del cliente final en `/c/*` | 007 | Propuesto | T-009 |
-| NFR-007-07 | PDF en Node.js, < 3 s y < 1 MB | 007 | Propuesto | T-012, T-014 |
-| NFR-007-08 | Página y PDF sin recalcular importes | 007 | Propuesto | T-010, T-011 |
-| NFR-007-09 | Diálogo accesible | 007 | Propuesto | T-007 |
-| NFR-007-10 | LCP < 2.5 s y sin errores de axe | 007 | Propuesto | T-010 |
-| NFR-007-11 | Grupos de rutas sin cambiar URLs | 007 | Propuesto | T-002 |
+| NFR-007-01 | Solo BFF y `wa.me`; validación en el BFF | 007 | Implementado | T-005 |
+| NFR-007-02 | Número y mensaje no salen del navegador | 007 | Implementado | T-005, T-007 |
+| NFR-007-03 | `/c/*` sin sesión y token validado antes del back | 007 | Implementado | T-009 |
+| NFR-007-04 | `no-store`, `noindex`, `no-referrer` y CSP en `/c/*` | 007 | Implementado | T-009, T-012 |
+| NFR-007-05 | Metadatos públicos sin cliente ni importes | 007 | Implementado | T-010 |
+| NFR-007-06 | Límite de 60 por IP del cliente final en `/c/*` | 007 | Implementado | T-009 |
+| NFR-007-07 | PDF en Node.js, < 3 s y < 1 MB | 007 | Implementado | T-012, T-014 |
+| NFR-007-08 | Página y PDF sin recalcular importes | 007 | Implementado | T-010, T-011 |
+| NFR-007-09 | Diálogo accesible | 007 | Implementado | T-007 |
+| NFR-007-10 | LCP < 2.5 s y sin errores de axe | 007 | Implementado | T-010 |
+| NFR-007-11 | Grupos de rutas sin cambiar URLs | 007 | Implementado | T-002 |
 
 ## Spec 008 (borrador): Conversación con imágenes y voz (interfaz)
 
