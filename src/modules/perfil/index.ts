@@ -22,6 +22,7 @@ export function PantallaPerfil({
   });
 }
 
+export type { CasosUsoPerfil } from "./application/casosUso";
 export type { PerfilTaller, PerfilTallerEntrada } from "./domain/modelos";
 export {
   MARCADORES_PERFIL,

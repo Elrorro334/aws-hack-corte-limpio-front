@@ -2,7 +2,26 @@
 
 import Link from "next/link";
 import { ArrowLeft, Check, Copy } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  AvisoDesactualizado,
+  BotonCompartir,
+  CampoCliente,
+  DialogoCompartir,
+  InsigniaCompartida,
+  PanelPendientes,
+  casosUsoCompartir as casosUsoCompartirDefecto,
+  pendientesLocales,
+  type CasosUsoCompartir,
+  type CompartidoCotizacion,
+  type PendienteCompartir,
+} from "@/modules/compartir";
+import {
+  casosUsoPerfil as casosUsoPerfilDefecto,
+  type CasosUsoPerfil,
+  type PerfilTaller,
+} from "@/modules/perfil";
+import type { ErrorAplicacion } from "@/shared/core/result";
 import { Boton, IndicadorCarga, Insignia, Tarjeta } from "@/shared/ui";
 import type { CasosUsoCotizaciones } from "../application/casosUso";
 import type { PartidaEntrada } from "../domain/modelos";
@@ -19,9 +38,24 @@ import { useCotizacion } from "./useCotizacion";
 export interface VistaCotizacionProps {
   id: string;
   casosUso: CasosUsoCotizaciones;
+  habilitarCompartir?: boolean;
+  abrirCompartirInicial?: boolean;
+  casosUsoCompartir?: CasosUsoCompartir;
+  casosUsoPerfil?: CasosUsoPerfil;
 }
 
-export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>) {
+export function VistaCotizacion({
+  id,
+  casosUso,
+  habilitarCompartir = false,
+  abrirCompartirInicial = false,
+  casosUsoCompartir: casosUsoCompartirProp,
+  casosUsoPerfil: casosUsoPerfilProp,
+}: Readonly<VistaCotizacionProps>) {
+  const compartirActivo = habilitarCompartir || Boolean(casosUsoCompartirProp);
+  const casosCompartir = casosUsoCompartirProp ?? casosUsoCompartirDefecto;
+  const casosPerfil = casosUsoPerfilProp ?? casosUsoPerfilDefecto;
+
   const { cargando, cotizacion, noEncontrada, error, recargar, actualizarLocal } =
     useCotizacion(casosUso, id);
   const {
@@ -36,7 +70,106 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
     cambiarArchivo,
   } = useCambiarArchivo(casosUso);
   const catalogo = useCatalogo(casosUso);
+
   const [copiado, setCopiado] = useState(false);
+  const [perfilTaller, setPerfilTaller] = useState<PerfilTaller | null>(null);
+  const [perfilCargado, setPerfilCargado] = useState(false);
+  const [compartido, setCompartido] = useState<CompartidoCotizacion | null>(null);
+  const [preparandoCompartir, setPreparandoCompartir] = useState(false);
+  const [actualizandoEnlace, setActualizandoEnlace] = useState(false);
+  const [dialogoAbierto, setDialogoAbierto] = useState(false);
+  const [actualizadoEnDialogo, setActualizadoEnDialogo] = useState(false);
+  const [mostrarPendientes, setMostrarPendientes] = useState(false);
+  const [pendientesServidor, setPendientesServidor] = useState<readonly PendienteCompartir[] | null>(
+    null,
+  );
+  const [errorCompartir, setErrorCompartir] = useState<ErrorAplicacion | null>(null);
+  const [avisoCompartir, setAvisoCompartir] = useState<string | null>(null);
+  const [solicitudEdicionCliente, setSolicitudEdicionCliente] = useState(0);
+
+  const botonCompartirRef = useRef<HTMLButtonElement | null>(null);
+  const aperturaInicialEjecutada = useRef(false);
+
+  const cotizacionId = cotizacion?.id ?? null;
+
+  useEffect(() => {
+    if (!compartirActivo || !cotizacionId) {
+      return;
+    }
+    let activo = true;
+    void Promise.all([
+      casosPerfil.obtenerPerfil(),
+      casosCompartir.obtenerCompartido(cotizacionId),
+    ]).then(([resPerfil, resCompartido]) => {
+      if (!activo) {
+        return;
+      }
+      if (resPerfil.ok) {
+        setPerfilTaller(resPerfil.valor);
+      }
+      setPerfilCargado(true);
+      if (resCompartido.ok) {
+        setCompartido(resCompartido.valor);
+      }
+    });
+    return () => {
+      activo = false;
+    };
+  }, [compartirActivo, cotizacionId, casosPerfil, casosCompartir]);
+
+  async function abrirFlujoCompartir() {
+    if (!cotizacion) {
+      return;
+    }
+    setErrorCompartir(null);
+    setAvisoCompartir(null);
+
+    const locales = pendientesLocales(cotizacion, perfilCargado ? Boolean(perfilTaller) : true);
+    if (locales.length > 0) {
+      setPendientesServidor(null);
+      setMostrarPendientes(true);
+      return;
+    }
+
+    setPreparandoCompartir(true);
+    const res = await casosCompartir.prepararCompartido(cotizacion.id);
+    setPreparandoCompartir(false);
+
+    if (!res.ok) {
+      if (
+        res.error.codigo === "COTIZACION_INCOMPLETA" &&
+        res.error.pendientes &&
+        res.error.pendientes.length > 0
+      ) {
+        setPendientesServidor(res.error.pendientes);
+        setMostrarPendientes(true);
+        return;
+      }
+      setErrorCompartir(res.error);
+      return;
+    }
+
+    setPendientesServidor(null);
+    setMostrarPendientes(false);
+    setCompartido(res.valor.compartido);
+    setActualizadoEnDialogo(res.valor.actualizado);
+    setDialogoAbierto(true);
+  }
+
+  useEffect(() => {
+    if (
+      !compartirActivo ||
+      !abrirCompartirInicial ||
+      !cotizacion ||
+      !perfilCargado ||
+      aperturaInicialEjecutada.current
+    ) {
+      return;
+    }
+    aperturaInicialEjecutada.current = true;
+    void abrirFlujoCompartir();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compartirActivo, abrirCompartirInicial, cotizacion, perfilCargado]);
 
   if (cargando) {
     return (
@@ -81,6 +214,9 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
       return false;
     }
     actualizarLocal(actualizada);
+    if (compartido) {
+      setCompartido((prev) => (prev ? { ...prev, desactualizado: true } : prev));
+    }
     return true;
   }
 
@@ -103,6 +239,64 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
     }
   }
 
+  async function manejarGuardarCliente(cliente: string): Promise<string | null> {
+    const res = await casosCompartir.cambiarCliente(cotizacion!.id, cliente);
+    if (!res.ok) {
+      return res.error.mensaje;
+    }
+    actualizarLocal({ ...cotizacion!, cliente: res.valor.cliente ?? cliente });
+    return null;
+  }
+
+  async function manejarActualizarEnlace() {
+    setErrorCompartir(null);
+    setActualizandoEnlace(true);
+    const res = await casosCompartir.actualizarEnlace(cotizacion!.id);
+    setActualizandoEnlace(false);
+    if (!res.ok) {
+      setErrorCompartir(res.error);
+      return;
+    }
+    setCompartido(res.valor);
+  }
+
+  async function manejarNuevoEnlace(): Promise<CompartidoCotizacion | null> {
+    const res = await casosCompartir.nuevoEnlace(cotizacion!.id);
+    if (!res.ok) {
+      setErrorCompartir(res.error);
+      return null;
+    }
+    setCompartido(res.valor);
+    return res.valor;
+  }
+
+  async function manejarRevocar(): Promise<boolean> {
+    const res = await casosCompartir.revocar(cotizacion!.id);
+    if (!res.ok) {
+      setErrorCompartir(res.error);
+      return false;
+    }
+    setCompartido(null);
+    setAvisoCompartir("El enlace dejó de funcionar");
+    return true;
+  }
+
+  function enfocarPartida(partidaId: string) {
+    const elemento = document.getElementById(`partida-${partidaId}`);
+    if (elemento) {
+      elemento.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      elemento.focus();
+    }
+  }
+
+  const pendientesActuales = pendientesLocales(
+    cotizacion,
+    perfilCargado ? Boolean(perfilTaller) : true,
+  );
+  const listaPendientesPanel = pendientesServidor ?? pendientesActuales;
+  const folioCompartido = compartido?.folio ?? `CL-${cotizacion.id.slice(0, 8)}`;
+  const origenApp = typeof window !== "undefined" ? window.location.origin : "";
+
   return (
     <main className="space-y-6">
       {estaArchivada ? (
@@ -122,6 +316,38 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
           }}
         />
       ) : null}
+
+      {compartido?.desactualizado ? (
+        <AvisoDesactualizado
+          actualizando={actualizandoEnlace}
+          onActualizar={() => {
+            void manejarActualizarEnlace();
+          }}
+        />
+      ) : null}
+
+      {avisoCompartir ? (
+        <p
+          role="status"
+          className="rounded-xl border border-borde bg-superficie px-4 py-3 text-sm font-medium text-texto"
+        >
+          {avisoCompartir}
+        </p>
+      ) : null}
+
+      {errorCompartir ? <AvisoError error={errorCompartir} /> : null}
+
+      {mostrarPendientes ? (
+        <PanelPendientes
+          cotizacionId={cotizacion.id}
+          pendientes={listaPendientesPanel}
+          ordenPartidas={cotizacion.partidas.map((p) => p.id)}
+          onEnfocarCliente={() => setSolicitudEdicionCliente((n) => n + 1)}
+          onEnfocarPartida={enfocarPartida}
+          onCerrar={() => setMostrarPendientes(false)}
+        />
+      ) : null}
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -129,11 +355,23 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
               Cotización en borrador
             </h1>
             <Insignia tono="neutro" texto="Borrador" />
+            {compartido ? <InsigniaCompartida expiraEn={compartido.expiraEn} /> : null}
           </div>
           <p className="break-all text-xs font-medium text-texto-secundario">Folio: {cotizacion.id}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {compartirActivo ? (
+            <BotonCompartir
+              tienePendientes={pendientesActuales.length > 0}
+              archivada={estaArchivada}
+              cargando={preparandoCompartir}
+              buttonRef={botonCompartirRef}
+              onClick={() => {
+                void abrirFlujoCompartir();
+              }}
+            />
+          ) : null}
           <Boton variante="secundario" onClick={manejarCopiarEnlace}>
             {copiado ? (
               <Check className="h-4 w-4 text-exito" aria-hidden="true" />
@@ -153,7 +391,14 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
       </div>
 
       <Tarjeta className="space-y-2">
-        {cotizacion.cliente ? (
+        {compartirActivo ? (
+          <CampoCliente
+            cliente={cotizacion.cliente}
+            soloLectura={estaArchivada}
+            solicitudEdicion={solicitudEdicionCliente}
+            onGuardar={manejarGuardarCliente}
+          />
+        ) : cotizacion.cliente ? (
           <p className="text-sm text-texto-secundario">
             <span className="font-semibold text-texto">Cliente:</span> {cotizacion.cliente}
           </p>
@@ -183,6 +428,24 @@ export function VistaCotizacion({ id, casosUso }: Readonly<VistaCotizacionProps>
           <ResumenTotales totales={cotizacion.totales} />
         </div>
       </div>
+
+      {dialogoAbierto && compartido ? (
+        <DialogoCompartir
+          compartido={compartido}
+          actualizado={actualizadoEnDialogo}
+          cliente={cotizacion.cliente ?? ""}
+          folio={folioCompartido}
+          taller={perfilTaller?.nombreTaller ?? "Mi taller"}
+          total={compartido.total ?? cotizacion.totales.total}
+          origenApp={origenApp}
+          onNuevoEnlace={manejarNuevoEnlace}
+          onRevocar={manejarRevocar}
+          onCerrar={() => {
+            setDialogoAbierto(false);
+            botonCompartirRef.current?.focus();
+          }}
+        />
+      ) : null}
     </main>
   );
 }
