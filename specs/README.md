@@ -13,13 +13,15 @@ Desarrollo guiado por especificaciones (SDD). Cada funcionalidad vive en `specs/
 
 | ID | Spec | Estado | Contrato |
 |----|------|--------|----------|
-| 001 | [Copiloto de cotización (interfaz)](001-cotizacion-copiloto/spec.md) | Verificada y desplegada | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (copia v0.4.0) |
-| 002 | Base de conocimiento de manuales técnicos (RAG) | Pendiente: la spec del backend está en borrador; la de interfaz se crea al aprobarla | Contrato 0.5.0 pendiente |
-| 004 | [Mis cotizaciones (gestor e historial por usuario)](004-mis-cotizaciones/spec.md) | Desplegada (pendiente T-013 E2E) | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (v0.3.0+) |
-| 005 | [Búsqueda, filtros y resumen de cotizaciones](005-busqueda-filtros-resumen/spec.md) | Implementada (en PR, pendiente despliegue y T-012) | [openapi.yaml](001-cotizacion-copiloto/contracts/openapi.yaml) (copia v0.4.0) |
-| 006 | [Catálogo personal de precios, materiales y líneas](006-catalogo-personal/spec.md) | Borrador, después del back 006 | Copia del contrato con la 006 (prevista 0.6.0) |
-| 007 | [Compartir por WhatsApp, vista pública y PDF membretado](007-compartir-cotizacion/spec.md) | Borrador, después del back 007 | Copia del contrato con la 007 (prevista 0.7.0) |
-| 008 | [Cotización conversacional con imágenes y dictado por voz](008-conversacion-imagenes-voz/spec.md) | Borrador, después del back 008 | Copia del contrato con la 008 (prevista 0.8.0) |
+| 001 | [Copiloto de cotización (interfaz)](001-cotizacion-copiloto/spec.md) | Desplegada | Incluida en 0.8.0 |
+| 002 | Base de conocimiento de manuales técnicos (RAG) | Borrador en el backend; sin spec de interfaz | Versión por asignar al aprobar |
+| 004 | [Mis cotizaciones (gestor e historial por usuario)](004-mis-cotizaciones/spec.md) | Desplegada; T-013 E2E pendiente | Incluida en 0.8.0 |
+| 005 | [Búsqueda, filtros y resumen de cotizaciones](005-busqueda-filtros-resumen/spec.md) | Desplegada; T-012 E2E pendiente | Incluida en 0.8.0 |
+| 006 | [Catálogo personal de precios, materiales y líneas](006-catalogo-personal/spec.md) | Desplegada; T-012 E2E pendiente | Incluida en 0.8.0 |
+| 007 | [Compartir por WhatsApp, vista pública y PDF membretado](007-compartir-cotizacion/spec.md) | Desplegada; verificación de PDF y E2E móvil pendientes | Incluida en 0.8.0 |
+| 008 | [Cotización conversacional con imágenes y dictado por voz](008-conversacion-imagenes-voz/spec.md) | Desplegada; T-014 en dispositivos reales pendiente | Incluida en 0.8.0 |
+
+La [copia única de OpenAPI 0.8.0](001-cotizacion-copiloto/contracts/openapi.yaml) viene del backend y se sincronizó en el [PR #27](https://github.com/Elrorro334/aws-hack-corte-limpio-front/pull/27).
 
 ## Candidatas futuras (sin spec todavía)
 

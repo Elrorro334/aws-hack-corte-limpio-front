@@ -79,7 +79,7 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-004-15 | Isotipo en el encabezado con `next/image` | 004 | Implementado | T-000 |
 | NFR-004-16 | `Readonly<Props>`, `await searchParams`, `private, no-store` | 004 | Implementado | T-004, T-005, T-006 |
 
-## Spec 005 (implementada, pendiente despliegue y T-012)
+## Spec 005 (desplegada, pendiente E2E T-012)
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
@@ -105,7 +105,7 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-005-09 | Esqueleto y CLS menor a 0.1 | 005 | Implementado | T-008, T-010 |
 | NFR-005-10 | `Readonly<Props>`, `await searchParams`, fechas en CDMX | 005 | Implementado | T-002, T-008 |
 
-## Spec 006 (implementada, pendiente T-001 contrato back 006 y despliegue): Catálogo personal (interfaz)
+## Spec 006 (desplegada, pendiente E2E T-012): Catálogo personal (interfaz)
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
@@ -136,7 +136,7 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-006-07 | `/catalogo` privada con nonce | 006 | Implementado | T-010 |
 | NFR-006-08 | Aviso "disponible pronto" sin el back 006 | 006 | Implementado | T-010 |
 
-## Spec 007 (implementada, pendiente back 007 y T-014/T-016): Compartir por WhatsApp, vista pública y PDF (interfaz)
+## Spec 007 (desplegada, pendientes T-014 y T-016): Compartir por WhatsApp, vista pública y PDF (interfaz)
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
@@ -177,7 +177,7 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-007-10 | LCP < 2.5 s y sin errores de axe | 007 | Implementado | T-010 |
 | NFR-007-11 | Grupos de rutas sin cambiar URLs | 007 | Implementado | T-002 |
 
-## Spec 008 (implementada, pendiente back 008 y T-014): Conversación con imágenes y voz (interfaz)
+## Spec 008 (desplegada, pendiente T-014 en dispositivos reales): Conversación con imágenes y voz (interfaz)
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|

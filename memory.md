@@ -4,7 +4,7 @@
 
 ## Estado actual
 
-- Fase: specs `001`, `004`, `005` y `006` integradas y desplegadas en producción en AWS Amplify Hosting (`us-east-2`, `https://main.d1de0zouhttl5x.amplifyapp.com`, último despliegue [run 49242745555](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49242745555)). Spec `007-compartir-cotizacion` implementada en `feature/007-compartir-cotizacion` (PR #21) e integrada con `main`, pendiente `T-001` (copia del contrato del back 007), `T-014` y `T-016` en producción.
+- Specs `001` y `004`–`008` integradas y desplegadas en Amplify. La edición de líneas propias y el TOTP opcional del PR #26 tienen [despliegue exitoso](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49382324062). OpenAPI 0.8.0 y los plazos corregidos para imágenes están en `main` (PR #27, `dd2af73`); el [run de despliegue](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49386697043) registra el estado de esa revisión.
 - Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE `openid email profile` con cookies `__Host-` cifradas de 7 días para refresh y lectura tras expirar el access token de 1 h, `api/clienteBackend.ts`, `api/respuestaBff.ts` con límite de 16 KB, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, `amplify.yml` para Next.js 16 SSR, IaC con AWS CDK en C# (`infra/CorteLimpio.Front.Infra`) y CI/CD en `.github/workflows/{ci,codeql,despliegue}.yml`.
 
 ## Entorno
@@ -17,7 +17,7 @@
 | Repo frontend | https://github.com/Elrorro334/aws-hack-corte-limpio-front.git |
 | Repo backend | https://github.com/Elrorro334/aws-hack-corte-limpio-back.git |
 | Rama principal | `main` (única que despliega) |
-| Rama de trabajo actual | `feature/007-compartir-cotizacion` |
+| Ramas de trabajo | Una rama por tarea desde `origin/main` |
 | Región AWS | `us-east-2` (US East, Ohio) |
 | Fecha de entrega | 2026-12-14 |
 | URL del frontend (Amplify `main`) | `https://main.d1de0zouhttl5x.amplifyapp.com` (app `d1de0zouhttl5x`, stack `CorteLimpioFrontStack`) |
@@ -41,7 +41,7 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 | D8 | Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`) con rutas de Next.js como composición; regla verificada con `eslint-plugin-boundaries`. | ADR-0002, constitución P11 |
 | D9 | BFF en Next.js: el navegador solo llama a `/api/*`; `src/server` maneja la sesión de Cognito (PKCE) en cookies `__Host-` httpOnly y llama al backend con `API_BASE_URL`. | ADR-0003 |
 | D10 | Seguridad: CSP con nonce, encabezados de seguridad, validación de `Origin`, sin HTML crudo, matriz OWASP Top 10:2025 por spec. | ADR-0003, constitución P13 |
-| D11 | Caché en servidor: catálogo cacheado en el BFF 5 minutos; datos de usuario con `no-store` y caché por usuario solo en el backend. | ADR-0003, constitución P14 |
+| D11 | Catálogo efectivo/personal con `private, no-store` en el BFF; la caché de catálogo base vive en el backend. La antigua caché global del frontend fue eliminada. | Specs 006–008, PR #26 |
 | D12 | Umbrales: cobertura ≥ 90 % (Vitest v8), mutación ≥ 90 % (StrykerJS), integración con MSW y smoke con Playwright. | ADR-0004, constitución P12 |
 | D13 | Todo cambio va en ramas `tipo/NNN-descripcion` con PR a `main`; Amplify conectado solo a `main` sin vistas previas; smoke tras cada despliegue. La estructura inicial vive en `chore/estructura-base`; `main` local quedó en el commit remoto `4e4f215`. | ADR-0005, constitución P15 |
 | D14 | Modo local de autenticación en desarrollo: cuando no están configuradas las variables de Cognito fuera de producción, el BFF usa sesión local efímera para probar contra el backend local; en producción falla cerrado si falta Cognito o `AUTH_SESSION_SECRET`. | Sesión 2026-12-13 |
@@ -50,16 +50,17 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 
 ## Próximas specs
 
-- 006 Catálogo personal (`/catalogo`), 007 Compartir por WhatsApp con vista pública `/c/<token>` y PDF con `@react-pdf/renderer`, y 008 Conversación con imágenes y dictado (Web Speech API). Specs en borrador; cada una se integra después de su contraparte del back. La 007 mueve las rutas a los grupos `(app)` y `(publico)` sin cambiar URLs; la 008 cambia `Permissions-Policy` a `microphone=(self)` solo en rutas de cotización.
 - 002 RAG sobre manuales técnicos (backend en borrador, ADR-0008 del backend). La interfaz mostrará advertencias técnicas con citas por partida y una consulta técnica.
 
 ## Bloqueos y riesgos abiertos
 
 - Ningún bloqueo abierto para la spec 001 (desplegada y verificada en producción).
 - Spec 004 desplegada en producción ([run 49189090267](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49189090267)); queda pendiente ejecutar T-013 (prueba E2E en producción con dos cuentas reales).
-- Spec 005 implementada en `feature/005-busqueda-filtros-resumen` (contrato 0.4.0); queda pendiente revisión/CI/merge del PR, despliegue en Amplify y ejecutar T-010 (smoke contra producción) y T-012 (E2E con dos cuentas reales).
+- Siguen pendientes las verificaciones manuales que requieren cuentas o dispositivos reales: 005 T-012, 006 T-012, 007 T-014/T-016 y 008 T-014. Un smoke en verde no sustituye esas pruebas.
 
 ## Bitácora
+
+- 2026-12-14: PR #24 desplegado: el perfil normaliza los saltos de línea de la plantilla de WhatsApp y valida caracteres de control. PR #25 desplegado: caché incremental de mutación compartida desde `main`. PR #27 integrado: contrato 0.8.0 exacto, tipos generados y plazos de imágenes; 494 pruebas y mutación local focalizada del 93,31 %.
 
 - 2026-12-14: `fix/008-alinear-contrato-api`: OpenAPI 0.8.0 copiado sin cambios de `origin/main` del backend (`303c313`) y `tipos.ts` regenerado (T-001 de las specs 006–008). La revisión de controladores y API Gateway confirmó las rutas de catálogo, búsqueda, resumen, perfil, cliente, enlaces, vista pública, cargas y mensajes. El navegador espera hasta 30 s por un borrador con imágenes y 40 s por la operación completa de carga (firma y subida a S3); el borrador de solo texto conserva su plazo. Pendiente verificar los flujos contra el despliegue real.
 - 2026-12-14: `feat/catalogo-editar-lineas-2fa` (sin spec, pedido del usuario). (1) Mi catálogo: "Agregar acabado" en todas las líneas; "Renombrar línea" y "Editar nombre" solo en lo propio (`PUT` con `linea`/`acabado`); los acabados propios se agrupan con la línea base por clave normalizada. (2) 2FA opcional en `/perfil` vía `/api/cuenta/segundo-factor` (llamadas a Cognito con el token del usuario, sin SDK); activar o quitar exige inicio de sesión de los últimos 5 minutos (`prompt=login`); sin librería de QR, se muestra la clave y un enlace `otpauth://`. El login pide el scope `aws.cognito.signin.user.admin`: **desplegar antes el back** o Cognito rechazará el inicio de sesión. (3) Se borró `src/server/cache/catalogo.ts`, una caché global compartida entre usuarios que ya no usaba ninguna ruta.

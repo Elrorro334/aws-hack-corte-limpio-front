@@ -7,7 +7,7 @@
 - [x] El plan tiene Constitution Check sin incumplimientos abiertos.
 - [x] El contrato está definido en el back (plan 006 del back, sección 4).
 - [x] Las tareas son atómicas y trazables.
-- [ ] La spec 006 del back está desplegada (requisito para integrar).
+- [x] La spec 006 del back está desplegada (PR #27 del backend; 16/16 smoke en la revisión `626bb2b`).
 
 ## Criterios específicos de esta spec
 

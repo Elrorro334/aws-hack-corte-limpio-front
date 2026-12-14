@@ -1,7 +1,7 @@
 # Spec 001: Copiloto de cotización (interfaz)
 
 - **ID:** 001-cotizacion-copiloto
-- **Estado:** Borrador
+- **Estado:** Desplegada; contrato compartido vigente 0.8.0.
 - **Fecha:** 2026-12-12
 - **Repos afectados:** front (consumidor) · back (dueño del contrato y de los requisitos del API)
 
