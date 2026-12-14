@@ -18,7 +18,7 @@ export const MARCADORES_PLANTILLA = [
 const MARCADORES_PERMITIDOS = new Set<string>(MARCADORES_PLANTILLA);
 
 export const PLANTILLA_DEFECTO =
-  "Hola {cliente}, te comparto la cotización {folio} de {taller} por {total}. Puedes ver el detalle y descargar el PDF aquí:\n{enlace}";
+  "Hola {cliente}, te comparto la cotización {folio} de {taller} por {total}. Puedes ver el detalle y descargar el PDF aquí: {enlace}";
 
 const FORMATEADOR_FECHA_LARGA = new Intl.DateTimeFormat("es-MX", {
   timeZone: ZONA_HORARIA_MX,
