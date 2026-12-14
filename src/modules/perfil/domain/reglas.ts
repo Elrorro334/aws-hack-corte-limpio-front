@@ -20,10 +20,32 @@ export const MARCADORES_PERFIL = [
 const MARCADORES_SET = new Set<string>(MARCADORES_PERFIL);
 
 export const PLANTILLA_MENSAJE_DEFECTO =
-  "Hola {cliente}, te comparto la cotización {folio} de {taller} por {total}. Puedes ver el detalle y descargar el PDF aquí:\n{enlace}";
+  "Hola {cliente}, te comparto la cotización {folio} de {taller} por {total}. Puedes ver el detalle y descargar el PDF aquí: {enlace}";
 
 const ORIGEN_INTERNO = "https://interno.invalid";
 const CORREO_SIMPLE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function esCaracterDeControlDelBack(codigo: number): boolean {
+  return (
+    codigo <= 0x1f ||
+    (codigo >= 0x7f && codigo <= 0x9f) ||
+    codigo === 0x2028 ||
+    codigo === 0x2029 ||
+    codigo === 0x200e ||
+    codigo === 0x200f ||
+    (codigo >= 0x202a && codigo <= 0x202e) ||
+    (codigo >= 0x2066 && codigo <= 0x2069)
+  );
+}
+
+export function tieneCaracterDeControlTexto(valor: string): boolean {
+  for (let i = 0; i < valor.length; i += 1) {
+    if (esCaracterDeControlDelBack(valor.charCodeAt(i))) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function tieneCaracterInvalido(valor: string): boolean {
   for (const ch of valor) {
@@ -78,6 +100,12 @@ export function validarPlantillaPerfil(plantilla: string): Result<string> {
       mensaje: `El mensaje para WhatsApp debe tener entre 1 y ${MAX_PLANTILLA} caracteres.`,
     });
   }
+  if (tieneCaracterDeControlTexto(limpia)) {
+    return fallo({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "El mensaje para WhatsApp no puede tener saltos de línea ni caracteres de control.",
+    });
+  }
   if (!limpia.includes("{enlace}")) {
     return fallo({
       codigo: "PARAMETROS_INVALIDOS",
@@ -115,6 +143,13 @@ export function validarPerfilEntrada(entrada: PerfilTallerEntrada): Result<Perfi
     });
   }
 
+  if (tieneCaracterDeControlTexto(nombreTaller)) {
+    return fallo({
+      codigo: "PARAMETROS_INVALIDOS",
+      mensaje: "El nombre del taller no puede tener caracteres de control.",
+    });
+  }
+
   let telefono: string | undefined;
   const telCrudo = entrada.telefono?.trim() ?? "";
   if (telCrudo.length > 0) {
@@ -146,6 +181,12 @@ export function validarPerfilEntrada(entrada: PerfilTallerEntrada): Result<Perfi
         mensaje: `La ciudad no puede exceder ${MAX_CIUDAD} caracteres.`,
       });
     }
+    if (tieneCaracterDeControlTexto(ciudadCruda)) {
+      return fallo({
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje: "La ciudad no puede tener caracteres de control.",
+      });
+    }
     ciudad = ciudadCruda;
   }
 
@@ -164,6 +205,13 @@ export function validarPerfilEntrada(entrada: PerfilTallerEntrada): Result<Perfi
       return fallo({
         codigo: "PARAMETROS_INVALIDOS",
         mensaje: `Las condiciones comerciales no pueden exceder ${MAX_CONDICIONES} caracteres.`,
+      });
+    }
+    if (tieneCaracterDeControlTexto(condicionesCrudas)) {
+      return fallo({
+        codigo: "PARAMETROS_INVALIDOS",
+        mensaje:
+          "Las condiciones comerciales no pueden tener saltos de línea ni caracteres de control.",
       });
     }
     condiciones = condicionesCrudas;
