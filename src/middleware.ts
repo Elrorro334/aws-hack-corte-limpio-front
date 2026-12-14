@@ -6,7 +6,12 @@ import {
   NOMBRE_COOKIE_SESION_SEGURA,
   esRutaPrivada,
 } from "./server/seguridad/cookiesConstantes";
-import { aplicarEncabezadosSeguridad, construirCsp, generarNonce } from "./server/seguridad/encabezados";
+import {
+  aplicarEncabezadosSeguridad,
+  construirCsp,
+  esRutaPublicaCotizacion,
+  generarNonce,
+} from "./server/seguridad/encabezados";
 
 export function middleware(request: NextRequest) {
   const nonce = generarNonce();
@@ -40,7 +45,9 @@ export function middleware(request: NextRequest) {
   const response = NextResponse.next({
     request: { headers: requestHeaders },
   });
-  aplicarEncabezadosSeguridad(response.headers, nonce);
+  aplicarEncabezadosSeguridad(response.headers, nonce, undefined, {
+    esPublicaCotizacion: esRutaPublicaCotizacion(pathname),
+  });
   return response;
 }
 
