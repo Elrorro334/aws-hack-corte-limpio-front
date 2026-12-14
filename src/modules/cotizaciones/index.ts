@@ -47,6 +47,7 @@ export function PantallaCotizacion({
     id,
     casosUso: casosUsoCotizaciones,
     habilitarCompartir: true,
+    habilitarConversacion: true,
     abrirCompartirInicial,
   });
 }

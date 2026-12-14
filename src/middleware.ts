@@ -47,6 +47,7 @@ export function middleware(request: NextRequest) {
   });
   aplicarEncabezadosSeguridad(response.headers, nonce, undefined, {
     esPublicaCotizacion: esRutaPublicaCotizacion(pathname),
+    pathname,
   });
   return response;
 }

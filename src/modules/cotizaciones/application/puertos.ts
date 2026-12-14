@@ -12,6 +12,7 @@ import type {
 export interface SolicitudGenerarBorrador {
   descripcion: string;
   cliente?: string;
+  imagenes?: readonly string[];
   idempotencyKey: string;
 }
 

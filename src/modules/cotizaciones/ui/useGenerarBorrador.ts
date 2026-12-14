@@ -9,7 +9,12 @@ export interface EstadoGenerarBorrador {
   cargando: boolean;
   error: ErrorAplicacion | null;
   esperaSegundos: number;
-  enviar: (descripcion: string, cliente?: string, esReintento?: boolean) => Promise<Cotizacion | null>;
+  enviar: (
+    descripcion: string,
+    cliente?: string,
+    esReintento?: boolean,
+    imagenes?: readonly string[],
+  ) => Promise<Cotizacion | null>;
   invalidarClave: () => void;
   limpiarError: () => void;
 }
@@ -67,8 +72,9 @@ export function useGenerarBorrador(casosUso: CasosUsoCotizaciones): EstadoGenera
     descripcion: string,
     cliente?: string,
     esReintento = false,
+    imagenes?: readonly string[],
   ): Promise<Cotizacion | null> {
-    const firma = JSON.stringify([descripcion.trim(), cliente?.trim() ?? ""]);
+    const firma = JSON.stringify([descripcion.trim(), cliente?.trim() ?? "", imagenes ?? []]);
     const puedeReusar = Boolean(
       claveActual.current &&
         firmaClave.current === firma &&
@@ -87,6 +93,7 @@ export function useGenerarBorrador(casosUso: CasosUsoCotizaciones): EstadoGenera
       const resultado = await casosUso.generarBorrador({
         descripcion,
         cliente,
+        ...(imagenes && imagenes.length > 0 ? { imagenes } : {}),
         idempotencyKey: claveActual.current!,
       });
 

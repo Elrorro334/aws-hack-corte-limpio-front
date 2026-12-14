@@ -40,9 +40,12 @@ export class HttpCotizacionesGateway implements CotizacionesGateway {
   constructor(private readonly timeoutMs = TIMEOUT_DEFECTO_MS) {}
 
   async generarBorrador(solicitud: SolicitudGenerarBorrador): Promise<Result<Cotizacion>> {
-    const cuerpo: GenerarBorradorBody = {
+    const cuerpo: GenerarBorradorBody & { imagenes?: readonly string[] } = {
       descripcion: solicitud.descripcion,
       ...(solicitud.cliente ? { cliente: solicitud.cliente } : {}),
+      ...(solicitud.imagenes && solicitud.imagenes.length > 0
+        ? { imagenes: solicitud.imagenes }
+        : {}),
     };
 
     const res = await this.conRenovacion<CotizacionDto>("/api/cotizaciones/borradores", {

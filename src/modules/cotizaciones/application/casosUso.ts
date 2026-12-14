@@ -14,6 +14,7 @@ import type { ConsultaBusqueda, ConsultaListado, CotizacionesGateway } from "./p
 export interface EntradaGenerarBorrador {
   descripcion: string;
   cliente?: string;
+  imagenes?: readonly string[];
   idempotencyKey: string;
 }
 
@@ -31,9 +32,16 @@ export interface CasosUsoCotizaciones {
 export function crearCasosUsoCotizaciones(gateway: CotizacionesGateway): CasosUsoCotizaciones {
   return {
     async generarBorrador(entrada) {
-      const desc = validarDescripcion(entrada.descripcion);
-      if (!desc.ok) {
-        return desc;
+      const imagenes = entrada.imagenes?.filter((id) => id.trim().length > 0) ?? [];
+      const tieneImagenes = imagenes.length > 0;
+      let descripcionValida = entrada.descripcion.trim();
+
+      if (!tieneImagenes || descripcionValida.length > 0) {
+        const desc = validarDescripcion(entrada.descripcion);
+        if (!desc.ok) {
+          return desc;
+        }
+        descripcionValida = desc.valor;
       }
 
       const cli = validarCliente(entrada.cliente);
@@ -42,8 +50,9 @@ export function crearCasosUsoCotizaciones(gateway: CotizacionesGateway): CasosUs
       }
 
       return gateway.generarBorrador({
-        descripcion: desc.valor,
+        descripcion: descripcionValida,
         cliente: cli.valor,
+        ...(tieneImagenes ? { imagenes } : {}),
         idempotencyKey: entrada.idempotencyKey,
       });
     },

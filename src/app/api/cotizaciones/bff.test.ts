@@ -332,6 +332,59 @@ describe("BFF routes /api/catalogo y /api/cotizaciones/*", () => {
     expect(r429.status).toBe(429);
     expect(r429.headers.get("Retry-After")).toBe("15");
     expect(r429.headers.get("Cache-Control")).toBe("private, no-store");
+
+    // Spec 008: validación de imagenes en POST /api/cotizaciones/borradores
+    const ULID_A = "01JFA1234567890ABCDEFGHJKM";
+    const ULID_B = "01JFA1234567890ABCDEFGHJKN";
+    const ULID_C = "01JFA1234567890ABCDEFGHJKP";
+    const ULID_D = "01JFA1234567890ABCDEFGHJKQ";
+
+    for (const imagenesInvalidas of [
+      "no-arreglo",
+      [ULID_A, ULID_B, ULID_C, ULID_D],
+      ["no-ulid"],
+      [123],
+      [ULID_A, ULID_A],
+    ]) {
+      const rImg = await generarBorradorPost(
+        new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
+          method: "POST",
+          headers: {
+            origin: "https://app.ejemplo.com",
+            cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+            "Idempotency-Key": "idem-img",
+          },
+          body: JSON.stringify({ descripcion: "", imagenes: imagenesInvalidas }),
+        }),
+      );
+      expect(rImg.status).toBe(400);
+      expect(rImg.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(await rImg.json()).toEqual({
+        codigo: "DESCRIPCION_INVALIDA",
+        mensaje: "Adjunta hasta 3 imágenes válidas.",
+      });
+    }
+
+    let cuerpoConImg: unknown = null;
+    server.use(
+      http.post("https://api.ejemplo.com/v1/v1/cotizaciones/borradores", async ({ request }) => {
+        cuerpoConImg = await request.json();
+        return HttpResponse.json({ id: ULID_A }, { status: 201 });
+      }),
+    );
+    const rImgOk = await generarBorradorPost(
+      new NextRequest("https://app.ejemplo.com/api/cotizaciones/borradores", {
+        method: "POST",
+        headers: {
+          origin: "https://app.ejemplo.com",
+          cookie: `${NOMBRE_COOKIE_SESION_SEGURA}=${cookie}`,
+          "Idempotency-Key": "idem-img-ok",
+        },
+        body: JSON.stringify({ descripcion: "", imagenes: [ULID_A, ULID_B, ULID_C] }),
+      }),
+    );
+    expect(rImgOk.status).toBe(201);
+    expect(cuerpoConImg).toEqual({ descripcion: "", imagenes: [ULID_A, ULID_B, ULID_C] });
   });
 
   it("obtenerYActualizarCotizacion_Maneja401_400_y_NoStore", async () => {

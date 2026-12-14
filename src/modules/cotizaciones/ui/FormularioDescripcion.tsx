@@ -1,8 +1,21 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Loader2, Mic, MicOff, Paperclip, RefreshCw, Sparkles, X } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import {
+  AvisoDictado,
+  LIMITES_IMAGEN,
+  cargasGatewayDefecto,
+  insertarTextoEnCursor,
+  preparadorImagenDefecto,
+  reconocedorVozDefecto,
+  useDictado,
+  useImagenes,
+  type CargasGateway,
+  type PreparadorImagen,
+  type ReconocedorVoz,
+} from "@/modules/conversacion";
 import { Boton, Campo, IndicadorCarga, Tarjeta } from "@/shared/ui";
 import type { CasosUsoCotizaciones } from "../application/casosUso";
 import { LONGITUD_MAXIMA_CLIENTE, LONGITUD_MAXIMA_DESCRIPCION } from "../domain/reglas";
@@ -11,6 +24,9 @@ import { useGenerarBorrador } from "./useGenerarBorrador";
 
 export interface FormularioDescripcionProps {
   casosUso: CasosUsoCotizaciones;
+  preparadorImagen?: PreparadorImagen;
+  cargasGateway?: CargasGateway;
+  reconocedorVoz?: ReconocedorVoz;
 }
 
 const EJEMPLOS_RAPIDOS = [
@@ -29,13 +45,65 @@ const EJEMPLOS_RAPIDOS = [
   },
 ] as const;
 
-export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripcionProps>) {
+export function FormularioDescripcion({
+  casosUso,
+  preparadorImagen = preparadorImagenDefecto,
+  cargasGateway = cargasGatewayDefecto,
+  reconocedorVoz = reconocedorVozDefecto,
+}: Readonly<FormularioDescripcionProps>) {
   const router = useRouter();
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const inputArchivoRef = useRef<HTMLInputElement | null>(null);
   const [descripcion, setDescripcion] = useState("");
   const [cliente, setCliente] = useState("");
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
   const { cargando, error, esperaSegundos, enviar, invalidarClave, limpiarError } =
     useGenerarBorrador(casosUso);
+
+  const {
+    imagenes,
+    avisoLimite,
+    subiendo,
+    idsListos,
+    agregarArchivos,
+    quitarImagen,
+    reintentarImagen,
+    limpiarTodas,
+  } = useImagenes({ preparador: preparadorImagen, cargasGateway });
+
+  const {
+    disponible: soportaDictado,
+    escuchando,
+    textoProvisional,
+    errorDictado,
+    mostrarAvisoPrivacidad,
+    alternarDictado,
+    confirmarAvisoPrivacidad,
+    cancelarAvisoPrivacidad,
+  } = useDictado({
+    reconocedor: reconocedorVoz,
+    onTextoFinal: (dictado) => {
+      const campo = textareaRef.current;
+      const inicio = campo?.selectionStart ?? descripcion.length;
+      const fin = campo?.selectionEnd ?? inicio;
+      const { texto: actualizado, nuevaPosicion } = insertarTextoEnCursor(
+        descripcion,
+        dictado,
+        inicio,
+        fin,
+      );
+      setDescripcion(actualizado.slice(0, LONGITUD_MAXIMA_DESCRIPCION));
+      invalidarClave();
+      if (errorLocal) setErrorLocal(null);
+      if (error) limpiarError();
+      requestAnimationFrame(() => {
+        if (campo) {
+          campo.focus();
+          campo.setSelectionRange(nuevaPosicion, nuevaPosicion);
+        }
+      });
+    },
+  });
 
   const longitud = descripcion.trim().length;
   const excedeLimite = descripcion.length > LONGITUD_MAXIMA_DESCRIPCION;
@@ -48,24 +116,26 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
     evento.preventDefault();
     setErrorLocal(null);
 
-    if (excedeLimite) {
+    if (excedeLimite || subiendo) {
       return;
     }
 
-    if (longitud === 0) {
+    if (longitud === 0 && idsListos.length === 0) {
       setErrorLocal("Describe el trabajo que deseas cotizar antes de enviar.");
       return;
     }
 
-    const cotizacion = await enviar(descripcion, cliente);
+    const cotizacion = await enviar(descripcion, cliente, false, idsListos);
     if (cotizacion) {
+      limpiarTodas();
       router.push(`/cotizaciones/${cotizacion.id}`);
     }
   }
 
   async function manejarReintento() {
-    const cotizacion = await enviar(descripcion, cliente, true);
+    const cotizacion = await enviar(descripcion, cliente, true, idsListos);
     if (cotizacion) {
+      limpiarTodas();
       router.push(`/cotizaciones/${cotizacion.id}`);
     }
   }
@@ -77,8 +147,9 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
           Generar cotización asistida
         </h1>
         <p className="max-w-2xl text-base text-texto-secundario">
-          Describe las ventanas, puertas o canceles en tus propias palabras. El copiloto estructura
-          las partidas, señala datos faltantes y calcula precios con el catálogo vigente.
+          Describe las ventanas, puertas o canceles en tus propias palabras, dicta por voz o adjunta
+          hasta 3 fotos. El copiloto estructura las partidas y calcula precios con el catálogo
+          vigente.
         </p>
       </div>
 
@@ -115,6 +186,7 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
             error={errorCampo}
           >
             <textarea
+              ref={textareaRef}
               id="descripcion"
               name="descripcion"
               rows={5}
@@ -132,6 +204,130 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
               className="w-full rounded-lg border border-borde bg-superficie px-3.5 py-2.5 text-base text-texto placeholder:text-texto-secundario focus:border-marca-azul focus:outline-none focus:ring-2 focus:ring-marca-azul/20 disabled:bg-fondo"
             />
           </Campo>
+
+          <div aria-live="polite" className="min-h-[1rem] text-xs text-texto-secundario">
+            {textoProvisional ? <span>{textoProvisional}</span> : null}
+          </div>
+
+          {errorDictado ? (
+            <p role="alert" className="text-xs font-medium text-peligro">
+              {errorDictado}
+            </p>
+          ) : null}
+
+          <div className="space-y-2">
+            <input
+              ref={inputArchivoRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="hidden"
+              aria-label="Seleccionar fotos del trabajo"
+              onChange={(e) => {
+                if (e.target.files) {
+                  agregarArchivos(e.target.files);
+                  invalidarClave();
+                  if (errorLocal) setErrorLocal(null);
+                }
+                e.target.value = "";
+              }}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={cargando || imagenes.length >= LIMITES_IMAGEN.maxPorMensaje}
+                aria-label="Adjuntar imágenes"
+                onClick={() => inputArchivoRef.current?.click()}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-borde bg-superficie px-3 py-2 text-xs font-semibold text-texto transition-colors hover:bg-fondo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul disabled:opacity-50"
+              >
+                <Paperclip className="h-4 w-4 text-marca-azul" aria-hidden="true" />
+                <span>Adjuntar fotos (máx. 3)</span>
+              </button>
+
+              {soportaDictado ? (
+                <button
+                  type="button"
+                  disabled={cargando}
+                  aria-label="Dictar mensaje"
+                  aria-pressed={escuchando}
+                  onClick={alternarDictado}
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul disabled:opacity-50 ${
+                    escuchando
+                      ? "bg-peligro text-superficie"
+                      : "border border-borde bg-superficie text-texto hover:bg-fondo"
+                  }`}
+                >
+                  {escuchando ? (
+                    <MicOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Mic className="h-4 w-4 text-marca-azul" aria-hidden="true" />
+                  )}
+                  <span>{escuchando ? "Escuchando…" : "Dictar"}</span>
+                </button>
+              ) : null}
+            </div>
+
+            {avisoLimite ? (
+              <p role="status" className="text-xs font-medium text-alerta">
+                {avisoLimite}
+              </p>
+            ) : null}
+
+            {imagenes.length > 0 ? (
+              <ul aria-label="Imágenes adjuntas" className="grid grid-cols-3 gap-2">
+                {imagenes.map((img, idx) => (
+                  <li
+                    key={img.localId}
+                    className="relative overflow-hidden rounded-lg border border-borde bg-fondo p-1.5"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={img.previewUrl}
+                      alt={`Imagen adjunta ${idx + 1}`}
+                      className="h-20 w-full rounded object-cover"
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Quitar imagen ${idx + 1}`}
+                      onClick={() => {
+                        quitarImagen(img.localId);
+                        invalidarClave();
+                      }}
+                      className="absolute right-1 top-1 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-marca-marino/80 text-superficie hover:bg-marca-marino"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <div className="mt-1 text-xs">
+                      {img.estado === "preparando" || img.estado === "subiendo" ? (
+                        <span className="inline-flex items-center gap-1 text-texto-secundario">
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          <span>{img.estado === "preparando" ? "Preparando…" : "Subiendo…"}</span>
+                        </span>
+                      ) : null}
+                      {img.estado === "lista" ? (
+                        <span className="font-medium text-exito">Lista</span>
+                      ) : null}
+                      {img.estado === "error" ? (
+                        <div className="space-y-1">
+                          <p role="alert" className="text-peligro">
+                            {img.error}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => reintentarImagen(img.localId)}
+                            className="inline-flex min-h-[44px] items-center gap-1 font-semibold text-marca-azul hover:underline"
+                          >
+                            <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                            <span>Reintentar</span>
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
 
           <Campo id="cliente" etiqueta="Cliente" opcional>
             <input
@@ -169,14 +365,21 @@ export function FormularioDescripcion({ casosUso }: Readonly<FormularioDescripci
             <Boton
               type="submit"
               cargando={cargando}
-              disabled={excedeLimite || esperaSegundos > 0}
+              disabled={excedeLimite || esperaSegundos > 0 || subiendo}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>Generar cotización</span>
+              <span>{subiendo ? "Subiendo imágenes…" : "Generar cotización"}</span>
             </Boton>
           </div>
         </form>
       </Tarjeta>
+
+      {mostrarAvisoPrivacidad ? (
+        <AvisoDictado
+          onConfirmar={confirmarAvisoPrivacidad}
+          onCancelar={cancelarAvisoPrivacidad}
+        />
+      ) : null}
     </div>
   );
 }

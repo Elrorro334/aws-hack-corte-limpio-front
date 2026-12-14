@@ -17,6 +17,18 @@ import {
   type PendienteCompartir,
 } from "@/modules/compartir";
 import {
+  PanelConversacion,
+  cargasGatewayDefecto,
+  casosUsoConversacionDefecto,
+  preparadorImagenDefecto,
+  reconocedorVozDefecto,
+  type CargasGateway,
+  type CasosUsoConversacion,
+  type PreparadorImagen,
+  type ReconocedorVoz,
+  type TurnoConversacion,
+} from "@/modules/conversacion";
+import {
   casosUsoPerfil as casosUsoPerfilDefecto,
   type CasosUsoPerfil,
   type PerfilTaller,
@@ -24,7 +36,7 @@ import {
 import type { ErrorAplicacion } from "@/shared/core/result";
 import { Boton, IndicadorCarga, Insignia, Tarjeta } from "@/shared/ui";
 import type { CasosUsoCotizaciones } from "../application/casosUso";
-import type { PartidaEntrada } from "../domain/modelos";
+import type { Cotizacion, Partida, PartidaEntrada } from "../domain/modelos";
 import { AvisoArchivada } from "./AvisoArchivada";
 import { AvisoError } from "./AvisoError";
 import { BotonActualizarPrecios } from "./BotonActualizarPrecios";
@@ -40,22 +52,52 @@ export interface VistaCotizacionProps {
   id: string;
   casosUso: CasosUsoCotizaciones;
   habilitarCompartir?: boolean;
+  habilitarConversacion?: boolean;
   abrirCompartirInicial?: boolean;
   casosUsoCompartir?: CasosUsoCompartir;
   casosUsoPerfil?: CasosUsoPerfil;
+  casosUsoConversacion?: CasosUsoConversacion<Cotizacion>;
+  preparadorImagen?: PreparadorImagen;
+  cargasGateway?: CargasGateway;
+  reconocedorVoz?: ReconocedorVoz;
+  turnosIniciales?: readonly TurnoConversacion[];
+}
+
+function partidaAEntrada(p: Partida): PartidaEntrada {
+  return {
+    id: p.id,
+    tipoPieza: p.tipoPieza,
+    anchoMm: p.anchoMm,
+    altoMm: p.altoMm,
+    cantidad: p.cantidad,
+    lineaAluminio: p.lineaAluminio,
+    acabado: p.acabado,
+    vidrio: p.vidrio,
+    notas: p.notas,
+  };
 }
 
 export function VistaCotizacion({
   id,
   casosUso,
   habilitarCompartir = false,
+  habilitarConversacion = false,
   abrirCompartirInicial = false,
   casosUsoCompartir: casosUsoCompartirProp,
   casosUsoPerfil: casosUsoPerfilProp,
+  casosUsoConversacion: casosUsoConversacionProp,
+  preparadorImagen = preparadorImagenDefecto,
+  cargasGateway = cargasGatewayDefecto,
+  reconocedorVoz = reconocedorVozDefecto,
+  turnosIniciales,
 }: Readonly<VistaCotizacionProps>) {
   const compartirActivo = habilitarCompartir || Boolean(casosUsoCompartirProp);
+  const conversacionActiva = habilitarConversacion || Boolean(casosUsoConversacionProp);
   const casosCompartir = casosUsoCompartirProp ?? casosUsoCompartirDefecto;
   const casosPerfil = casosUsoPerfilProp ?? casosUsoPerfilDefecto;
+  const casosConversacion =
+    casosUsoConversacionProp ??
+    (casosUsoConversacionDefecto as CasosUsoConversacion<Cotizacion>);
 
   const { cargando, cotizacion, noEncontrada, error, recargar, actualizarLocal } =
     useCotizacion(casosUso, id);
@@ -87,9 +129,21 @@ export function VistaCotizacion({
   const [errorCompartir, setErrorCompartir] = useState<ErrorAplicacion | null>(null);
   const [avisoCompartir, setAvisoCompartir] = useState<string | null>(null);
   const [solicitudEdicionCliente, setSolicitudEdicionCliente] = useState(0);
+  const [partidasResaltadas, setPartidasResaltadas] = useState<ReadonlySet<string>>(new Set());
+  const [partidasPreviasTurno, setPartidasPreviasTurno] = useState<PartidaEntrada[] | null>(null);
+  const [deshaciendoTurno, setDeshaciendoTurno] = useState(false);
 
   const botonCompartirRef = useRef<HTMLButtonElement | null>(null);
   const aperturaInicialEjecutada = useRef(false);
+  const timerResaltadoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerResaltadoRef.current) {
+        clearTimeout(timerResaltadoRef.current);
+      }
+    };
+  }, []);
 
   const cotizacionId = cotizacion?.id ?? null;
 
@@ -215,9 +269,41 @@ export function VistaCotizacion({
       return false;
     }
     actualizarLocal(actualizada);
+    setPartidasPreviasTurno(null);
     if (compartido) {
       setCompartido((prev) => (prev ? { ...prev, desactualizado: true } : prev));
     }
+    return true;
+  }
+
+  function manejarTurnoAplicado(actualizada: Cotizacion, idsResaltar: readonly string[]) {
+    actualizarLocal(actualizada);
+    if (compartido) {
+      setCompartido((prev) => (prev ? { ...prev, desactualizado: true } : prev));
+    }
+    if (idsResaltar.length > 0) {
+      setPartidasResaltadas(new Set(idsResaltar));
+      if (timerResaltadoRef.current) {
+        clearTimeout(timerResaltadoRef.current);
+      }
+      timerResaltadoRef.current = setTimeout(() => {
+        setPartidasResaltadas(new Set());
+      }, 3000);
+    }
+  }
+
+  async function manejarDeshacerTurno(): Promise<boolean> {
+    if (!partidasPreviasTurno || partidasPreviasTurno.length === 0) {
+      return false;
+    }
+    setDeshaciendoTurno(true);
+    const restaurada = await guardar(cotizacion!.id, partidasPreviasTurno);
+    setDeshaciendoTurno(false);
+    if (!restaurada) {
+      return false;
+    }
+    actualizarLocal(restaurada);
+    setPartidasPreviasTurno(null);
     return true;
   }
 
@@ -436,19 +522,48 @@ export function VistaCotizacion({
         <AvisoError error={errorGuardar} esperaSegundos={esperaSegundos} />
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div
+        className={
+          conversacionActiva
+            ? "grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]"
+            : "grid grid-cols-1 gap-6 lg:grid-cols-3"
+        }
+      >
+        <div className={conversacionActiva ? "space-y-6" : "lg:col-span-2"}>
           <TablaPartidas
             partidas={cotizacion.partidas}
             guardando={guardando}
             deshabilitarGuardar={esperaSegundos > 0}
             soloLectura={estaArchivada}
+            partidasResaltadas={partidasResaltadas}
             onActualizarPartidas={manejarActualizarPartidas}
             catalogo={catalogo}
           />
+          {conversacionActiva ? <ResumenTotales totales={cotizacion.totales} /> : null}
         </div>
-        <div className="lg:col-span-1">
-          <ResumenTotales totales={cotizacion.totales} />
+        <div className={conversacionActiva ? "" : "lg:col-span-1"}>
+          {conversacionActiva ? (
+            <PanelConversacion
+              cotizacionId={cotizacion.id}
+              idsPartidas={cotizacion.partidas.map((p) => p.id)}
+              archivada={estaArchivada}
+              turnosIniciales={turnosIniciales}
+              casosUso={casosConversacion}
+              preparador={preparadorImagen}
+              cargasGateway={cargasGateway}
+              reconocedor={reconocedorVoz}
+              puedeDeshacer={Boolean(partidasPreviasTurno)}
+              deshaciendo={deshaciendoTurno}
+              onAntesDeEnviar={() => {
+                setPartidasPreviasTurno(cotizacion.partidas.map(partidaAEntrada));
+              }}
+              onTurnoAplicado={manejarTurnoAplicado}
+              onRecargarCotizacion={recargar}
+              onDeshacer={manejarDeshacerTurno}
+            />
+          ) : (
+            <ResumenTotales totales={cotizacion.totales} />
+          )}
         </div>
       </div>
 
