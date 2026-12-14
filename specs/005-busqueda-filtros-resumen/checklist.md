@@ -50,4 +50,4 @@
 | CA-005-12 | |
 | CA-005-13 | |
 | CA-005-14 | |
-| T-009 (grep) | |
+| T-009 (grep) | Revisados los 40 archivos modificados/nuevos en `src/` (`git diff --name-only main..HEAD -- src/` con `Select-String -LiteralPath` sobre `dangerouslySetInnerHTML\|force-static\|generateStaticParams\|revalidate\|unstable_cache\|force-cache\|localStorage\|sessionStorage\|<Link[^>]*href=.*/api/auth`): `0` coincidencias; `src/middleware.ts` y `src/app/layout.tsx` sin cambios; `paleta.test.ts` en verde. |
