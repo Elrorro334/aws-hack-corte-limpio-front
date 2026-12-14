@@ -79,4 +79,16 @@ describe("shared/ui/Encabezado (EncabezadoApp)", () => {
     expect(screen.queryByRole("navigation", { name: "Navegación principal" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Cerrar sesión" })).not.toBeInTheDocument();
   });
+
+  it("sinPathnameNoMarcaAriaCurrentEnNingunaSeccion", () => {
+    pathnameMock.mockReturnValue(null);
+    render(<Encabezado />);
+
+    expect(screen.getByRole("link", { name: "Mis cotizaciones" })).not.toHaveAttribute(
+      "aria-current",
+    );
+    expect(screen.getByRole("link", { name: "Nueva cotización" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
 });

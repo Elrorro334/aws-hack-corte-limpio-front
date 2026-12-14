@@ -3,7 +3,10 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cifrarValor } from "@/server/auth/cookies";
-import { NOMBRE_COOKIE_SESION_SEGURA } from "@/server/seguridad/cookiesConstantes";
+import {
+  NOMBRE_COOKIE_LOGOUT,
+  NOMBRE_COOKIE_SESION_SEGURA,
+} from "@/server/seguridad/cookiesConstantes";
 
 const redirectMock = vi.fn((destino: string) => {
   throw new Error(`NEXT_REDIRECT:${destino}`);
@@ -175,6 +178,56 @@ describe("server/cotizaciones/obtenerListaInicial", () => {
 
     await expect(obtenerListaInicial({ archivadas: false })).rejects.toThrow(
       "No fue posible cargar las cotizaciones.",
+    );
+  });
+
+  it("manejaCookieCorrupta_SinRefresh_401DelBackYModoLocal", async () => {
+    // Cookie corrupta redirige a /sesion-cerrada
+    configurarProduccion({ sinCookie: true });
+    cookiesStore.set(NOMBRE_COOKIE_SESION_SEGURA, "corrupta");
+    await expect(obtenerListaInicial({ archivadas: false })).rejects.toThrow(
+      "NEXT_REDIRECT:/sesion-cerrada",
+    );
+
+    // Expirada sin refreshToken redirige a /sesion-cerrada
+    configurarProduccion({
+      accessToken: "jwt-exp",
+      expiresAt: Date.now() - 10_000,
+    });
+    await expect(obtenerListaInicial({ archivadas: false })).rejects.toThrow(
+      "NEXT_REDIRECT:/sesion-cerrada",
+    );
+
+    // 401 del back sin refreshToken redirige a /sesion-cerrada
+    configurarProduccion();
+    server.use(
+      http.get("https://api.ejemplo.com/v1/cotizaciones", () =>
+        HttpResponse.json({ codigo: "NO_AUTENTICADO", mensaje: "No" }, { status: 401 }),
+      ),
+    );
+    await expect(obtenerListaInicial({ archivadas: false })).rejects.toThrow(
+      "NEXT_REDIRECT:/sesion-cerrada",
+    );
+
+    // Modo local sin cookie usa sesión efímera; con cookie de logout redirige
+    vi.unstubAllEnvs();
+    cookiesStore.clear();
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("API_BASE_URL", "https://api.ejemplo.com");
+    let authLocal: string | null = null;
+    server.use(
+      http.get("https://api.ejemplo.com/v1/cotizaciones", ({ request }) => {
+        authLocal = request.headers.get("Authorization");
+        return HttpResponse.json({ cotizaciones: [] });
+      }),
+    );
+    const datosLocal = await obtenerListaInicial({ archivadas: false });
+    expect(authLocal).toBeNull();
+    expect(datosLocal.cotizaciones).toEqual([]);
+
+    cookiesStore.set(NOMBRE_COOKIE_LOGOUT, "1");
+    await expect(obtenerListaInicial({ archivadas: false })).rejects.toThrow(
+      "NEXT_REDIRECT:/sesion-cerrada",
     );
   });
 });

@@ -189,4 +189,34 @@ describe("ListaCotizaciones (/cotizaciones)", () => {
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("script")).toBeNull();
   });
+
+  it("cargarMas_Ante401RedirigeASesionCerrada", async () => {
+    const user = userEvent.setup();
+    const assignMock = vi.fn();
+    Object.defineProperty(window, "location", {
+      writable: true,
+      value: {
+        href: "http://localhost:3000/cotizaciones",
+        origin: "http://localhost:3000",
+        assign: assignMock,
+      },
+    });
+
+    const listarCotizaciones = vi.fn(async () =>
+      fallo({ codigo: "NO_AUTENTICADO", mensaje: "Sesión expirada." }),
+    );
+    const casos = crearCasosFalsos({ listarCotizaciones });
+    render(
+      <ListaCotizaciones
+        paginaInicial={{ cotizaciones: [crearResumen(1)], siguienteCursor: "cur-1" }}
+        archivadas={false}
+        casosUso={casos}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Cargar más" }));
+    await waitFor(() => {
+      expect(assignMock).toHaveBeenCalledWith("http://localhost:3000/sesion-cerrada");
+    });
+  });
 });
