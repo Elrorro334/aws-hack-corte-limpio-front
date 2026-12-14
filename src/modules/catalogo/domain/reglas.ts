@@ -138,6 +138,16 @@ function formatearClaveLegible(clave: string): string {
     .join(" ");
 }
 
+function claveComparable(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replaceAll(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join("_");
+}
+
 function extraerLineaYAcabadoBase(material: MaterialPersonal): {
   claveLinea: string;
   nombreLinea: string;
@@ -163,10 +173,19 @@ function extraerLineaYAcabadoBase(material: MaterialPersonal): {
 export function agruparPorLinea(materiales: readonly MaterialPersonal[]): GrupoLinea[] {
   const mapa = new Map<
     string,
-    { claveLinea: string; nombreLinea: string; esPropia: boolean; acabados: AcabadoEnLinea[] }
+    {
+      claveLinea: string;
+      nombreLinea: string;
+      esPropia: boolean;
+      renombrable: boolean;
+      acabados: AcabadoEnLinea[];
+    }
   >();
+  const primeroBase = [...materiales].sort(
+    (a, b) => Number(a.origen === "propio") - Number(b.origen === "propio"),
+  );
 
-  for (const material of materiales) {
+  for (const material of primeroBase) {
     if (material.categoria !== "perfil") {
       continue;
     }
@@ -180,17 +199,19 @@ export function agruparPorLinea(materiales: readonly MaterialPersonal[]): GrupoL
         }
       : extraerLineaYAcabadoBase(material);
 
-    const existente = mapa.get(datos.claveLinea);
+    const comparable = claveComparable(tieneLineaExplicita ? datos.nombreLinea : datos.claveLinea);
+    const esPropio = material.origen === "propio";
+    const existente = mapa.get(comparable);
     if (existente) {
       existente.acabados.push({ material, nombreAcabado: datos.nombreAcabado });
-      if (material.origen === "propio") {
-        existente.esPropia = true;
-      }
+      existente.esPropia ||= esPropio;
+      existente.renombrable &&= esPropio;
     } else {
-      mapa.set(datos.claveLinea, {
+      mapa.set(comparable, {
         claveLinea: datos.claveLinea,
         nombreLinea: datos.nombreLinea,
-        esPropia: material.origen === "propio",
+        esPropia: esPropio,
+        renombrable: esPropio,
         acabados: [{ material, nombreAcabado: datos.nombreAcabado }],
       });
     }

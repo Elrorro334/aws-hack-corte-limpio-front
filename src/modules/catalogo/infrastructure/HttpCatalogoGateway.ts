@@ -75,6 +75,8 @@ export class HttpCatalogoGateway implements CatalogoGateway {
       precioUnitario: entrada.precioUnitario,
       activo: entrada.activo,
       nombre: entrada.nombre,
+      linea: entrada.linea,
+      acabado: entrada.acabado,
     };
     return this.ejecutarConRenovacion<MaterialPersonal>(
       `/api/catalogo/materiales/${encodeURIComponent(categoria)}/${encodeURIComponent(clave)}`,

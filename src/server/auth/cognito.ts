@@ -58,11 +58,12 @@ export function construirUrlAuthorize(
   config: ConfigCognito,
   redirectUri: string,
   pkce: DatosPkce,
+  reautenticar = false,
 ): string {
   const params = new URLSearchParams({
     client_id: config.cognitoClientId,
     response_type: "code",
-    scope: "openid email profile",
+    scope: "openid email profile aws.cognito.signin.user.admin",
     redirect_uri: redirectUri,
     state: pkce.state,
     nonce: pkce.nonce,
@@ -70,6 +71,9 @@ export function construirUrlAuthorize(
     code_challenge: pkce.codeChallenge,
     lang: "es",
   });
+  if (reautenticar) {
+    params.set("prompt", "login");
+  }
 
   return `${config.cognitoDomain}/oauth2/authorize?${params.toString()}`;
 }

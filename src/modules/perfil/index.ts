@@ -1,12 +1,16 @@
 "use client";
 
-import { createElement } from "react";
+import { Fragment, createElement } from "react";
 import { crearCasosUsoPerfil } from "./application/casosUso";
 import type { PerfilTaller } from "./domain/modelos";
 import { HttpPerfilGateway } from "./infrastructure/HttpPerfilGateway";
+import { HttpSegundoFactorGateway } from "./infrastructure/HttpSegundoFactorGateway";
 import { FormularioPerfil } from "./ui/FormularioPerfil";
+import { SeccionSegundoFactor } from "./ui/SeccionSegundoFactor";
 
 export const casosUsoPerfil = crearCasosUsoPerfil(new HttpPerfilGateway());
+
+const segundoFactorGateway = new HttpSegundoFactorGateway();
 
 export function PantallaPerfil({
   perfilInicial,
@@ -15,11 +19,16 @@ export function PantallaPerfil({
   perfilInicial: PerfilTaller | null;
   volver?: string | null;
 }>) {
-  return createElement(FormularioPerfil, {
-    perfilInicial,
-    volver,
-    casosUso: casosUsoPerfil,
-  });
+  return createElement(
+    Fragment,
+    null,
+    createElement(FormularioPerfil, { perfilInicial, volver, casosUso: casosUsoPerfil }),
+    createElement(
+      "div",
+      { className: "mt-6" },
+      createElement(SeccionSegundoFactor, { gateway: segundoFactorGateway }),
+    ),
+  );
 }
 
 export type { CasosUsoPerfil } from "./application/casosUso";

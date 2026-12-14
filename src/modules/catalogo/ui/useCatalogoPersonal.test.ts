@@ -73,6 +73,7 @@ function crearCasosMock(overrides?: Partial<CasosUsoCatalogo>): CasosUsoCatalogo
       exito<MaterialPersonal>({ ...VIDRIO_1, activo }),
     ),
     borrarMaterial: vi.fn(async () => exito(undefined)),
+    renombrarPerfil: vi.fn(async () => exito(PERFIL_MISMA_CLAVE)),
     aplicarAjusteMasivo: vi.fn(async (categoria) =>
       exito({ categoria, porcentaje: 8, actualizados: 3 }),
     ),

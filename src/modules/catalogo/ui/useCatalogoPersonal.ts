@@ -181,6 +181,34 @@ export function useCatalogoPersonal(
     [casosUso, recargar],
   );
 
+  const renombrar = useCallback(
+    async (
+      materiales: readonly MaterialPersonal[],
+      campo: "linea" | "acabado",
+      texto: string,
+    ): Promise<string | null> => {
+      let error: string | null = null;
+      let cambiados = 0;
+      for (const material of materiales) {
+        const res = await casosUso.renombrarPerfil(material.clave, campo, texto);
+        if (!res.ok) {
+          if (redirigirSiNoAutenticado(res.error.codigo)) {
+            return null;
+          }
+          error = res.error.mensaje;
+          break;
+        }
+        cambiados++;
+      }
+      if (cambiados > 0) {
+        await recargar();
+        setAnuncio(`Nombre actualizado a ${texto.trim()}.`);
+      }
+      return error;
+    },
+    [casosUso, recargar],
+  );
+
   const aplicarAjusteMasivo = useCallback(
     async (
       categoria: CategoriaCatalogo,
@@ -210,6 +238,7 @@ export function useCatalogoPersonal(
     crearVidrio,
     crearLinea,
     borrarMaterial,
+    renombrar,
     aplicarAjusteMasivo,
   };
 }

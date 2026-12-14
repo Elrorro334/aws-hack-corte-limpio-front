@@ -64,6 +64,11 @@ export interface CasosUsoCatalogo {
     clave: string,
     activo: boolean,
   ): Promise<Result<MaterialPersonal>>;
+  renombrarPerfil(
+    clave: string,
+    campo: "linea" | "acabado",
+    texto: string,
+  ): Promise<Result<MaterialPersonal>>;
   borrarMaterial(categoria: CategoriaCatalogo, clave: string): Promise<Result<void>>;
   aplicarAjusteMasivo(
     categoria: CategoriaCatalogo,
@@ -194,6 +199,16 @@ export function crearCasosUsoCatalogo(gateway: CatalogoGateway): CasosUsoCatalog
 
     async cambiarActivo(categoria, clave, activo) {
       return traducirResultado(await gateway.actualizar(categoria, clave, { activo }));
+    },
+
+    async renombrarPerfil(clave, campo, texto) {
+      const valor = validarNombreMaterial(texto, 1, 40, campo === "linea" ? "línea" : "acabado");
+      if (!valor.ok) {
+        return valor;
+      }
+      return traducirResultado(
+        await gateway.actualizar("perfil", clave, { [campo]: valor.valor }),
+      );
     },
 
     async borrarMaterial(categoria, clave) {

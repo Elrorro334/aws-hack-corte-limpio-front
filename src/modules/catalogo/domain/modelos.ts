@@ -36,6 +36,7 @@ export interface GrupoLinea {
   readonly claveLinea: string;
   readonly nombreLinea: string;
   readonly esPropia: boolean;
+  readonly renombrable: boolean;
   readonly acabados: AcabadoEnLinea[];
 }
 
@@ -54,6 +55,8 @@ export interface ActualizarMaterialEntrada {
   readonly precioUnitario?: number;
   readonly activo?: boolean;
   readonly nombre?: string;
+  readonly linea?: string;
+  readonly acabado?: string;
 }
 
 export interface AjusteMasivoEntrada {
