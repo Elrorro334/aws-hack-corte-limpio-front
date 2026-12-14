@@ -177,50 +177,50 @@ Estados: Propuesto · Aprobado · Implementado · Verificado · Retirado.
 | NFR-007-10 | LCP < 2.5 s y sin errores de axe | 007 | Implementado | T-010 |
 | NFR-007-11 | Grupos de rutas sin cambiar URLs | 007 | Implementado | T-002 |
 
-## Spec 008 (borrador): Conversación con imágenes y voz (interfaz)
+## Spec 008 (implementada, pendiente back 008 y T-014): Conversación con imágenes y voz (interfaz)
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
-| FR-008-01 | Compositor con texto, adjuntar, cámara, dictado y enviar | 008 | Propuesto | T-008 |
-| FR-008-02 | Máximo 3 imágenes por mensaje | 008 | Propuesto | T-002, T-008 |
-| FR-008-03 | Preparar imagen: orientación, 1568 px y JPEG | 008 | Propuesto | T-002, T-006 |
-| FR-008-04 | Error en imágenes ilegibles o pesadas | 008 | Propuesto | T-006, T-008 |
-| FR-008-05 | Subida inmediata con estado por miniatura | 008 | Propuesto | T-006, T-008 |
-| FR-008-06 | Enviar deshabilitado mientras suben | 008 | Propuesto | T-008 |
-| FR-008-07 | Enviar texto e ids y liberar `blob:` | 008 | Propuesto | T-008 |
-| FR-008-08 | Enter según el tipo de dispositivo | 008 | Propuesto | T-008 |
-| FR-008-09 | Borrador inicial con imágenes en `/cotizar` | 008 | Propuesto | T-009 |
-| FR-008-10 | Panel "Seguir cotizando" con historial | 008 | Propuesto | T-010 |
-| FR-008-11 | Burbujas de usuario y copiloto con chips | 008 | Propuesto | T-002, T-010 |
-| FR-008-12 | Indicador del turno en proceso | 008 | Propuesto | T-002, T-010 |
-| FR-008-13 | Resaltar partidas cambiadas y ofrecer deshacer | 008 | Propuesto | T-010 |
-| FR-008-14 | Deshacer con el `PUT` de partidas | 008 | Propuesto | T-011 |
-| FR-008-15 | Contador y tope de 30 turnos | 008 | Propuesto | T-010 |
-| FR-008-16 | Sin compositor en archivadas | 008 | Propuesto | T-010 |
-| FR-008-17 | Error de imagen inválida conservando el texto | 008 | Propuesto | T-011 |
-| FR-008-18 | Conflicto: recargar y conservar el texto | 008 | Propuesto | T-011 |
-| FR-008-19 | Reintento con la misma `Idempotency-Key` | 008 | Propuesto | T-011 |
-| FR-008-20 | Mensajes de 429 y 422 | 008 | Propuesto | T-011 |
-| FR-008-21 | Botón Dictar solo con Web Speech API | 008 | Propuesto | T-007 |
-| FR-008-22 | Aviso de privacidad del dictado la primera vez | 008 | Propuesto | T-007 |
-| FR-008-23 | Reconocimiento `es-MX` con texto provisional | 008 | Propuesto | T-007 |
-| FR-008-24 | Insertar el resultado en el cursor sin enviar | 008 | Propuesto | T-007 |
-| FR-008-25 | Detener al tocar, a los 60 s o al terminar | 008 | Propuesto | T-007 |
-| FR-008-26 | Mensajes por código de error del dictado | 008 | Propuesto | T-002, T-007 |
+| FR-008-01 | Compositor con texto, adjuntar, cámara, dictado y enviar | 008 | Implementado | T-008 |
+| FR-008-02 | Máximo 3 imágenes por mensaje | 008 | Implementado | T-002, T-008 |
+| FR-008-03 | Preparar imagen: orientación, 1568 px y JPEG | 008 | Implementado | T-002, T-006 |
+| FR-008-04 | Error en imágenes ilegibles o pesadas | 008 | Implementado | T-006, T-008 |
+| FR-008-05 | Subida inmediata con estado por miniatura | 008 | Implementado | T-006, T-008 |
+| FR-008-06 | Enviar deshabilitado mientras suben | 008 | Implementado | T-008 |
+| FR-008-07 | Enviar texto e ids y liberar `blob:` | 008 | Implementado | T-008 |
+| FR-008-08 | Enter según el tipo de dispositivo | 008 | Implementado | T-008 |
+| FR-008-09 | Borrador inicial con imágenes en `/cotizar` | 008 | Implementado | T-009 |
+| FR-008-10 | Panel "Seguir cotizando" con historial | 008 | Implementado | T-010 |
+| FR-008-11 | Burbujas de usuario y copiloto con chips | 008 | Implementado | T-002, T-010 |
+| FR-008-12 | Indicador del turno en proceso | 008 | Implementado | T-002, T-010 |
+| FR-008-13 | Resaltar partidas cambiadas y ofrecer deshacer | 008 | Implementado | T-010 |
+| FR-008-14 | Deshacer con el `PUT` de partidas | 008 | Implementado | T-011 |
+| FR-008-15 | Contador y tope de 30 turnos | 008 | Implementado | T-010 |
+| FR-008-16 | Sin compositor en archivadas | 008 | Implementado | T-010 |
+| FR-008-17 | Error de imagen inválida conservando el texto | 008 | Implementado | T-011 |
+| FR-008-18 | Conflicto: recargar y conservar el texto | 008 | Implementado | T-011 |
+| FR-008-19 | Reintento con la misma `Idempotency-Key` | 008 | Implementado | T-011 |
+| FR-008-20 | Mensajes de 429 y 422 | 008 | Implementado | T-011 |
+| FR-008-21 | Botón Dictar solo con Web Speech API | 008 | Implementado | T-007 |
+| FR-008-22 | Aviso de privacidad del dictado la primera vez | 008 | Implementado | T-007 |
+| FR-008-23 | Reconocimiento `es-MX` con texto provisional | 008 | Implementado | T-007 |
+| FR-008-24 | Insertar el resultado en el cursor sin enviar | 008 | Implementado | T-007 |
+| FR-008-25 | Detener al tocar, a los 60 s o al terminar | 008 | Implementado | T-007 |
+| FR-008-26 | Mensajes por código de error del dictado | 008 | Implementado | T-002, T-007 |
 
 | ID | Resumen | Spec | Estado | Tareas |
 |----|---------|------|--------|--------|
-| NFR-008-01 | El navegador no habla con S3 | 008 | Propuesto | T-004 |
-| NFR-008-02 | BFF de cargas valida tamaño, tipo y firma | 008 | Propuesto | T-004 |
-| NFR-008-03 | BFF sube a S3 y confirma con 204 | 008 | Propuesto | T-004 |
-| NFR-008-04 | BFF de mensajes con idempotencia, `zod` y 29 s | 008 | Propuesto | T-005 |
-| NFR-008-05 | Nada de texto, imágenes ni audio en el navegador | 008 | Propuesto | T-012 |
-| NFR-008-06 | Micrófono solo en rutas de cotización; `blob:` en `img-src` | 008 | Propuesto | T-003 |
-| NFR-008-07 | Preparación sin bloquear más de 200 ms | 008 | Propuesto | T-006 |
-| NFR-008-08 | Compositor y historial accesibles | 008 | Propuesto | T-008 |
-| NFR-008-09 | Desplazamiento del historial condicionado | 008 | Propuesto | T-010 |
-| NFR-008-10 | Web Speech detrás de un puerto probado con doble | 008 | Propuesto | T-007 |
-| NFR-008-11 | Sin cálculo de importes en el front | 008 | Propuesto | T-011 |
+| NFR-008-01 | El navegador no habla con S3 | 008 | Implementado | T-004 |
+| NFR-008-02 | BFF de cargas valida tamaño, tipo y firma | 008 | Implementado | T-004 |
+| NFR-008-03 | BFF sube a S3 y confirma con 204 | 008 | Implementado | T-004 |
+| NFR-008-04 | BFF de mensajes con idempotencia, `zod` y 29 s | 008 | Implementado | T-005 |
+| NFR-008-05 | Nada de texto, imágenes ni audio en el navegador | 008 | Implementado | T-012 |
+| NFR-008-06 | Micrófono solo en rutas de cotización; `blob:` en `img-src` | 008 | Implementado | T-003 |
+| NFR-008-07 | Preparación sin bloquear más de 200 ms | 008 | Implementado | T-006 |
+| NFR-008-08 | Compositor y historial accesibles | 008 | Implementado | T-008 |
+| NFR-008-09 | Desplazamiento del historial condicionado | 008 | Implementado | T-010 |
+| NFR-008-10 | Web Speech detrás de un puerto probado con doble | 008 | Implementado | T-007 |
+| NFR-008-11 | Sin cálculo de importes en el front | 008 | Implementado | T-011 |
 
 ## Transversales (aplican a toda spec)
 
