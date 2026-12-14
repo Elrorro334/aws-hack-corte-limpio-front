@@ -109,8 +109,21 @@ describe("perfil/ui/FormularioPerfil (CA-007-01, CA-007-02)", () => {
 
     const campoPlantilla = screen.getByLabelText(/Mensaje para WhatsApp/i) as HTMLTextAreaElement;
     campoPlantilla.setSelectionRange(5, 5);
+    const callbacks: FrameRequestCallback[] = [];
+    const rafSpy = vi
+      .spyOn(globalThis, "requestAnimationFrame")
+      .mockImplementation((cb: FrameRequestCallback) => {
+        callbacks.push(cb);
+        return callbacks.length;
+      });
     await user.click(screen.getByRole("button", { name: "+ {cliente}" }));
     expect(campoPlantilla).toHaveValue("Hola {cliente}{enlace}");
+    expect(callbacks).toHaveLength(1);
+    callbacks[0](0);
+    expect(campoPlantilla.selectionStart).toBe(14);
+    expect(campoPlantilla.selectionEnd).toBe(14);
+    expect(document.activeElement).toBe(campoPlantilla);
+    rafSpy.mockRestore();
     expect(screen.getByLabelText("Vista previa del mensaje")).toHaveTextContent("Sra. María López");
 
     await user.click(screen.getByRole("button", { name: /Guardar datos del taller/i }));

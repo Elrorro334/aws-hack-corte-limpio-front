@@ -320,11 +320,48 @@ describe("Route handler GET /c/[token]/pdf (T-011, T-012, CA-007-11..14)", () =>
     expect(estilosPdf.pie.position).toBe("absolute");
     expect(estilosPdf.pie.textAlign).toBe("center");
 
-    // Llamada directa a generarPdfCotizacion reutiliza caché de logo y DocumentoCotizacion asigna título y filas alternas
-    const inst2 = crearInstantanea([crearPartida(1), crearPartida(2)]);
+    // Llamada directa a generarPdfCotizacion reutiliza caché de logo y DocumentoCotizacion asigna título, wrap y filas alternas
+    const inst2: CotizacionPublicaDto = {
+      ...crearInstantanea([crearPartida(1), crearPartida(2), crearPartida(3)]),
+      emitidaEn: "2026-12-14T02:00:00Z",
+      vigenteHasta: "2026-12-28",
+    };
     const docEl = DocumentoCotizacion({ cotizacion: inst2 });
     expect(docEl.props.title).toBe("Cotización CL-01ABCDEF");
+    const pageChildren = (docEl.props.children as { props: { children: unknown[] } }).props
+      .children;
+    const filasPartidas = pageChildren[3] as Array<{
+      props: { wrap: boolean; style: unknown };
+    }>;
+    expect(filasPartidas).toHaveLength(3);
+    expect(filasPartidas[0].props.wrap).toBe(false);
+    expect(filasPartidas[0].props.style).toEqual(estilosPdf.tablaFila);
+    expect(filasPartidas[1].props.wrap).toBe(false);
+    expect(filasPartidas[1].props.style).toEqual([
+      estilosPdf.tablaFila,
+      estilosPdf.tablaFilaAlterna,
+    ]);
+    expect(filasPartidas[2].props.style).toEqual(estilosPdf.tablaFila);
+
+    const cajaTotales = pageChildren[4] as { props: { wrap: boolean } };
+    expect(cajaTotales.props.wrap).toBe(false);
+    const cajaCondiciones = pageChildren[6] as { props: { wrap: boolean } };
+    expect(cajaCondiciones.props.wrap).toBe(false);
+
     const pdfDirecto = await generarPdfCotizacion(inst2);
     expect(pdfDirecto.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    const { text: textDirecto } = await extraerTextoPdf(pdfDirecto);
+    expect(textDirecto).toContain("Emitida el 13 de diciembre de 2026");
+    expect(textDirecto).toContain("Precios válidos hasta el 28 de diciembre de 2026.");
+    // Sin logoBuffer muestra el título textual CORTE LIMPIO; con logo real el tamaño es mayor por la imagen PNG
+    const instConPrefijoFecha: CotizacionPublicaDto = {
+      ...inst2,
+      emitidaEn: "x2026-12-28",
+      vigenteHasta: "2026-12-28x",
+    };
+    const pdfSinFechaValida = await generarPdfCotizacion(instConPrefijoFecha);
+    const { text: textFechasInvalidas } = await extraerTextoPdf(pdfSinFechaValida);
+    expect(textFechasInvalidas).toContain("Emitida el x2026-12-28");
+    expect(textFechasInvalidas).toContain("Precios válidos hasta el 2026-12-28x.");
   });
 });
