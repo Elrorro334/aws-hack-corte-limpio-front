@@ -1,7 +1,7 @@
 # Plan 007: Compartir por WhatsApp, vista pública y PDF membretado (interfaz)
 
 - **Spec:** [spec.md](spec.md)
-- **Estado:** Borrador
+- **Estado:** Implementado y desplegado; pendientes la descarga real del PDF y el E2E móvil.
 
 ## 1. Resumen técnico
 

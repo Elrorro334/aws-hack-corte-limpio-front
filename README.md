@@ -8,8 +8,10 @@ Interfaz web donde el taller gestiona su operación completa desde el navegador 
 
 - **Mis cotizaciones (`/cotizaciones`):** tablero de resumen en tres tarjetas, buscador con debounce de 400 ms, filtros por estado y fecha, vistas "Activas" y "Archivadas", paginación "Cargar más" / "Seguir buscando" y archivo reversible con "Deshacer" (8 s).
 - **Nueva cotización y edición (`/cotizar`, `/cotizaciones/[id]`):** captura de trabajos nuevos con generación de borrador por copiloto, edición de partidas con catálogo en combos, actualización a precios actuales, preguntas aclaratorias y totales calculados siempre por el servidor.
-- **Mi catálogo (`/catalogo`):** administración del catálogo personal de líneas de aluminio, vidrios y herrajes con edición de precios en línea, activación/desactivación optimista, alta de líneas con acabados y ajustes masivos porcentuales.
+- **Conversación e imágenes:** crea borradores con texto o hasta tres imágenes, continúa la cotización por turnos y deshaz los cambios aplicados a las partidas. El dictado usa Web Speech si el navegador lo admite. El BFF obtiene las firmas y hace la subida a S3; el navegador no habla con S3.
+- **Mi catálogo (`/catalogo`):** edición de precios, activación y ajustes masivos en vidrios, perfiles y mano de obra. Puedes agregar acabados a líneas base o propias y renombrar líneas y acabados propios.
 - **Mi taller (`/perfil`):** configuración del nombre del taller, teléfono de WhatsApp, correo, ciudad, vigencia, condiciones comerciales y plantilla personalizable de mensaje con marcadores y vista previa en vivo.
+- **Seguridad de la cuenta (`/perfil`):** configuración opcional de TOTP, con reautenticación reciente para activarlo o quitarlo. La plantilla de WhatsApp se guarda en una sola línea.
 - **Compartir por WhatsApp y vista pública (`/c/[token]` y `/c/[token]/pdf`):** validación de pendientes antes de compartir, diálogo de envío nativo por WhatsApp (sin almacenar teléfono ni mensaje), enlace público de solo lectura con 404 uniforme y descarga de PDF membretado con `@react-pdf/renderer` (fuentes Inter locales OFL, encabezado repetido y pie CFDI).
 
 Usa un BFF propio (route handlers de Next.js en `src/server/`) que administra la sesión de Cognito en cookies `__Host-` `httpOnly` cifradas con AES-256-GCM y llama al API del backend; el navegador nunca ve tokens.
@@ -21,14 +23,14 @@ Repositorio hermano (backend .NET 10 + AWS CDK): https://github.com/Elrorro334/a
 Clean Architecture por módulo ([ADR-0002](docs/adr/0002-clean-architecture-frontend.md)):
 
 - `src/app/` compone las rutas de Next.js divididas en grupos `(app)` (privadas, con encabezado autenticado) y `(publico)` (vista pública `/c/[token]` y PDF `/c/[token]/pdf` sin navegación privada ni cookies de sesión).
-- `src/modules/<modulo>/` encapsula cada dominio (`cotizaciones`, `catalogo`, `perfil`, `compartir`) en capas `domain`, `application`, `infrastructure` y `ui`, expuestas solo por `index.ts`.
+- `src/modules/<modulo>/` encapsula cada dominio (`cotizaciones`, `catalogo`, `perfil`, `compartir`, `conversacion`) en capas `domain`, `application`, `infrastructure` y `ui`, expuestas solo por `index.ts`.
 - `src/server/` concentra el BFF (`auth`, `api`, `catalogo`, `cotizaciones`, `perfil`, `publico`, `pdf`, `seguridad`) marcado con `server-only`.
 - La regla de dependencia entre capas y módulos se verifica automáticamente en `npm run lint` con `eslint-plugin-boundaries`.
 
 ## Calidad y seguridad
 
-- **Pruebas:** cobertura ≥ 90 % (Vitest v8), mutación ≥ 90 % (StrykerJS en todas las ramas y PRs), integración con MSW, auditoría de paleta (`paleta.test.ts`) y smoke + accesibilidad (`axe-core`) con Playwright ([ADR-0004](docs/adr/0004-estrategia-de-pruebas.md)).
-- **Seguridad nivel fintech:** BFF con Cognito PKCE (`S256`) y MFA TOTP obligatorio, cookies `__Host-` `httpOnly`/`SameSite=Strict`, CSP estricta con `nonce` dinámico (`connection()`), validación de `Origin` en todas las mutaciones, validación estricta con `zod .strict()`, `Cache-Control: private, no-store` en datos de usuario y rutas públicas, límite de tasa por IP en vista pública y PDF, sin HTML crudo y matriz OWASP Top 10:2025 por spec ([ADR-0003](docs/adr/0003-bff-seguridad-y-cache.md)).
+- **Pruebas:** cobertura ≥ 90 % (Vitest v8), mutación ≥ 90 % (StrykerJS en PR hacia `main`), integración con MSW, auditoría de paleta y smoke + accesibilidad con Playwright ([ADR-0004](docs/adr/0004-estrategia-de-pruebas.md)).
+- **Seguridad:** Cognito PKCE (`S256`) con TOTP opcional, cookies `__Host-` `httpOnly`, CSP con nonce dinámico, validación de origen y entrada, `private, no-store` para datos de usuario y enlaces públicos, límite por IP en vista pública y PDF, y render de contenido externo como texto ([ADR-0003](docs/adr/0003-bff-seguridad-y-cache.md)).
 
 ## Stack
 
@@ -58,15 +60,15 @@ El stack del frontend se define con AWS CDK en C# (`infra/CorteLimpio.Front.Infr
 
 | Servicio | Para qué |
 |----------|----------|
-| Amazon Cognito | Login administrado en español con diseño de marca, PKCE (`S256`) y MFA TOTP obligatorio; el BFF guarda los tokens solo en cookies `__Host-` cifradas con AES-256-GCM. |
+| Amazon Cognito | Login administrado en español, PKCE (`S256`) y 2FA TOTP opcional. El cliente necesita el scope `aws.cognito.signin.user.admin` para gestionar el segundo factor desde el BFF. |
 | AWS WAF + Amazon API Gateway | Reglas administradas de AWS + cuota/throttling (`20` req/s, ráfaga `40`, límite `16 KB`) delante del stage `api` y rutas `/v1/...`. |
 | AWS Lambda + Bedrock + DynamoDB | API .NET 10, interpretación con Claude Haiku 4.5 + Guardrail, persistencia/caché/idempotencia en DynamoDB cifrada con KMS. |
 
 - **URL pública del frontend:** `https://main.d1de0zouhttl5x.amplifyapp.com`
 - **URL base del API:** `https://x53zup7yw2.execute-api.us-east-2.amazonaws.com/api/` (por ejemplo, `GET {URL}v1/salud`)
 - **CI y despliegue continuo:**
-  - En **todas las ramas y PRs** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) corre la puerta completa: `lint`, `typecheck`, pruebas con cobertura ≥ 90 %, `build`, `npm audit --omit=dev --audit-level=high`, SBOM, SonarCloud (`lcov`), mutación con StrykerJS ≥ 90 %, gitleaks, CodeQL y `cdk synth`.
-  - En **cada push a `main`** ([`.github/workflows/despliegue.yml`](.github/workflows/despliegue.yml)) corre el CI de `main` (omitiendo mutación ya verificada en rama y PR), dispara el webhook de Amplify y ejecuta el smoke + accesibilidad (`axe-core`) con Playwright contra producción.
+  - En ramas y PR ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) se verifican lint, tipos, cobertura, build, dependencias y CDK. La mutación corre solo en PR hacia `main`, con caché incremental por rama y respaldo de `main`.
+  - En `main` ([`.github/workflows/despliegue.yml`](.github/workflows/despliegue.yml)) se reutiliza CI sin repetir mutación, se puede sembrar la caché desde el artefacto del PR integrado y se ejecutan la publicación en Amplify y los smoke de Playwright.
 
 El diagrama usa los [iconos oficiales de arquitectura de AWS](https://aws.amazon.com/architecture/icons/) (paquete del 31 de julio de 2025).
 
@@ -93,12 +95,15 @@ npm ci --ignore-scripts
 npm run dev              # Servidor local en http://localhost:3000
 npm run lint             # ESLint + reglas de fronteras Clean Architecture
 npm run typecheck        # Verificación estricta de TypeScript
+npm run tipos            # Regenera tipos a partir de la copia del OpenAPI del backend
 npm run test:cobertura   # Vitest con cobertura >= 90 %
 npm run test:mutacion    # StrykerJS con umbral >= 90 %
 npm run build            # Compilación de producción Next.js
 ```
 
 ## Configuración
+
+El [contrato OpenAPI 0.8.0](specs/001-cotizacion-copiloto/contracts/openapi.yaml) es una copia exacta del backend. Los borradores con imágenes tienen un plazo de 30 s en cliente; la carga completa tiene 40 s para cubrir firma y subida. El estado por spec está en el [índice](specs/README.md).
 
 Crea un `.env.local` (no se versiona) con las variables de servidor que lista `.env.example` (URL del API y datos públicos del cliente de Cognito). En Amplify se configuran como variables de entorno; la llave de cifrado de cookies (`AUTH_SESSION_SECRET`) se guarda como secreto del entorno.
 

@@ -1,7 +1,7 @@
 # Plan 006: Catálogo personal de precios, materiales y líneas (interfaz)
 
 - **Spec:** [spec.md](spec.md)
-- **Estado:** Borrador
+- **Estado:** Implementado y desplegado; E2E T-012 pendiente. El PR #26 añadió edición de líneas y acabados propios.
 
 ## 1. Resumen técnico
 

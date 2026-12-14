@@ -8,7 +8,7 @@ Rama: `feature/007-compartir-cotizacion` desde `main`. Solo `main` despliega. Ni
 
 | ID | Tarea | Requisitos | Verificación | Estado |
 |----|-------|------------|--------------|--------|
-| T-001 | Copiar el contrato del back con la 007 y regenerar `tipos.ts`. | P9 | `diff` contra el back solo en la línea de descripción; `tsc` en verde. | ☐ (espera back 007) |
+| T-001 | Copiar el contrato del back con la 007 y regenerar `tipos.ts`. | P9 | Copia idéntica del contrato acumulado 0.8.0 y `tsc` en verde. | ☑ PR #27 |
 | T-002 | Mover las rutas a `(app)`, crear `(publico)` y dejar el layout raíz mínimo. | NFR-007-11 | Todas las pruebas de páginas existentes en verde; CA-007-16 con Playwright. | ☑ |
 | T-003 | Dominio de compartir: `pendientesLocales`, `armarMensaje`, `asegurarEnlace`, `urlWhatsapp`, `normalizarTelefono`, `validarPlantilla`, `textoVigencia`. | FR-007-02, 05, 08 a 10 | Pruebas: orden de pendientes, marcadores repetidos, texto con `{` sueltos, emoji y acentos codificados, número con espacios, `+52`, 9 y 11 dígitos. | ☑ |
 | T-004 | Dominio y gateway de perfil; página `/perfil` con `volver` seguro. | FR-007-01 a 03 | Pruebas: CA-007-01 y CA-007-02. | ☑ |
@@ -22,6 +22,6 @@ Rama: `feature/007-compartir-cotizacion` desde `main`. Solo `main` despliega. Ni
 | T-012 | Route handler `/c/[token]/pdf` con encabezados y manejo de errores. | FR-007-19, NFR-007-04, 07 | Pruebas: `Content-Type`, `Content-Disposition`, `no-store`, 404 uniforme, 503 controlado; tiempo con 50 partidas. | ☑ |
 | T-013 | `npm audit`, cobertura, StrykerJS de lo cambiado y Playwright sin sesión. | NFR-T | CI en verde; sin vulnerabilidades altas ni críticas. | ☑ |
 | T-014 | Verificar el empaquetado de `@react-pdf/renderer` en Amplify (build de producción y descarga real tras el despliegue). | NFR-007-07 | PDF descargado desde producción; tiempo de generación registrado en `checklist.md`. | ☐ |
-| T-015 | PR y despliegue. | P15 | Despliegue en verde. | ☐ |
+| T-015 | PR y despliegue. | P15 | Despliegue en verde. | ☑ PR #21; funcionalidad incluida en el [despliegue del PR #26](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49382324062). |
 | T-016 | Punta a punta en Android y iPhone reales: compartir por WhatsApp, abrir el enlace, descargar el PDF, revocar. | CA-007-01 a 17 | Evidencia redactada en `checklist.md` (sin tokens ni datos reales). | ☐ |
 | T-017 | `specs/requirements.md` y `memory.md`. | Todos | Estados según evidencia. | ☑ |

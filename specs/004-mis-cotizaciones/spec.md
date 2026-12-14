@@ -1,7 +1,7 @@
 # Spec 004: Mis cotizaciones (interfaz del gestor e historial por usuario)
 
 - **ID:** 004-mis-cotizaciones
-- **Estado:** Borrador
+- **Estado:** Desplegada; prueba E2E con dos cuentas pendiente (T-013).
 - **Fecha:** 2026-12-13
 - **Repos afectados:** front (consumidor) · back (dueño del contrato y de los requisitos del API, spec 004)
 

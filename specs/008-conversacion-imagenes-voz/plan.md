@@ -1,7 +1,7 @@
 # Plan 008: Cotización conversacional con imágenes y dictado por voz (interfaz)
 
 - **Spec:** [spec.md](spec.md)
-- **Estado:** Borrador
+- **Estado:** Implementado y desplegado; verificación en dispositivos reales pendiente.
 
 ## 1. Resumen técnico
 
@@ -35,7 +35,7 @@ Sin almacenamiento:
 
 ## 4. Contrato
 
-Copia exacta del contrato del back con la spec 008 (versión menor que corresponda; prevista 0.8.0). Endpoints: `solicitarCargasImagenes`, `enviarMensaje`, `listarMensajes` y `generarBorrador` con `imagenes`.
+Copia exacta del contrato 0.8.0 del backend en el PR #27. Endpoints: `solicitarCargasImagenes`, `enviarMensaje`, `listarMensajes` y `generarBorrador` con `imagenes`. El cliente espera hasta 30 s para un borrador con imágenes y hasta 40 s para la carga completa, incluidas la firma y la subida a S3. El borrador de solo texto conserva el plazo anterior.
 
 ## 5. Notas de compatibilidad
 

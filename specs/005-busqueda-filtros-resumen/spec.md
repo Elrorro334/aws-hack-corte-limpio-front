@@ -1,7 +1,7 @@
 # Spec 005: Búsqueda, filtros y resumen de cotizaciones (interfaz)
 
 - **ID:** 005-busqueda-filtros-resumen
-- **Estado:** Borrador
+- **Estado:** Desplegada; prueba E2E con dos cuentas pendiente (T-012).
 - **Fecha:** 2026-12-13
 - **Depende de:** spec 004 del front (página `/cotizaciones`, paleta de marca) y spec 005 del back desplegada.
 - **Repos afectados:** front (consumidor) · back (dueño del contrato y de los requisitos del API, spec 005)

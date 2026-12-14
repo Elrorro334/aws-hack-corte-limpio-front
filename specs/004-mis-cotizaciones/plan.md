@@ -1,7 +1,7 @@
 # Plan 004: Mis cotizaciones (interfaz del gestor e historial por usuario)
 
 - **Spec:** [spec.md](spec.md)
-- **Estado:** Borrador
+- **Estado:** Implementado y desplegado; E2E T-013 pendiente.
 
 ## 1. Resumen técnico
 

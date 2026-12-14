@@ -7,7 +7,7 @@
 - [x] El plan tiene Constitution Check sin incumplimientos abiertos.
 - [x] El contrato está definido en el back (plan 008 del back, sección 4).
 - [x] Las tareas son atómicas y trazables.
-- [ ] La spec 008 del back está desplegada (requisito para integrar).
+- [x] La spec 008 del back está desplegada; [despliegue y smoke del backend](https://github.com/Elrorro334/aws-hack-corte-limpio-back/actions/runs/49360732539).
 
 ## Criterios específicos de esta spec
 
@@ -29,6 +29,8 @@
 - [ ] Playwright y smoke en verde.
 
 ## Evidencia
+
+- La base conversacional se desplegó con el [PR #22](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49312170168). El [PR #27](https://github.com/Elrorro334/aws-hack-corte-limpio-front/pull/27) agregó la copia exacta de OpenAPI 0.8.0 y las pruebas de regresión de los plazos para imágenes (494 pruebas; mutación local focalizada de 93,31 %). Ninguna de estas evidencias sustituye la prueba en teléfonos reales.
 
 | Medición | Resultado | Fecha |
 |----------|-----------|-------|

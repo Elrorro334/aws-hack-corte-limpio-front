@@ -8,7 +8,7 @@ Rama: `feature/006-catalogo-personal` desde `main`. Solo `main` despliega. Ning�
 
 | ID | Tarea | Requisitos | Verificación | Estado |
 |----|-------|------------|--------------|--------|
-| T-001 | Copiar el contrato del back con la 006 y regenerar `tipos.ts`. | P9 | `diff` contra el back muestra solo la línea de descripción; `tsc` en verde. | ☐ |
+| T-001 | Copiar el contrato del back con la 006 y regenerar `tipos.ts`. | P9 | Copia idéntica del contrato acumulado 0.8.0 y `tsc` en verde. | ☑ PR #27 |
 | T-002 | Dominio: `interpretarPrecio`, `validarPorcentaje`, `agruparPorLinea`. | FR-006-02, 04, 11 | Pruebas: "$1,250.5", "1250,5", "1.250,50" (rechazo por ambigüedad), "0", "999999.99", "10.001", "-5"; porcentaje 0, −50, 100.01; agrupación de base y propios. | ☑ |
 | T-003 | Gateway y casos de uso, incluido `crearLinea` con resultado por acabado. | FR-006-03, 05 a 12 | MSW: cuerpos exactos; secuencia de POST; error parcial (CA-006-04). | ☑ |
 | T-004 | BFF de las cuatro rutas nuevas, `DELETE` en `clienteBackend` y `no-store` en `GET /api/catalogo`. | NFR-006-01, 02 | Pruebas: CA-006-07 y CA-006-08; `Idempotency-Key` obligatorio en ajuste masivo. | ☑ |
