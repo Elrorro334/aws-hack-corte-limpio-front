@@ -23,6 +23,8 @@ Desarrollo guiado por especificaciones (SDD). Cada funcionalidad vive en `specs/
 
 La [copia única de OpenAPI 0.8.0](001-cotizacion-copiloto/contracts/openapi.yaml) viene del backend y se sincronizó en el [PR #27](https://github.com/Elrorro334/aws-hack-corte-limpio-front/pull/27).
 
+La [spec 009](009-portada-taller/spec.md) define la portada pública del taller. No añade rutas al API.
+
 ## Candidatas futuras (sin spec todavía)
 
 - Aceptación de la cotización por el cliente final desde la vista pública.

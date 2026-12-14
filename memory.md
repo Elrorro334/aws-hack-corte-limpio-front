@@ -60,6 +60,8 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 
 ## Bitácora
 
+- 2026-12-14: Spec 009: `/` presenta una portada pública para talleres de aluminio y vidrio, con dos ilustraciones originales y acceso a `/cotizar` y `/cotizaciones`. Explica el flujo en lenguaje de taller y no consume datos de cuenta. Sin cambios de backend, contrato o autenticación.
+
 - 2026-12-14: Reautenticación TOTP con una sesión anterior al scope `aws.cognito.signin.user.admin`: incidente reportado, no reproducido. El endpoint público de login desplegado devuelve 307 y solicita `prompt=login` y el scope esperado. En una prueba local con Cognito simulado, `GetUser` rechazó la sesión anterior; tras canjear el código, el callback volvió a escribir la cookie `__Host-` con `Secure`, `HttpOnly`, `SameSite=Strict` y `Path=/`. Tanto `resolverSesionServidor` como el siguiente `GetUser` usaron el nuevo token. La prueba no verifica si un navegador afectado acepta la cookie ni qué scopes emitió Cognito en el incidente. Si vuelve a ocurrir, registrar navegador, hora UTC, aceptación o motivo de bloqueo de `Set-Cookie`, tamaño de la cookie y presencia del scope antes y después (sin compartir tokens, cifras de TOTP ni valores de cookies). No se cambió la sesión ni el requisito de autenticación reciente.
 
 - 2026-12-14: PR #24 desplegado: el perfil normaliza los saltos de línea de la plantilla de WhatsApp y valida caracteres de control. PR #25 desplegado: caché incremental de mutación compartida desde `main`. PR #27 integrado: contrato 0.8.0 exacto, tipos generados y plazos de imágenes; 494 pruebas y mutación local focalizada del 93,31 %.
