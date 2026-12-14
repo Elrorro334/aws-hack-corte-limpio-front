@@ -1,0 +1,37 @@
+# Checklist 007: Compartir por WhatsApp, vista pública y PDF membretado (interfaz)
+
+## Definition of Ready (DoR)
+
+- [x] La spec tiene contexto, alcance y requisitos EARS con IDs únicos.
+- [x] Cada requisito tiene al menos un criterio de aceptación.
+- [x] El plan tiene Constitution Check sin incumplimientos abiertos.
+- [x] El contrato está definido en el back (plan 007 del back, sección 4).
+- [x] Las tareas son atómicas y trazables.
+- [ ] La spec 007 del back está desplegada (requisito para integrar).
+
+## Criterios específicos de esta spec
+
+- [ ] Compartir bloqueado con pendientes y con acción para cada uno.
+- [ ] WhatsApp se abre con `wa.me` desde el gesto del usuario.
+- [ ] El número y el mensaje editado no salen del navegador.
+- [ ] `/c/*` sin sesión, con `noindex`, `no-referrer` y `no-store`.
+- [ ] Metadatos públicos sin cliente ni importes.
+- [ ] Página y PDF muestran importes idénticos a la instantánea.
+- [ ] PDF con encabezado repetido, numeración y leyenda de CFDI.
+- [ ] Ninguna URL existente cambió.
+
+## Definition of Done (DoD)
+
+- [ ] Todas las tareas de `tasks.md` están completas.
+- [ ] Todos los criterios de aceptación se verificaron.
+- [ ] `tsc`, ESLint y pruebas en verde.
+- [ ] Cobertura ≥ 90 % de líneas y ≥ 90 % de ramas.
+- [ ] Puntaje de mutación ≥ 90 %.
+- [ ] Playwright, Lighthouse y smoke en verde.
+
+## Evidencia
+
+| Medición | Resultado | Fecha |
+|----------|-----------|-------|
+| Generación del PDF de 50 partidas en producción (p95) | Pendiente | — |
+| WhatsApp en Android y iPhone reales | Pendiente | — |
