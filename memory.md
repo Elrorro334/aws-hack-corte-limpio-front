@@ -5,7 +5,7 @@
 ## Estado actual
 
 - Specs `001` y `004`–`008` integradas y desplegadas en Amplify. La edición de líneas propias y el TOTP opcional del PR #26 tienen [despliegue exitoso](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49382324062). OpenAPI 0.8.0 y los plazos corregidos para imágenes están en `main` (PR #27, `dd2af73`); el [run de despliegue](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49386697043) registra el estado de esa revisión.
-- Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE `openid email profile` con cookies `__Host-` cifradas de 7 días para refresh y lectura tras expirar el access token de 1 h, `api/clienteBackend.ts`, `api/respuestaBff.ts` con límite de 16 KB, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, `amplify.yml` para Next.js 16 SSR, IaC con AWS CDK en C# (`infra/CorteLimpio.Front.Infra`) y CI/CD en `.github/workflows/{ci,codeql,despliegue}.yml`.
+- Código: aplicación Next.js 16 (App Router, TypeScript) con Tailwind CSS v4 en modo claro y Clean Architecture por módulo (`domain`, `application`, `infrastructure`, `ui`, `index.ts`), BFF en `src/server` (`auth` PKCE con scopes `openid email profile aws.cognito.signin.user.admin` y cookies `__Host-` cifradas de 7 días para refresh y lectura tras expirar el access token de 1 h, `api/clienteBackend.ts`, `api/respuestaBff.ts` con límite de 16 KB, `cache/catalogo.ts`, `seguridad/`), `middleware.ts` con CSP por nonce, `amplify.yml` para Next.js 16 SSR, IaC con AWS CDK en C# (`infra/CorteLimpio.Front.Infra`) y CI/CD en `.github/workflows/{ci,codeql,despliegue}.yml`.
 
 ## Entorno
 
@@ -55,8 +55,8 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 ## Bloqueos y riesgos abiertos
 
 - Ningún bloqueo abierto para la spec 001 (desplegada y verificada en producción).
-- Spec 004 desplegada en producción ([run 49189090267](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49189090267)); queda pendiente ejecutar T-013 (prueba E2E en producción con dos cuentas reales).
-- Siguen pendientes las verificaciones manuales que requieren cuentas o dispositivos reales: 005 T-012, 006 T-012, 007 T-014/T-016 y 008 T-014. Un smoke en verde no sustituye esas pruebas.
+- El dueño del proyecto validó manualmente en producción el 2026-12-14: historial con dos cuentas, búsqueda y resumen, catálogo separado por cuenta, compartir por WhatsApp y vista pública, e imágenes en la conversación. Estas validaciones acotadas no cierran las tareas E2E completas.
+- Siguen pendientes el smoke autenticado, las mediciones p95, la prueba manual de login (back 003 T-013), la activación real de TOTP, la descarga real del PDF, las pruebas en móvil y la verificación del Guardrail con imágenes. Un smoke en verde no sustituye esas pruebas.
 
 ## Bitácora
 
@@ -89,7 +89,7 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 
 - 2026-12-13: `feature/001-combos-catalogo-partida`: al editar una partida, línea, acabado y vidrio son combos construidos desde `/api/catalogo` (acabados filtrados por línea; valores fuera del catálogo se conservan marcados). Si la línea llega con el acabado pegado (`linea_2_natural`), se muestra y guarda como `linea_2`. Sin catálogo se vuelve a campos de texto.
 - 2026-12-13: `fix/001-csp-nonce-render-dinamico`: producción bloqueaba todo el JavaScript por la CSP (páginas prerenderizadas sin nonce), así que la app no hidrataba ni llamaba al BFF. Corregido con D15 y smoke que exige nonce en todos los `<script>` y cero violaciones de CSP.
-- 2026-12-13: creada IaC en AWS CDK C# (`infra/CorteLimpio.Front.Infra`, `3/3` pruebas xUnit + `cdk synth`), bootstrap de CDK en `us-east-2` (`158868409863`) y primer despliegue de `CorteLimpioFrontStack` con `AmplifyAppId = d1de0zouhttl5x` (`https://main.d1de0zouhttl5x.amplifyapp.com`), `EnableAutoBuild = false` y webhook para `main`.
+- 2026-12-13: creada IaC en AWS CDK C# (`infra/CorteLimpio.Front.Infra`, `3/3` pruebas xUnit + `cdk synth`), bootstrap de CDK en `us-east-2` y primer despliegue de `CorteLimpioFrontStack` con `AmplifyAppId = d1de0zouhttl5x` (`https://main.d1de0zouhttl5x.amplifyapp.com`), `EnableAutoBuild = false` y webhook para `main`.
 - 2026-12-13: alineación del frontend al backend v0.2.1 (pendiente de commit): OpenAPI 0.2.1 y `tipos.ts`, `Idempotency-Key` UUID regenerado al editar descripción o cliente y ante `409 IDEMPOTENCIA_EN_CONFLICTO`, rechazo en BFF si falta `Idempotency-Key` o cuerpo > 16 KB, `429` sin `Retry-After` usando `5` s, scopes `openid email profile` y cookie de sesión de 7 días para renovar `access_token` expirados. Verificado con `lint`, `tsc --noEmit`, `build` y `test:cobertura` (66/66 pruebas).
 
 - 2026-12-13: implementada la spec 001 en `chore/estructura-base` (`T-001` a `T-018`, `T-021` a `T-028`, más `.github/workflows/calidad.yml` para `T-030`). `npm run lint`, `npm run build`, `npm audit --omit=dev` y `npm run test:cobertura` (63 pruebas; 98.03 % líneas, 91.90 % ramas) en verde.

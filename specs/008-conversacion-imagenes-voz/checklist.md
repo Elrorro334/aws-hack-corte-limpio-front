@@ -30,6 +30,8 @@
 
 ## Evidencia
 
+Validación manual acotada en producción por el dueño del proyecto (2026-12-14): imágenes en la conversación. No acredita el smoke autenticado ni la verificación en dispositivos reales de T-014.
+
 - La base conversacional se desplegó con el [PR #22](https://github.com/Elrorro334/aws-hack-corte-limpio-front/actions/runs/49312170168). El [PR #27](https://github.com/Elrorro334/aws-hack-corte-limpio-front/pull/27) agregó la copia exacta de OpenAPI 0.8.0 y las pruebas de regresión de los plazos para imágenes (494 pruebas; mutación local focalizada de 93,31 %). Ninguna de estas evidencias sustituye la prueba en teléfonos reales.
 
 | Medición | Resultado | Fecha |

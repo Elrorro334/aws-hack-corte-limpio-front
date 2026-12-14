@@ -25,3 +25,7 @@
 - [x] Cobertura ≥ 90 % de líneas y ≥ 90 % de ramas.
 - [ ] Puntaje de mutación ≥ 90 %.
 - [ ] Playwright y smoke en verde.
+
+## Validación manual en producción
+
+El dueño del proyecto validó el 2026-12-14 el catálogo separado por cuenta. Esta validación acotada no cierra el E2E completo de T-012 ni el smoke autenticado.

@@ -1,7 +1,7 @@
 # Spec 006: Catálogo personal de precios, materiales y líneas (interfaz)
 
 - **ID:** 006-catalogo-personal
-- **Estado:** Desplegada; prueba E2E con dos cuentas pendiente (T-012). El PR #26 añadió acabados a líneas existentes y renombrado de líneas y acabados propios.
+- **Estado:** Separación del catálogo por cuenta validada manualmente en producción el 2026-12-14; E2E completo (T-012) pendiente. El PR #26 añadió acabados a líneas existentes y renombrado de líneas y acabados propios.
 - **Fecha:** 2026-12-13
 - **Depende de:** spec 005 del front desplegada y spec 006 del back desplegada (contrato con `catalogo/personal`, `catalogo/materiales` y `catalogo/ajustes-masivos`).
 - **Repos afectados:** front (consumidor) · back (dueño del contrato y de los requisitos del API, spec 006)

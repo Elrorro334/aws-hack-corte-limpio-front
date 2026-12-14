@@ -22,6 +22,7 @@
 - [x] Todo el front usa solo los tokens de la paleta del logo (`paleta.test.ts` en verde) y el isotipo está en el encabezado.
 - [x] Props `Readonly<Props>`, `await searchParams` y `private, no-store` en route handlers nuevos.
 - [ ] Prueba de punta a punta con dos cuentas reales en producción (T-013).
+- [x] Validación manual acotada en producción por el dueño del proyecto (2026-12-14): historial con dos cuentas. No cierra el T-013 completo ni el smoke autenticado.
 
 ## Definition of Done (DoD)
 
