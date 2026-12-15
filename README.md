@@ -72,7 +72,7 @@ El stack del frontend se define con AWS CDK en C# (`infra/CorteLimpio.Front.Infr
   - En ramas y PR ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) se verifican lint, tipos, cobertura, build, dependencias y CDK. La mutación corre solo en PR hacia `main`, con caché incremental por rama y respaldo de `main`.
   - En `main` ([`.github/workflows/despliegue.yml`](.github/workflows/despliegue.yml)) se reutiliza CI sin repetir mutación, se puede sembrar la caché desde el artefacto del PR integrado y se ejecutan la publicación en Amplify y los smoke de Playwright.
 
-El diagrama usa los [iconos oficiales de arquitectura de AWS](https://aws.amazon.com/architecture/icons/) (paquete del 31 de julio de 2025); Amazon S3 y Amazon SNS aparecen como recuadros con el color de su categoría.
+El diagrama usa los [iconos oficiales de arquitectura de AWS](https://aws.amazon.com/architecture/icons/) (paquete del 31 de julio de 2025; los de Amazon S3 y Amazon SNS, del paquete del 31 de julio de 2026).
 
 ## Estructura documental
 
