@@ -98,3 +98,4 @@ Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 en modo claro · Clean Ar
 - 2026-12-12: estructura documental SDD, ADR-0001 y spec 001 creadas. Remote `origin` alineado.
 - 2026-12-12: reestructura a Clean Architecture (ADR-0002) con proyecto CDK y pruebas de arquitectura.
 - 2026-12-12: ADR-0003 (seguridad, BFF y caché) y ADR-0004 (pruebas); principios P12 a P14.
+- 2026-12-14: README y diagrama de infraestructura alineados con lo desplegado (MFA opcional, límite de Lambda, S3 de cargas, alarmas con SNS y límite de la ruta pública).

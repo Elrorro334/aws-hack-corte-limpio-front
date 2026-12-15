@@ -23,8 +23,8 @@ Repositorio hermano (backend .NET 10 + AWS CDK): https://github.com/Elrorro334/a
 Clean Architecture por módulo ([ADR-0002](docs/adr/0002-clean-architecture-frontend.md)):
 
 - `src/app/` compone las rutas de Next.js divididas en grupos `(app)` (privadas, con encabezado autenticado) y `(publico)` (vista pública `/c/[token]` y PDF `/c/[token]/pdf` sin navegación privada ni cookies de sesión).
-- `src/modules/<modulo>/` encapsula cada dominio (`cotizaciones`, `catalogo`, `perfil`, `compartir`, `conversacion`) en capas `domain`, `application`, `infrastructure` y `ui`, expuestas solo por `index.ts`.
-- `src/server/` concentra el BFF (`auth`, `api`, `catalogo`, `cotizaciones`, `perfil`, `publico`, `pdf`, `seguridad`) marcado con `server-only`.
+- `src/modules/<modulo>/` encapsula cada dominio (`cotizaciones`, `catalogo`, `perfil`, `compartir`, `conversacion`, `portada`) en capas `domain`, `application`, `infrastructure` y `ui`, expuestas solo por `index.ts`.
+- `src/server/` concentra el BFF (`api`, `auth`, `catalogo`, `compartir`, `conversacion`, `cotizaciones`, `pdf`, `perfil`, `publico`, `seguridad`) marcado con `server-only`.
 - La regla de dependencia entre capas y módulos se verifica automáticamente en `npm run lint` con `eslint-plugin-boundaries`.
 
 ## Calidad y seguridad
@@ -51,7 +51,7 @@ El stack del frontend se define con AWS CDK en C# (`infra/CorteLimpio.Front.Infr
 
 | Servicio | Recurso | Para qué |
 |----------|---------|----------|
-| AWS Amplify Hosting | App `corte-limpio-front` (`WEB_COMPUTE`, rama `main`) | Compila y ejecuta Next.js SSR, la generación de PDF (`/c/[token]/pdf`) y el BFF (`/api/auth/*`, `/api/catalogo/*`, `/api/cotizaciones/*`, `/api/perfil`); auto-build y previews desactivados, publicación controlada vía webhook. |
+| AWS Amplify Hosting | App `corte-limpio-front` (`WEB_COMPUTE`, rama `main`) | Compila y ejecuta Next.js SSR, la generación de PDF (`/c/[token]/pdf`) y el BFF (`/api/auth/*`, `/api/catalogo/*`, `/api/cotizaciones/*`, `/api/cargas/imagenes`, `/api/perfil`, `/api/cuenta/segundo-factor`); auto-build y previews desactivados, publicación controlada vía webhook. |
 | AWS IAM | Roles `corte-limpio-front-amplify-build` y `corte-limpio-front-amplify-ssr` | Rol de build de Amplify y rol de ejecución SSR con mínimo privilegio limitado a CloudWatch Logs (`/aws/amplify/*`). |
 | Amazon CloudWatch Logs | Log group de SSR bajo `/aws/amplify/*` | Registros de ejecución del BFF y del servidor Next.js sin datos personales ni secretos. |
 | Variables de servidor | Inyectadas en la rama `main` | `API_BASE_URL`, `APP_BASE_URL`, `COGNITO_DOMAIN`, `COGNITO_CLIENT_ID`, `COGNITO_ISSUER` y `AUTH_SESSION_SECRET`. |
@@ -61,8 +61,10 @@ El stack del frontend se define con AWS CDK en C# (`infra/CorteLimpio.Front.Infr
 | Servicio | Para qué |
 |----------|----------|
 | Amazon Cognito | Login administrado en español, PKCE (`S256`) y 2FA TOTP opcional. El cliente necesita el scope `aws.cognito.signin.user.admin` para gestionar el segundo factor desde el BFF. |
-| AWS WAF + Amazon API Gateway | Reglas administradas de AWS + cuota/throttling (`20` req/s, ráfaga `40`, límite `16 KB`) delante del stage `api` y rutas `/v1/...`. |
+| AWS WAF + Amazon API Gateway | Reglas administradas de AWS + cuota/throttling (`20` req/s, ráfaga `40`, límite `16 KB`; la ruta pública tiene su propio límite de 300 solicitudes por IP cada 5 minutos) delante del stage `api` y rutas `/v1/...`. |
 | AWS Lambda + Bedrock + DynamoDB | API .NET 10, interpretación con Claude Haiku 4.5 + Guardrail, persistencia/caché/idempotencia en DynamoDB cifrada con KMS. |
+| Amazon S3 | Bucket privado y cifrado para las imágenes de la conversación; el BFF sube con POST prefirmado y los objetos expiran en un día. |
+| Amazon CloudWatch Alarms y Amazon SNS | Alarmas de errores, bloqueos del WAF y fallas de Bedrock. |
 
 - **URL pública del frontend:** `https://main.d1de0zouhttl5x.amplifyapp.com`
 - **URL base del API:** `https://x53zup7yw2.execute-api.us-east-2.amazonaws.com/api/` (por ejemplo, `GET {URL}v1/salud`)
@@ -70,7 +72,7 @@ El stack del frontend se define con AWS CDK en C# (`infra/CorteLimpio.Front.Infr
   - En ramas y PR ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) se verifican lint, tipos, cobertura, build, dependencias y CDK. La mutación corre solo en PR hacia `main`, con caché incremental por rama y respaldo de `main`.
   - En `main` ([`.github/workflows/despliegue.yml`](.github/workflows/despliegue.yml)) se reutiliza CI sin repetir mutación, se puede sembrar la caché desde el artefacto del PR integrado y se ejecutan la publicación en Amplify y los smoke de Playwright.
 
-El diagrama usa los [iconos oficiales de arquitectura de AWS](https://aws.amazon.com/architecture/icons/) (paquete del 31 de julio de 2025).
+El diagrama usa los [iconos oficiales de arquitectura de AWS](https://aws.amazon.com/architecture/icons/) (paquete del 31 de julio de 2025); Amazon S3 y Amazon SNS aparecen como recuadros con el color de su categoría.
 
 ## Estructura documental
 
